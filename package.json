@@ -14,6 +14,8 @@
     "proto:bellroot": "npm --prefix prototypes/bellroot start --",
     "proto:gravewell": "npm --prefix prototypes/gravewell-colossus start --",
     "proto:orrery": "npm --prefix prototypes/orrery-king start --",
+    "proto:lighthouse": "npm --prefix prototypes/lighthouse-warden start --",
+    "proto:stormglass": "npm --prefix prototypes/stormglass-sentinel start --",
     "web": "npm --prefix platforms/web run dev",
     "build": "npm run build:dcl && npm run build:web",
     "build:dcl": "npm --prefix platforms/dcl run build",
@@ -22,8 +24,7 @@
     "sync:dcl": "node tools/sync-dcl.mjs",
     "assets:placeholders": "node tools/generate-placeholder-assets.mjs",
     "assets:harbinger": "node tools/build-harbinger.mjs",
-    "assets:emotes": "node tools/build-emotes.mjs",
-    "proto:lighthouse": "npm --prefix prototypes/lighthouse-warden start --"
+    "assets:emotes": "node tools/build-emotes.mjs"
   },
   "devDependencies": {
     "@gltf-transform/core": "^4.5.1",
