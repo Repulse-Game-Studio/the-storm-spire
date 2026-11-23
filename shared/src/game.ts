@@ -1,3 +1,4 @@
+import { startClipViewer } from './debug/clip-viewer'
 import { buildLevel } from './level'
 import type { Platform } from './platform'
 import type { HudModel } from './types'
@@ -12,6 +13,8 @@ import { World } from './world'
 export function startGame(p: Platform) {
   p.setEnvironment(World.environment)
   buildLevel(p)
+
+  if (World.debug.clipViewer) startClipViewer(p, hud)
 
   // Example per-frame logic: keep the HUD's player position up to date.
   p.addSystem(() => {
