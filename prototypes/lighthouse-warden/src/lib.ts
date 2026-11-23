@@ -24,7 +24,7 @@ type Opts = { collider?: boolean; glow?: number; parent?: Entity; rotation?: Qua
 
 export function box(pos: V3, scale: V3, color: Color4, opts: Opts = {}) {
   const e = engine.addEntity()
-  Transform.create(e, { position: pos, scale, parent: opts.parent, rotation: opts.rotation })
+  Transform.create(e, { position: pos, scale, parent: opts.parent, rotation: opts.rotation ?? Quaternion.Identity() })
   MeshRenderer.setBox(e)
   if (opts.collider !== false) MeshCollider.setBox(e)
   paint(e, color, opts.glow)
@@ -34,7 +34,7 @@ export function box(pos: V3, scale: V3, color: Color4, opts: Opts = {}) {
 /** Cylinder of diameter scale.x/z and height scale.y. `top`/`bottom` are unit radii (0.5 = straight). */
 export function cylinder(pos: V3, scale: V3, color: Color4, opts: Opts & { top?: number; bottom?: number } = {}) {
   const e = engine.addEntity()
-  Transform.create(e, { position: pos, scale, parent: opts.parent, rotation: opts.rotation })
+  Transform.create(e, { position: pos, scale, parent: opts.parent, rotation: opts.rotation ?? Quaternion.Identity() })
   MeshRenderer.setCylinder(e, opts.bottom ?? 0.5, opts.top ?? 0.5)
   if (opts.collider !== false) MeshCollider.setCylinder(e, opts.bottom ?? 0.5, opts.top ?? 0.5)
   paint(e, color, opts.glow)
@@ -43,7 +43,7 @@ export function cylinder(pos: V3, scale: V3, color: Color4, opts: Opts & { top?:
 
 export function sphere(pos: V3, scale: V3, color: Color4, opts: Opts = {}) {
   const e = engine.addEntity()
-  Transform.create(e, { position: pos, scale, parent: opts.parent, rotation: opts.rotation })
+  Transform.create(e, { position: pos, scale, parent: opts.parent, rotation: opts.rotation ?? Quaternion.Identity() })
   MeshRenderer.setSphere(e)
   if (opts.collider) MeshCollider.setSphere(e)
   paint(e, color, opts.glow)
