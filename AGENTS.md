@@ -56,6 +56,9 @@ tools/
   generate-placeholder-assets.mjs  Regenerates the placeholder floor/sky/marker
   launch-dcl-proton.sh  Opens the preview in a Windows DCL client under Proton (Linux)
 docs/dcl-sdk-reference/ Offline Decentraland SDK7 reference notes (from the SDK template)
+docs/TASKS.md           Project task breakdown and status (see Task tracking)
+docs/superpowers/       specs/ (designs) and plans/ (per-milestone plans)
+assets/CREDITS.md       Source and licence of every shipped asset
 ```
 
 ## Where does new code go?
@@ -155,9 +158,45 @@ isn't the same in every direction.
   `*_collider` or the visible meshes, depending on the collision mask.
   three.js raycasts the visible meshes. Keep collision meshes simple.
 - Placeholders come from `npm run assets:placeholders`. Replace them freely.
-- Only use assets you have the rights to, such as CC0 packs from Kenney,
-  Quaternius or Poly Haven. Never extract assets from the Decentraland
-  client.
+- Only use assets that meet the licence rules below.
+
+## Licences
+
+Every asset that ships (models, animations, textures, sky, audio, fonts)
+must be **free** and licensed for use in **both** a Decentraland scene
+and a public three.js web game. In both, players can download the raw
+files.
+
+- **OK:** CC0 (Quaternius, Kenney, Poly Haven, ambientCG), CC-BY (credit
+  it), Mixamo (free for games; keep its clips merged into our own GLBs,
+  never shipped as a standalone pack), and the team's own Iragon work
+  (the Harbinger's mesh, textures, SFX and music, once confirmed in
+  `docs/TASKS.md` T1.1).
+- **Not OK:** Unreal Marketplace/Fab content that is limited to Unreal or
+  forbids redistribution, even when it sits in the Iragon project (e.g.
+  the Frank Slash Pack and MCO mocap clips). Also not OK: paid assets
+  without a licence that allows this, ripped assets, and anything
+  extracted from the Decentraland client.
+- When in doubt, find a free replacement that fills the same role.
+- Add every external asset to `assets/CREDITS.md` (file, source URL,
+  author, licence) in the same change that adds it.
+
+## Task tracking
+
+`docs/TASKS.md` is the project breakdown and the one place that records
+what's done. The design behind it is in `docs/superpowers/specs/`, and
+detailed per-milestone plans are in `docs/superpowers/plans/`.
+
+- Before you start a task, mark it `[~]` with who is on it. When its
+  "Done when" is true, mark it `[x]`. Do this in the same change as the
+  work.
+- Don't tick a task that hasn't been verified on both builds (unless the
+  task is single-platform).
+- Tasks owned by `team` (Blender retargets, Decentraland client checks,
+  asset picks, approvals, deploys) are done by people. An agent may
+  prepare for them but doesn't tick them.
+- New work goes into the right milestone as a new task with the next
+  free ID. Never reuse an ID.
 
 ## Commands (run from the repo root)
 
