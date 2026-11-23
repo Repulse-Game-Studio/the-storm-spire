@@ -1,3 +1,4 @@
+import { startClipViewer } from './debug/clip-viewer'
 import { buildLevel } from './level'
 import { startEncounter } from './mechanics/encounter'
 import type { Platform } from './platform'
@@ -13,7 +14,8 @@ import { World } from './world'
 export function startGame(p: Platform) {
   p.setEnvironment(World.environment)
   buildLevel(p)
-  startEncounter(p, hud, hudActions)
+  if (World.debug.clipViewer) startClipViewer(p, hud)
+  else startEncounter(p, hud, hudActions)
 }
 
 /** HUD data. Shared game code writes it; each platform's UI reads it every frame. */

@@ -66,6 +66,9 @@ platforms/
 tools/
   sync-dcl.mjs          Copies assets/ into the scene and writes scene.json from world.json
   generate-placeholder-assets.mjs  Regenerates the placeholder floor/sky/marker
+  build-harbinger.mjs   Builds assets/models/harbinger.glb from the Iragon library (+ retargeted CC0 clips)
+  build-emotes.mjs      Builds the player's assets/emotes/*_emote.glb on the Decentraland avatar rig
+  lib/retarget.mjs      Engine-free skeletal retargeting used by both builders
   launch-dcl-proton.sh  Opens the preview in a Windows DCL client under Proton (Linux)
 docs/dcl-sdk-reference/ Offline Decentraland SDK7 reference notes (from the SDK template)
 docs/TASKS.md           Project task breakdown and status (see Task tracking)
@@ -115,13 +118,20 @@ assets/CREDITS.md       Source and licence of every shipped asset
 | `getPlayerPosition()` | `PlayerEntity` transform minus 0.88 m (chest → feet) | Player controller's feet |
 | `getPlayerYaw()` | `yawDegFromQuat` of the `PlayerEntity` rotation (the avatar body, not the camera) | Avatar's world facing via `coords.ts` |
 | `actionDown(a)` / `actionPressed(a)` | `inputSystem.isPressed` / `isTriggered(…, PET_DOWN)` with no entity (global). `pointer` = `IA_POINTER`, `primary` = `IA_PRIMARY` (E), `secondary` = `IA_SECONDARY` (F) | Left mouse (only while the mouse is locked), E, F. Presses are kept until the end of `tick`, then cleared |
-
 | `movePlayerTo(to, sec)` | `movePlayerTo({newRelativePosition, avatarTarget, duration})` from `~system/RestrictedActions`; `avatarTarget` keeps the current facing. Player input can interrupt it, so lock movement too | `ThirdPersonPlayer.dashTo`: forced movement over `sec` with the usual wall sliding |
 | `pushPlayer(velocity)` | `Physics.applyImpulseToPlayer` × `IMPULSE_PER_MPS` (adapter constant, **to tune in the client**) | `ThirdPersonPlayer.push`: floor velocity fading with `PLAYER.pushDrag`, plus `y` as a jump |
 | `setMovementLocked(on)` | `InputModifier` on `PlayerEntity`: walk, jog, run, jump, double jump and gliding off | `ThirdPersonPlayer.movementLocked`: WASD and jump ignored |
+| `playAnimation(e, clip, {loop, speed, fadeSeconds})` | `Animator` state for the clip; the adapter steps state `weight`s each frame for the crossfade. Replaying the clip that is already playing restarts it on the next frame (Decentraland only rewinds on a stopped → playing change) | `AnimationMixer` per model; `fadeIn`/`fadeOut`; a request made before the GLB loads is kept and applied on load |
+| `stopAnimation(e)` | `Animator.stopAllAnimations` | `mixer.stopAllAction()` |
 
 Yaw is in degrees around +Y: 0 faces +Z (north), +90 faces +X (east), the
 same as `quatFromEulerDeg(0, yaw, 0)`. Helpers are in `math.ts`.
+
+Animation notes: models don't animate until `playAnimation` (the Decentraland adapter gives every
+model an empty `Animator` so the client doesn't auto-play the first clip). A one-shot
+(`loop: false`) holds its last frame on both. Defaults live in `resolveAnimationOptions`
+(`platform.ts`). The pose after `stopAnimation` isn't guaranteed to match, so play an idle clip
+instead. Clip names come from the generated tables in `shared/src/generated/`.
 
 Primitive sizes match Decentraland on both platforms: box 1×1×1, sphere
 diameter 1, cylinder diameter 1 × height 1, plane 1×1 upright in XY.
@@ -180,6 +190,16 @@ isn't the same in every direction.
   `*_collider` or the visible meshes, depending on the collision mask.
   three.js raycasts the visible meshes. Keep collision meshes simple.
 - Placeholders come from `npm run assets:placeholders`. Replace them freely.
+- **Built assets.** `npm run assets:harbinger` and `npm run assets:emotes` build the boss GLB and the
+  player emotes from sources outside the repo (paths in `.env.local`, see `.env.example`). Each
+  also writes a typed table in `shared/src/generated/` (clip names, durations, travel) that shared
+  code uses instead of string literals, plus `docs/assets/harbinger-report.md` for the boss. The
+  outputs are committed, so a normal build doesn't need the sources. Don't hand-edit them.
+- **Retargeting.** `tools/lib/retarget.mjs` maps clips between humanoid skeletons by bone name
+  (UE mannequin → the boss's UE4 skeleton, or → the Decentraland `Avatar_*` rig). It first turns
+  the target into the source's rest pose (T-pose vs A-pose), then copies world-space rotation
+  deltas, scales pelvis motion by hip height, and starts every clip over the origin. Check the
+  result by eye: render the clips (e.g. a three.js page sampling a few frames per clip).
 - Only use assets that meet the licence rules below.
 
 ## Licences
@@ -234,6 +254,8 @@ detailed per-milestone plans are in `docs/superpowers/plans/`.
 | `npm run typecheck` | Shared (no DOM/Node) + web + Decentraland type checks |
 | `npm run sync:dcl` | Copy assets and regenerate `scene.json` fields manually |
 | `npm run assets:placeholders` | Regenerate placeholder assets |
+| `npm run assets:harbinger` | Rebuild `assets/models/harbinger.glb`, its clip table and report (needs the Iragon library and the Quaternius UAL packs) |
+| `npm run assets:emotes` | Rebuild the player emotes and their table (needs the UAL packs and Decentraland's `Flag_Emote.glb` rig sample) |
 
 `npm --prefix platforms/dcl run deploy` publishes to Decentraland. It needs
 a wallet with rights to the parcels in `world.json`. Never run it without

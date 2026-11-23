@@ -1,4 +1,5 @@
 import {
+  Animator,
   ColliderLayer,
   engine,
   EnvironmentFog,
@@ -20,9 +21,10 @@ import {
 } from '@dcl/sdk/ecs'
 import { Color3, Color4 } from '@dcl/sdk/math'
 import { movePlayerTo } from '~system/RestrictedActions'
-import { forwardFromYawDeg, yawDegFromQuat } from '@shared'
+import { forwardFromYawDeg, resolveAnimationOptions, yawDegFromQuat } from '@shared'
 import type {
   Action,
+  AnimationOptions,
   ClickOptions,
   EntityId,
   EnvironmentSpec,
@@ -82,6 +84,64 @@ const ACTIONS: Record<Action, InputAction> = {
   secondary: InputAction.IA_SECONDARY
 }
 
+// ---------- Animation ----------
+// Animator has no crossfade, so fades are done here by stepping each state's weight every frame.
+// Restarting a clip that is already playing takes two frames: Decentraland only restarts a clip
+// when `playing` goes false → true across frames (shouldReset rewinds it).
+
+type Fade = { clip: string; from: number; to: number; elapsed: number; duration: number }
+type AnimRuntime = { fades: Fade[]; restart: { clip: string; weight: number; frame: number } | null }
+
+const anims = new Map<Entity, AnimRuntime>()
+let frame = 0
+let animationSystemAdded = false
+
+function runtime(e: Entity): AnimRuntime {
+  if (!animationSystemAdded) {
+    engine.addSystem(animationSystem)
+    animationSystemAdded = true
+  }
+  let r = anims.get(e)
+  if (!r) {
+    r = { fades: [], restart: null }
+    anims.set(e, r)
+  }
+  return r
+}
+
+function animationSystem(dt: number) {
+  frame++
+  for (const [e, r] of anims) {
+    if (!Animator.has(e)) {
+      anims.delete(e)
+      continue
+    }
+    if (r.restart && r.restart.frame < frame) {
+      const st = Animator.getMutable(e).states.find((s) => s.clip === r.restart!.clip)
+      if (st) {
+        st.playing = true
+        st.weight = r.restart.weight
+      }
+      r.restart = null
+    }
+    if (r.fades.length === 0) continue
+    const states = Animator.getMutable(e).states
+    r.fades = r.fades.filter((f) => {
+      f.elapsed += dt
+      const k = Math.min(1, f.elapsed / f.duration)
+      const st = states.find((s) => s.clip === f.clip)
+      if (!st) return false
+      st.weight = f.from + (f.to - f.from) * k
+      if (k < 1) return true
+      if (f.to === 0) {
+        st.playing = false
+        st.shouldReset = true
+      }
+      return false
+    })
+  }
+}
+
 /** Platform implementation for Decentraland SDK7. Keep it thin: translate, don't decide. */
 export const dclPlatform: Platform = {
   kind: 'decentraland',
@@ -125,6 +185,9 @@ export const dclPlatform: Platform = {
     const e = create(t)
     const mask = opts?.collider === false ? ColliderLayer.CL_NONE : ColliderLayer.CL_POINTER | ColliderLayer.CL_PHYSICS
     GltfContainer.create(e, { src: asset(path), visibleMeshesCollisionMask: mask })
+    // An Animator with no playing states stops Decentraland auto-playing the first clip, so models
+    // stay still until playAnimation, as on web.
+    Animator.create(e, { states: [] })
     return toId(e)
   },
 
@@ -142,7 +205,60 @@ export const dclPlatform: Platform = {
   },
 
   remove(id: EntityId) {
+    anims.delete(toEntity(id))
     engine.removeEntity(toEntity(id))
+  },
+
+  playAnimation(id: EntityId, clip: string, opts?: AnimationOptions) {
+    const e = toEntity(id)
+    const o = resolveAnimationOptions(opts)
+    const r = runtime(e)
+    const animator = Animator.getMutableOrNull(e) ?? Animator.create(e, { states: [] })
+    let st = animator.states.find((s) => s.clip === clip)
+    if (!st) {
+      animator.states.push({ clip, playing: false, weight: 0, speed: 1, loop: true, shouldReset: true })
+      st = animator.states[animator.states.length - 1]
+    }
+
+    // Blend out everything else that is audible; anything already silent just stops.
+    r.fades = []
+    let fadingOut = false
+    for (const other of animator.states) {
+      if (other === st || !other.playing) continue
+      const w = other.weight ?? 1
+      if (o.fadeSeconds > 0 && w > 0) {
+        r.fades.push({ clip: other.clip, from: w, to: 0, elapsed: 0, duration: o.fadeSeconds })
+        fadingOut = true
+      } else {
+        other.playing = false
+        other.shouldReset = true
+      }
+    }
+
+    const startWeight = fadingOut ? 0 : 1
+    if (fadingOut) r.fades.push({ clip, from: 0, to: 1, elapsed: 0, duration: o.fadeSeconds })
+    st.loop = o.loop
+    st.speed = o.speed
+    st.shouldReset = true
+    if (st.playing) {
+      // Already playing (or fading out): stop now, start again next frame so it rewinds.
+      st.playing = false
+      r.restart = { clip, weight: startWeight, frame }
+    } else {
+      st.playing = true
+      st.weight = startWeight
+      r.restart = null
+    }
+  },
+
+  stopAnimation(id: EntityId) {
+    const e = toEntity(id)
+    const r = anims.get(e)
+    if (r) {
+      r.fades = []
+      r.restart = null
+    }
+    Animator.stopAllAnimations(e, true)
   },
 
   onClick(id: EntityId, opts: ClickOptions, cb: () => void) {

@@ -1,5 +1,6 @@
 import type {
   Action,
+  AnimationOptions,
   ClickOptions,
   EntityId,
   EnvironmentSpec,
@@ -40,6 +41,16 @@ export interface Platform {
 
   remove(entity: EntityId): void
 
+  /**
+   * Play a clip by name on a model from spawnModel, always from its first frame, blending out
+   * whatever was playing. Models don't animate until this is called. Safe to call before the model
+   * has loaded. Clip names for each model are listed in shared/src/generated/ (see assets.ts).
+   */
+  playAnimation(entity: EntityId, clip: string, opts?: AnimationOptions): void
+
+  /** Stop every clip on the model. Play an idle clip instead if you need a defined pose. */
+  stopAnimation(entity: EntityId): void
+
   /** Run `cb` when the player clicks the entity (it needs a collider). */
   onClick(entity: EntityId, opts: ClickOptions, cb: () => void): void
   offClick(entity: EntityId): void
@@ -74,4 +85,13 @@ export interface Platform {
 
   /** Stop (true) or allow (false) the player's own walking, running and jumping. The camera still works. */
   setMovementLocked(locked: boolean): void
+}
+
+/** Defaults for AnimationOptions. Both adapters resolve options through this so they agree. */
+export function resolveAnimationOptions(opts?: AnimationOptions): Required<AnimationOptions> {
+  return {
+    loop: opts?.loop ?? true,
+    speed: opts?.speed ?? 1,
+    fadeSeconds: Math.max(0, opts?.fadeSeconds ?? 0.2)
+  }
 }

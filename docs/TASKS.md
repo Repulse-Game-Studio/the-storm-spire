@@ -46,20 +46,23 @@ Plan: _not written yet_ (T0.1 is covered by the M2 plan)
 - [ ] **T0.2 Orientation checks** — owner: team + agent · needs: T0.1
   Run the `coords.ts` checks from `AGENTS.md` side by side; fix only the constants in `coords.ts` if a check fails.
   _Done when:_ red cube east, blue cube north, marker nose and green slab match on both builds.
-- [ ] **T0.3 Choose the player animation source** — owner: team (agent researches) · needs: —
+- [x] **T0.3 Choose the player animation source** — owner: team (agent researches) · needs: —
   Free clips usable in Decentraland **and** on the web (see Licences in `AGENTS.md`).
   Roles: attack ×3 (combo), block loop (upper body), dodge/roll, hit, heavy hit/knockback, death, victory (optional).
   Candidates: Quaternius Universal Animation Library (CC0), Mixamo.
   _Done when:_ a source is picked for every role and recorded in `assets/CREDITS.md`.
-- [ ] **T0.4 Get the Decentraland avatar rig** — owner: team
+  _Status (2026-11-23):_ Quaternius UAL 1 + 2, Standard (free) tier, CC0. Attack 1–3 = UAL2 `Sword_Regular_A/B/C`, block = UAL2 `Sword_Block` (guard pose held), dodge = UAL1 `Roll`, hit = UAL1 `Hit_Chest`, knockback = UAL2 `Hit_Knockback` + `LayToIdle`, death = UAL1 `Death01`. Victory skipped (optional). Packs are in `/mnt/files/Projects/free-anim-sources/quaternius/` (`QUATERNIUS_UAL_DIR`).
+- [x] **T0.4 Get the Decentraland avatar rig** — owner: team
   The official avatar armature/reference file for scene emotes, plus the emote export rules (naming `*_emote.glb`, frame rate, length limits).
   _Done when:_ the rig file is in a known place and the export rules are noted in this task.
+  _Status (2026-11-23):_ `/mnt/files/Projects/free-anim-sources/decentraland/`: `Avatar_File.blend` (rig + base bodies) and the official sample `Flag_Emote.glb`, both from [decentraland/docs](https://github.com/decentraland/docs/tree/main/creator/images/emotes). Rules ([creating emotes](https://docs.decentraland.org/creator/wearables-and-emotes/emotes/creating-emotes.md), [scene emotes](https://docs.decentraland.org/creator/scenes-sdk7/interactivity/avatars/avatar-animations.md)): file name ends `_emote.glb`; 30 fps (the .blend ships at 24, change it); ≤ 10 s / 300 frames; ≤ 3 MB; one clip per file; avatar moves ≤ 1 m sideways/forward, ≤ 4 m up; key the first and last frames; armature `Armature` with `Avatar_*` bones (prop: `Armature_Prop`, clips `Name_Avatar`/`Name_Prop`). `triggerSceneEmote({ src, loop })`, optional `mask: AvatarMask.AM_UPPER_BODY`; full-body emotes stop when the player moves. Optional Blender add-on: "Decentraland Tools" (validates emotes).
 - [ ] **T0.5 Player sword and shield models** — owner: team (supplies) + agent (optimises)
   Free/own models → `assets/models/player-sword.glb`, `player-shield.glb`, with low triangle counts and the grip at the origin.
   _Done when:_ both GLBs are in `assets/`, registered in `shared/src/assets.ts`, and credited.
-- [ ] **T0.6 [Blender] Retarget ONE attack clip to the Decentraland rig** — owner: team · needs: T0.3, T0.4
+- [~] **T0.6 Retarget ONE attack clip to the Decentraland rig** — owner: agent (built) + team (client check) · needs: T0.3, T0.4
   → `assets/emotes/attack1_emote.glb`.
   _Done when:_ the emote plays correctly on an avatar in the Decentraland preview.
+  _Status (2026-11-23):_ built without Blender by `npm run assets:emotes` (`tools/build-emotes.mjs` + `tools/lib/retarget.mjs`): UAL is retargeted onto the official rig copied from `Flag_Emote.glb`. Checked by rendering it on the `Avatar_File.blend` body in three.js; passes the glTF validator. **Left:** play it in the Decentraland preview.
 - [ ] **T0.7 Spike (throwaway): attached sword plus emote on click** — owner: agent · needs: T0.1, T0.5, T0.6
   Decentraland only: sword on the right hand via `AvatarAttach`, left click triggers the emote. Lives on a spike branch and isn't merged.
   _Done when:_ it runs in the Decentraland preview.
@@ -71,18 +74,21 @@ Plan: _not written yet_ (T0.1 is covered by the M2 plan)
 
 Plan: _not written yet_
 
-- [ ] **T1.1 Confirm the boss assets are cleared** — owner: team
+- [x] **T1.1 Confirm the boss assets are cleared** — owner: team
   Confirm the team owns the Harbinger mesh, textures, sword, SFX and music stems. Several boss clips may come from Marketplace packs (e.g. hit/death from the Frank RPG and MCO mocap packs). List which boss clips are usable and which need free replacements.
   _Done when:_ every boss asset to be shipped is marked "own" or "replace" here.
+  _Status (2026-11-23, confirmed by the team):_ **own:** Harbinger mesh + textures, `SM_DemonSword`, SFX, music stems, and the clips `Boss_Idle`, `Boss_Walk_F_RM`, `Boss_Run_F_RM`, `Boss_BattleEntrance_RM`, `Monster_Taunt_02`, `Boss_Attack_SwingAndSlam_RM`, `Anim_Harbinger_AirHammerSlam`, `Boss_Attack_Uppercut_RM`, `Boss_Attack_ChargedComboAttack_RM`, `Boss_Attack_Running_WithAOEBlow_RM`, `Boss_Attack_Running_Simple_RM`, `Anim_Harbinger_DashFull`, `Anim_Harbniger_SpearThrow`, `Monster_Attack_05`. **replace** (Marketplace): hit `Frank_RPG_Warrior_Hit_Knockback`, death `MOB1_Stand_Relaxed_Death_B`, block/step/hit `Frank_RPG_*`, `Frank_RPG_Katana_*`, `SK_Mannequin_Mage_Attack04_R` → replaced by CC0 UAL `Hit_Chest`, `Hit_Head`, `Hit_Knockback`, `LayToIdle`, `Death01` retargeted onto the boss.
 - [ ] **T1.2 Test runner for shared mechanics** — owner: agent
   Add Vitest at the root, with tests under `shared/test/` and type-checked without DOM/Node in the shared code; `npm test` runs it, and CI runs it too.
   _Done when:_ a sample test passes locally and in CI.
-- [ ] **T1.3 Boss asset build tool** — owner: agent · needs: T1.1
+- [~] **T1.3 Boss asset build tool** — owner: agent · needs: T1.1
   `tools/build-harbinger.mjs` (gltf-transform): mesh, sword on `DemonBossSocket`, and the cleared clips merged into `assets/models/harbinger.glb`; root translation stripped; morph targets stripped; textures PNG ≤1024 px. Source paths come from `.env.local`. Writes a short report (triangles, materials, textures, clip names and durations, root-motion travel per clip).
   _Done when:_ the GLB loads in both builds and the report is generated.
-- [ ] **T1.4 Platform: animation** — owner: agent
+  _Status (2026-11-23):_ `npm run assets:harbinger` → `assets/models/harbinger.glb` (4.5 MB, 22.4k tris, 6 materials, 10 textures at 1024 px, 19 clips), `shared/src/generated/harbinger.ts`, `docs/assets/harbinger-report.md`. Meshopt/quantization decoded (Decentraland can't rely on them); opaque textures are JPEG, alpha ones PNG. Faces +Z. 0 glTF validator issues. Loads and animates in the web build. **Left:** check it in the Decentraland preview.
+- [~] **T1.4 Platform: animation** — owner: agent
   Play or stop a model clip with loop, speed and crossfade (Decentraland `Animator`, web `AnimationMixer`); document it in the `AGENTS.md` Platform table.
   _Done when:_ a test model plays and switches clips on both builds.
+  _Status (2026-11-23):_ `playAnimation` / `stopAnimation` in both adapters, documented in `AGENTS.md`. Test: `world.json → debug.clipViewer` spawns the boss; clicking it plays the next clip. Verified on web (Idle → Walk → Run → BattleEntrance). **Left:** the same check in the Decentraland preview (that the empty `Animator` stops auto-play, crossfade weights, restart).
 - [ ] **T1.5 Platform: audio** — owner: agent
   One-shot sounds (optionally positional) and looping tracks with volume control (enough to fade music stems); Decentraland `AudioSource`, web Web Audio.
   _Done when:_ a sound and a looping track play and fade on both builds.
@@ -120,9 +126,10 @@ Plan: [`plans/2026-11-23-m2-core-loop-placeholder.md`](superpowers/plans/2026-11
 - [ ] **T2.5 Web stand-in avatar** — owner: team (supplies the model) + agent
   A humanoid on the Decentraland avatar rig replaces the capsule in `player.ts`, plays the same emote clips and holds the sword and shield on its hand bones.
   _Done when:_ the web avatar plays every player emote with the gear in its hands.
-- [ ] **T2.6 [Blender] Retarget the full player set** — owner: team · needs: T0.8
+- [~] **T2.6 Retarget the full player set** — owner: agent (built) + team (client check) · needs: T0.8
   Attack 1–3, block loop (upper body), dodge (forward/back/left/right or one roll), hit, heavy hit/knockback, death → `assets/emotes/*_emote.glb`.
   _Done when:_ every clip plays in the Decentraland preview and on the web stand-in.
+  _Status (2026-11-23):_ built ahead of T0.8 because it's the same tool: `assets/emotes/` `attack1-3`, `block` (loop), `dodge`, `hit`, `knockdown`, `death`, `dead` (loop), table in `shared/src/generated/emotes.ts` (attacks/dodge are in place; `travel` says how far to move the player). All render correctly on the Decentraland base body. **Left:** Decentraland preview and the web stand-in (T2.5).
 - [~] @agent **T2.7 Player actions wired** — owner: agent · needs: T1.6, T2.3, T2.4, T2.6
   Left click: 3-hit combo. Hold E: block. F: dodge in the movement direction (backwards when standing still).
   _Status:_ rules wired with input-timed hits (the T0.8 fallback): click combo, hold E block, F dodge (a 4 m roll the way you move, or backwards when standing still; it stops short of the boss), with movement locked while rolling, staggered or dead. Still to do: emotes (T2.6).

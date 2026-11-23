@@ -17,10 +17,16 @@
     "build:web": "npm --prefix platforms/web run build",
     "typecheck": "tsc -p shared && npm --prefix platforms/web run typecheck && npm run build:dcl",
     "sync:dcl": "node tools/sync-dcl.mjs",
-    "assets:placeholders": "node tools/generate-placeholder-assets.mjs"
+    "assets:placeholders": "node tools/generate-placeholder-assets.mjs",
+    "assets:harbinger": "node tools/build-harbinger.mjs",
+    "assets:emotes": "node tools/build-emotes.mjs"
   },
   "devDependencies": {
     "@gltf-transform/core": "^4.5.1",
+    "@gltf-transform/extensions": "^4.5.1",
+    "@gltf-transform/functions": "^4.5.1",
+    "meshoptimizer": "^1.3.0",
+    "sharp": "^0.35.5",
     "typescript": "^5.9.3"
   }
 }

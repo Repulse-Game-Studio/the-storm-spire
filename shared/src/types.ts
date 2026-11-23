@@ -48,6 +48,15 @@ export type SpawnOptions = {
   collider?: boolean
 }
 
+export type AnimationOptions = {
+  /** Repeat until another clip plays or stopAnimation is called. Default true. A one-shot holds its last frame. */
+  loop?: boolean
+  /** Playback rate; 1 = normal speed. Default 1. */
+  speed?: number
+  /** Seconds to blend from the clip(s) playing now into this one. 0 = cut. Default 0.2. */
+  fadeSeconds?: number
+}
+
 export type ClickOptions = {
   hoverText: string
   /** Metres from the player. Default 10. */
