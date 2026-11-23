@@ -20,15 +20,18 @@ export type IncomingHit = {
 
 export type HitResult = 'hit' | 'blocked' | 'guard-break' | 'dodged' | 'ignored'
 
-/** The swing's hit frame. The caller checks whether the boss is in reach. */
-export type PlayerEvent = { type: 'attack-hit'; comboIndex: number; damage: number }
+/**
+ * `attack-hit`: the swing's hit frame; the caller checks whether the boss is in reach.
+ * `dodge`: a dodge started; the caller moves the player (see player-motion.ts).
+ */
+export type PlayerEvent = { type: 'attack-hit'; comboIndex: number; damage: number } | { type: 'dodge' }
 
 type Swing = { index: number; t: number; hitDone: boolean; buffered: boolean }
 
 /**
  * The player's combat rules: HP, stamina, the 3-hit combo, block and dodge.
  * Hit timing runs off the input (the T0.8 fallback), so emotes can be
- * cosmetic. Dodge gives i-frames only; the roll movement needs T2.4.
+ * cosmetic. Movement (roll, knockback, lock) is applied by the caller.
  */
 export class PlayerCombat {
   hp: number = T.hp
@@ -53,6 +56,10 @@ export class PlayerCombat {
   }
   get staggered() {
     return this.staggerLeft > 0
+  }
+  /** The player's own movement should be off: mid-roll, staggered or dead. */
+  get movementLocked() {
+    return this.dodging || this.staggered || this.dead
   }
 
   reset() {
@@ -84,6 +91,7 @@ export class PlayerCombat {
       this.spend(T.dodge.staminaCost)
       this.dodgeT = 0
       this.swing = null // a dodge cancels the swing
+      events.push({ type: 'dodge' })
     }
 
     if (input.attack && !this.staggered && !this.dodging) {

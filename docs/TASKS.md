@@ -113,9 +113,10 @@ Plan: [`plans/2026-11-23-m2-core-loop-placeholder.md`](superpowers/plans/2026-11
 - [~] @agent **T2.3 Player combat stats** — owner: agent · needs: T1.2
   HP 100, stamina 100, regen 25/s after 0.8 s; costs: attack 15, dodge 25; block ±75° cuts damage by ~80 % and drains stamina; guard break at 0 stamina; dodge i-frames ~0.3 s; unit-tested.
   _Status:_ `shared/src/mechanics/player-combat.ts` done; all numbers in `tuning.ts`; sim-checked; unit tests wait for T1.2.
-- [ ] **T2.4 Platform: player actions** — owner: agent · needs: T0.8
+- [~] @agent **T2.4 Platform: player actions** — owner: agent · needs: T0.8
   Play an emote (with an upper-body mask), attach a model to a hand, move the player over a duration, knockback, lock/unlock movement, hide other avatars in an area (no-op on web).
   _Done when:_ each one works in the Decentraland preview and has a web equivalent.
+  _Status:_ `movePlayerTo`, `pushPlayer` and `setMovementLocked` are done on both adapters. Still to do: emotes, hand attachments and hiding other avatars (after T0.8). Check in the client that `movePlayerTo` with a duration and `InputModifier` behave, and tune `IMPULSE_PER_MPS` in `platforms/dcl/src/adapter.ts`.
 - [ ] **T2.5 Web stand-in avatar** — owner: team (supplies the model) + agent
   A humanoid on the Decentraland avatar rig replaces the capsule in `player.ts`, plays the same emote clips and holds the sword and shield on its hand bones.
   _Done when:_ the web avatar plays every player emote with the gear in its hands.
@@ -124,7 +125,7 @@ Plan: [`plans/2026-11-23-m2-core-loop-placeholder.md`](superpowers/plans/2026-11
   _Done when:_ every clip plays in the Decentraland preview and on the web stand-in.
 - [~] @agent **T2.7 Player actions wired** — owner: agent · needs: T1.6, T2.3, T2.4, T2.6
   Left click: 3-hit combo. Hold E: block. F: dodge in the movement direction (backwards when standing still).
-  _Status:_ rules wired with input-timed hits (the T0.8 fallback): click combo, hold E block, F dodge **i-frames only**. Still to do: emotes, dodge movement and movement lock (T2.4, T2.6).
+  _Status:_ rules wired with input-timed hits (the T0.8 fallback): click combo, hold E block, F dodge (a 4 m roll the way you move, or backwards when standing still; it stops short of the boss), with movement locked while rolling, staggered or dead. Still to do: emotes (T2.6).
 - [~] @agent **T2.8 Telegraph markers** — owner: agent · needs: T2.1
   Flat emissive ground markers for each shape that fill up over the wind-up and then flash on impact.
   _Status:_ `telegraph.ts` plus generated marker GLBs (`assets/models/telegraph/`: disc and 120° arc, each with base/fill/flash looks), pooled. Rect and ring markers come with M3. Still needs a check that the arc points the right way on both builds (same yaw-fix question as T0.2).
@@ -133,7 +134,7 @@ Plan: [`plans/2026-11-23-m2-core-loop-placeholder.md`](superpowers/plans/2026-11
   _Status:_ built on a **primitive stand-in** (`boss-view.ts`) so it doesn't wait for T1.8; `boss.ts` is model-independent. Swapping in the GLB and its clips is part of T1.8.
 - [~] @agent **T2.10 Damage both ways** — owner: agent · needs: T2.7, T2.9
   Boss impact frames apply damage and knockback to the player (respecting block and i-frames); player hits on the boss hurtbox (≤3.5 m, ±60°) reduce boss HP.
-  _Status:_ boss impacts → player (block, i-frames, guard break, heavy-hit stagger); player hits → boss hurtbox (3.5 m, ±60°) with a spark. Still to do: knockback (needs T2.4).
+  _Status:_ boss impacts → player (block, i-frames, guard break, heavy-hit stagger); player hits → boss hurtbox (3.5 m, ±60°) with a spark; knockback away from the blow (stronger on heavy hits, weaker when blocked). Feel still to be tuned in play.
 - [~] @agent **T2.11 HUD v2** — owner: agent · needs: T2.2
   A structured `HudModel`: boss name and HP bar, a clock (red under 0:30), player HP and stamina, banners, and a results panel with Retry. Both UIs show it and look close.
   _Status:_ structured `HudModel` with boss bar, clock, player bars, status, banner and results + Retry, rendered **plainly** on both builds. The final UI is designed separately.

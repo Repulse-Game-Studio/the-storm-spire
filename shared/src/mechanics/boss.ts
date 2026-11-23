@@ -190,7 +190,9 @@ export class BossBrain {
       const f = forwardFromYawDeg(yawDegTowards(this.position, player))
       shape = { kind: 'circle', center: { x: this.position.x + f.x * d, y: 0, z: this.position.z + f.z * d }, radius: s.radius }
     }
-    const hit: IncomingHit = { damage: a.damage, blockable: a.blockable, dodgeable: true, from: { ...this.position }, heavy: a.heavy }
+    // Knockback (and the block check) push away from the swinging boss, or from the slam's centre.
+    const from = shape.kind === 'circle' ? { ...shape.center } : { ...this.position }
+    const hit: IncomingHit = { damage: a.damage, blockable: a.blockable, dodgeable: true, from, heavy: a.heavy }
     this.pending = { attack: name, shape, hit, global: false, duration: a.windupSec }
     this.history.push(name)
     this.setState('windup')

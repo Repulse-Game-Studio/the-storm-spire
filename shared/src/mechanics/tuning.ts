@@ -47,10 +47,20 @@ export const TUNING = {
       staminaCost: 25,
       durationSec: 0.4,
       iFramesSec: 0.3,
-      /** Not used yet: the roll movement needs T2.4. */
-      distance: 4
+      distance: 4,
+      /** Moving faster than this (m/s) rolls the way you move; slower rolls backwards. */
+      moveThreshold: 0.8,
+      /** Stop this far short of the boss's body. */
+      bossClearance: 0.4
     },
-    heavyHitStaggerSec: 0.5
+    heavyHitStaggerSec: 0.5,
+    /** Push away from the blow (m/s on the floor, plus a small lift so the player leaves the ground). */
+    knockback: {
+      hit: { speed: 6, lift: 1.5 },
+      heavy: { speed: 11, lift: 3 },
+      blocked: { speed: 3, lift: 0 },
+      'guard-break': { speed: 7, lift: 1.5 }
+    }
   },
 
   boss: {

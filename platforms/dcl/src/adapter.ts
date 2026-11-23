@@ -9,6 +9,8 @@ import {
   pointerEventsSystem,
   inputSystem,
   InputAction,
+  InputModifier,
+  Physics,
   PointerEventType,
   Skybox,
   SkyboxTime,
@@ -17,7 +19,8 @@ import {
   type Entity
 } from '@dcl/sdk/ecs'
 import { Color3, Color4 } from '@dcl/sdk/math'
-import { yawDegFromQuat } from '@shared'
+import { movePlayerTo } from '~system/RestrictedActions'
+import { forwardFromYawDeg, yawDegFromQuat } from '@shared'
 import type {
   Action,
   ClickOptions,
@@ -29,7 +32,8 @@ import type {
   PrimitiveShape,
   ResolvedTransform,
   SpawnOptions,
-  TransformSpec
+  TransformSpec,
+  Vec3
 } from '@shared'
 
 /** Shared assets are copied here by tools/sync-dcl.mjs. */
@@ -64,6 +68,13 @@ function create(t: TransformSpec): Entity {
   applyTransform(e, t)
   return e
 }
+
+/**
+ * Decentraland impulses are in the client's own units. 1 = treat the
+ * shared velocity (m/s) as the impulse; tune this in the client if pushes
+ * feel too weak or too strong compared with the web build.
+ */
+const IMPULSE_PER_MPS = 1
 
 const ACTIONS: Record<Action, InputAction> = {
   pointer: InputAction.IA_POINTER,
@@ -186,5 +197,37 @@ export const dclPlatform: Platform = {
   actionPressed(action: Action) {
     // No entity = a global button press, wherever the player is pointing.
     return inputSystem.isTriggered(ACTIONS[action], PointerEventType.PET_DOWN)
+  },
+
+  movePlayerTo(to: Vec3, durationSec: number) {
+    // Keep the avatar facing the way it faces now (a back-dodge shouldn't turn it around).
+    const t = Transform.getOrNull(engine.PlayerEntity)
+    const f = forwardFromYawDeg(t ? yawDegFromQuat(t.rotation) : 0)
+    void movePlayerTo({
+      newRelativePosition: { ...to },
+      avatarTarget: { x: to.x + f.x, y: to.y + 0.88, z: to.z + f.z },
+      duration: durationSec
+    })
+  },
+
+  pushPlayer(velocity: Vec3) {
+    Physics.applyImpulseToPlayer({
+      x: velocity.x * IMPULSE_PER_MPS,
+      y: velocity.y * IMPULSE_PER_MPS,
+      z: velocity.z * IMPULSE_PER_MPS
+    })
+  },
+
+  setMovementLocked(locked: boolean) {
+    InputModifier.createOrReplace(engine.PlayerEntity, {
+      mode: InputModifier.Mode.Standard({
+        disableWalk: locked,
+        disableJog: locked,
+        disableRun: locked,
+        disableJump: locked,
+        disableDoubleJump: locked,
+        disableGliding: locked
+      })
+    })
   }
 }

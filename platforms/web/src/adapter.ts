@@ -71,6 +71,9 @@ export type PlayerView = {
   avatar: Object3D
   /** True while the mouse is captured (the game is being played). */
   locked: boolean
+  movementLocked: boolean
+  dashTo(to: Vector3, durationSec: number): void
+  push(velocity: Vector3): void
 }
 
 // Decentraland's IA_PRIMARY / IA_SECONDARY default to E / F.
@@ -298,6 +301,19 @@ export function createWebPlatform(scene: Scene, dom: HTMLElement, getPlayer: () 
 
     actionPressed(action: Action) {
       return pressed.has(action)
+    },
+
+    movePlayerTo(to: Vec3, durationSec: number) {
+      getPlayer()?.dashTo(toThreeVec(to), durationSec)
+    },
+
+    pushPlayer(velocity: Vec3) {
+      getPlayer()?.push(toThreeVec(velocity))
+    },
+
+    setMovementLocked(locked: boolean) {
+      const player = getPlayer()
+      if (player) player.movementLocked = locked
     },
 
     tick(dt: number) {

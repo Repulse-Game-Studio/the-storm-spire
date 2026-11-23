@@ -61,4 +61,17 @@ export interface Platform {
 
   /** True only during the frame the button went down. Read it from a system. */
   actionPressed(action: Action): boolean
+
+  /**
+   * Move the player's feet to `to` (world space) over `durationSec`, keeping
+   * the way they face. Used for the dodge roll. Lock movement for the same
+   * time, or the player's own input can cut it short in Decentraland.
+   */
+  movePlayerTo(to: Vec3, durationSec: number): void
+
+  /** Add a one-off velocity (m/s, world space) to the player, e.g. knockback. */
+  pushPlayer(velocity: Vec3): void
+
+  /** Stop (true) or allow (false) the player's own walking, running and jumping. The camera still works. */
+  setMovementLocked(locked: boolean): void
 }

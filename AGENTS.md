@@ -44,6 +44,7 @@ shared/
       shapes.ts           Hit shapes (circle, arc, rect, ring) and point tests
       fight.ts            Fight flow: lobby → intro → combat → enrage → results, clock
       player-combat.ts    Player HP, stamina, combo, block, dodge (pure rules)
+      player-motion.ts    Dodge target, knockback vector, velocity estimate (pure)
       boss.ts             Boss brain: choose → approach → windup → impact → recover (pure rules)
       telegraph.ts        Ground markers for wind-ups (view)
       boss-view.ts        PLACEHOLDER primitive boss (view)
@@ -114,6 +115,10 @@ assets/CREDITS.md       Source and licence of every shipped asset
 | `getPlayerPosition()` | `PlayerEntity` transform minus 0.88 m (chest → feet) | Player controller's feet |
 | `getPlayerYaw()` | `yawDegFromQuat` of the `PlayerEntity` rotation (the avatar body, not the camera) | Avatar's world facing via `coords.ts` |
 | `actionDown(a)` / `actionPressed(a)` | `inputSystem.isPressed` / `isTriggered(…, PET_DOWN)` with no entity (global). `pointer` = `IA_POINTER`, `primary` = `IA_PRIMARY` (E), `secondary` = `IA_SECONDARY` (F) | Left mouse (only while the mouse is locked), E, F. Presses are kept until the end of `tick`, then cleared |
+
+| `movePlayerTo(to, sec)` | `movePlayerTo({newRelativePosition, avatarTarget, duration})` from `~system/RestrictedActions`; `avatarTarget` keeps the current facing. Player input can interrupt it, so lock movement too | `ThirdPersonPlayer.dashTo`: forced movement over `sec` with the usual wall sliding |
+| `pushPlayer(velocity)` | `Physics.applyImpulseToPlayer` × `IMPULSE_PER_MPS` (adapter constant, **to tune in the client**) | `ThirdPersonPlayer.push`: floor velocity fading with `PLAYER.pushDrag`, plus `y` as a jump |
+| `setMovementLocked(on)` | `InputModifier` on `PlayerEntity`: walk, jog, run, jump, double jump and gliding off | `ThirdPersonPlayer.movementLocked`: WASD and jump ignored |
 
 Yaw is in degrees around +Y: 0 faces +Z (north), +90 faces +X (east), the
 same as `quatFromEulerDeg(0, yaw, 0)`. Helpers are in `math.ts`.

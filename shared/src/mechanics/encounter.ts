@@ -6,6 +6,7 @@ import { BossBrain, type BossEvent } from './boss'
 import { BossView } from './boss-view'
 import { FightFlow, type FightPhase } from './fight'
 import { PlayerCombat, type HitResult } from './player-combat'
+import { dodgeTarget, knockbackVelocity, VelocityTracker } from './player-motion'
 import { shapeContains } from './shapes'
 import { Telegraphs, type TelegraphShape } from './telegraph'
 import { TUNING } from './tuning'
@@ -34,7 +35,15 @@ export function startEncounter(p: Platform, hud: HudModel, actions: HudActions) 
   const bossView = new BossView(p, boss)
   const telegraphs = new Telegraphs(p)
   const stone = spawnStartStone(p)
+  const motion = new VelocityTracker()
   let status: { text: string; t: number } | null = null
+  let movementLocked = false
+
+  function lockMovement(locked: boolean) {
+    if (locked === movementLocked) return
+    movementLocked = locked
+    p.setMovementLocked(locked)
+  }
 
   function begin() {
     if (flow.inFight) return
@@ -59,6 +68,8 @@ export function startEncounter(p: Platform, hud: HudModel, actions: HudActions) 
         telegraphs.impact()
         if (pos && (e.global || shapeContains(e.shape, pos))) {
           const result = player.takeHit(e.hit, pos, yaw ?? 0)
+          const push = player.dead ? null : knockbackVelocity(result, e.hit, pos, yaw ?? 0)
+          if (push) p.pushPlayer(push)
           const text = STATUS_TEXT[result]
           if (text) status = { text, t: 0 }
           if (player.dead) flow.playerDied()
@@ -79,6 +90,7 @@ export function startEncounter(p: Platform, hud: HudModel, actions: HudActions) 
     const pos = p.getPlayerPosition()
     const yaw = p.getPlayerYaw()
     const wasFinished = flow.finished
+    motion.update(pos, dt)
 
     for (const e of flow.update(dt)) {
       if (e.type === 'combat-start') boss.beginCombat()
@@ -88,6 +100,10 @@ export function startEncounter(p: Platform, hud: HudModel, actions: HudActions) 
     if (flow.phase === 'combat' || flow.phase === 'enrage') {
       const input = { attack: p.actionPressed('pointer'), block: p.actionDown('primary'), dodge: p.actionPressed('secondary') }
       for (const e of player.update(dt, input)) {
+        if (e.type === 'dodge') {
+          if (pos) p.movePlayerTo(dodgeTarget(pos, motion.velocity, yaw ?? 0, { center: boss.position, radius: TUNING.boss.radius }), TUNING.player.dodge.durationSec)
+          continue
+        }
         if (!pos || yaw === null || !bossInReach(pos, yaw)) continue
         const f = forwardFromYawDeg(yawDegTowards(boss.position, pos))
         bossView.spark(vec3(boss.position.x + f.x * TUNING.boss.radius, 1.6, boss.position.z + f.z * TUNING.boss.radius))
@@ -111,6 +127,9 @@ export function startEncounter(p: Platform, hud: HudModel, actions: HudActions) 
     if (status && (status.t += dt) >= STATUS_SEC) status = null
 
     writeHud(hud, flow, player, boss, status?.text ?? null, pos, yaw, p)
+
+    // Locked mid-roll, while staggered, and while dead until the results show.
+    lockMovement(flow.inFight ? player.movementLocked : player.dead && hud.results === null)
   })
 }
 
