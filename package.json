@@ -11,6 +11,7 @@
     "dcl": "npm --prefix platforms/dcl start --",
     "dcl:web": "npm --prefix platforms/dcl start -- --web",
     "dcl:proton": "bash tools/launch-dcl-proton.sh",
+    "proto:gravewell": "npm --prefix prototypes/gravewell-colossus start --",
     "web": "npm --prefix platforms/web run dev",
     "build": "npm run build:dcl && npm run build:web",
     "build:dcl": "npm --prefix platforms/dcl run build",

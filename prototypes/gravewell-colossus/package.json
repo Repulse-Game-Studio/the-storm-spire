@@ -1,0 +1,17 @@
+{
+  "name": "dcl-gravewell-colossus",
+  "version": "0.0.1",
+  "private": true,
+  "description": "Throwaway Decentraland prototype: The Gravewell Colossus, a sinkhole boss fight built on built-in avatar movement (pull force, jumps, glide).",
+  "scripts": {
+    "start": "sdk-commands start",
+    "build": "sdk-commands build"
+  },
+  "devDependencies": {
+    "@dcl/js-runtime": "7.33.0",
+    "@dcl/sdk": "7.33.0"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
