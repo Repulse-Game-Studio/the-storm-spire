@@ -1,4 +1,5 @@
 import type {
+  Action,
   AnimationOptions,
   ClickOptions,
   EntityId,
@@ -27,6 +28,9 @@ export interface Platform {
 
   /** Spawn a unit primitive (see PrimitiveShape for sizes). */
   spawnPrimitive(shape: PrimitiveShape, transform: TransformSpec, material: MaterialSpec, opts?: SpawnOptions): EntityId
+
+  /** Spawn an invisible entity, used as a parent to group and pivot others. */
+  spawnEmpty(transform: TransformSpec): EntityId
 
   /** Spawn a glTF/GLB model. `path` is relative to assets/, e.g. 'models/marker.glb'. */
   spawnModel(path: string, transform: TransformSpec, opts?: SpawnOptions): EntityId
@@ -59,6 +63,28 @@ export interface Platform {
 
   /** The player's feet position in world space, or null before the player has loaded. */
   getPlayerPosition(): Vec3 | null
+
+  /** Which way the player's avatar faces, as a yaw in degrees (see math.ts), or null before it has loaded. */
+  getPlayerYaw(): number | null
+
+  /** True while the button is held. */
+  actionDown(action: Action): boolean
+
+  /** True only during the frame the button went down. Read it from a system. */
+  actionPressed(action: Action): boolean
+
+  /**
+   * Move the player's feet to `to` (world space) over `durationSec`, keeping
+   * the way they face. Used for the dodge roll. Lock movement for the same
+   * time, or the player's own input can cut it short in Decentraland.
+   */
+  movePlayerTo(to: Vec3, durationSec: number): void
+
+  /** Add a one-off velocity (m/s, world space) to the player, e.g. knockback. */
+  pushPlayer(velocity: Vec3): void
+
+  /** Stop (true) or allow (false) the player's own walking, running and jumping. The camera still works. */
+  setMovementLocked(locked: boolean): void
 }
 
 /** Defaults for AnimationOptions. Both adapters resolve options through this so they agree. */

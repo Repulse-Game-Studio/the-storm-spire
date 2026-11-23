@@ -14,6 +14,8 @@ export const World = {
   parcels: worldJson.parcels,
   base: worldJson.base,
   spawn: worldJson.spawn as { position: Vec3; cameraTarget: Vec3 },
+  /** Decentraland World deployment (the NAME/ENS the deploying wallet holds). */
+  worldConfiguration: worldJson.worldConfiguration as { name: string } | undefined,
   environment: worldJson.environment as EnvironmentSpec,
   debug: worldJson.debug
 }
@@ -40,6 +42,21 @@ export function worldBounds(): Bounds {
   }
   const height = Math.log2(World.parcels.length + 1) * 20
   return { min: { x: minX, y: 0, z: minZ }, max: { x: maxX, y: height, z: maxZ } }
+}
+
+/** South-west corner (world space, y = 0) of every parcel in world.json. */
+export function parcelOrigins(): Vec3[] {
+  const [bx, bz] = parse(World.base)
+  return World.parcels.map((p) => {
+    const [px, pz] = parse(p)
+    return { x: (px - bx) * PARCEL_SIZE, y: 0, z: (pz - bz) * PARCEL_SIZE }
+  })
+}
+
+/** Centre of the playable area at floor height. */
+export function worldCentre(): Vec3 {
+  const b = worldBounds()
+  return { x: (b.min.x + b.max.x) / 2, y: 0, z: (b.min.z + b.max.z) / 2 }
 }
 
 function parse(coord: string): [number, number] {

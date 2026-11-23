@@ -8,7 +8,11 @@ import {
   MeshCollider,
   MeshRenderer,
   pointerEventsSystem,
+  inputSystem,
   InputAction,
+  InputModifier,
+  Physics,
+  PointerEventType,
   Skybox,
   SkyboxTime,
   Sun,
@@ -16,8 +20,10 @@ import {
   type Entity
 } from '@dcl/sdk/ecs'
 import { Color3, Color4 } from '@dcl/sdk/math'
-import { resolveAnimationOptions } from '@shared'
+import { movePlayerTo } from '~system/RestrictedActions'
+import { forwardFromYawDeg, resolveAnimationOptions, yawDegFromQuat } from '@shared'
 import type {
+  Action,
   AnimationOptions,
   ClickOptions,
   EntityId,
@@ -28,7 +34,8 @@ import type {
   PrimitiveShape,
   ResolvedTransform,
   SpawnOptions,
-  TransformSpec
+  TransformSpec,
+  Vec3
 } from '@shared'
 
 /** Shared assets are copied here by tools/sync-dcl.mjs. */
@@ -62,6 +69,19 @@ function create(t: TransformSpec): Entity {
   Transform.create(e)
   applyTransform(e, t)
   return e
+}
+
+/**
+ * Decentraland impulses are in the client's own units. 1 = treat the
+ * shared velocity (m/s) as the impulse; tune this in the client if pushes
+ * feel too weak or too strong compared with the web build.
+ */
+const IMPULSE_PER_MPS = 1
+
+const ACTIONS: Record<Action, InputAction> = {
+  pointer: InputAction.IA_POINTER,
+  primary: InputAction.IA_PRIMARY,
+  secondary: InputAction.IA_SECONDARY
 }
 
 // ---------- Animation ----------
@@ -155,6 +175,10 @@ export const dclPlatform: Platform = {
       roughness: mat.roughness ?? 0.8
     })
     return toId(e)
+  },
+
+  spawnEmpty(t: TransformSpec) {
+    return toId(create(t))
   },
 
   spawnModel(path: string, t: TransformSpec, opts?: SpawnOptions) {
@@ -274,5 +298,52 @@ export const dclPlatform: Platform = {
     const t = Transform.getOrNull(engine.PlayerEntity)
     // PlayerEntity's position is the avatar's centre; shared code expects the feet.
     return t ? { x: t.position.x, y: Math.max(0, t.position.y - 0.88), z: t.position.z } : null
+  },
+
+  getPlayerYaw() {
+    // PlayerEntity's rotation is the avatar body's (CameraEntity holds the camera's).
+    const t = Transform.getOrNull(engine.PlayerEntity)
+    return t ? yawDegFromQuat(t.rotation) : null
+  },
+
+  actionDown(action: Action) {
+    return inputSystem.isPressed(ACTIONS[action])
+  },
+
+  actionPressed(action: Action) {
+    // No entity = a global button press, wherever the player is pointing.
+    return inputSystem.isTriggered(ACTIONS[action], PointerEventType.PET_DOWN)
+  },
+
+  movePlayerTo(to: Vec3, durationSec: number) {
+    // Keep the avatar facing the way it faces now (a back-dodge shouldn't turn it around).
+    const t = Transform.getOrNull(engine.PlayerEntity)
+    const f = forwardFromYawDeg(t ? yawDegFromQuat(t.rotation) : 0)
+    void movePlayerTo({
+      newRelativePosition: { ...to },
+      avatarTarget: { x: to.x + f.x, y: to.y + 0.88, z: to.z + f.z },
+      duration: durationSec
+    })
+  },
+
+  pushPlayer(velocity: Vec3) {
+    Physics.applyImpulseToPlayer({
+      x: velocity.x * IMPULSE_PER_MPS,
+      y: velocity.y * IMPULSE_PER_MPS,
+      z: velocity.z * IMPULSE_PER_MPS
+    })
+  },
+
+  setMovementLocked(locked: boolean) {
+    InputModifier.createOrReplace(engine.PlayerEntity, {
+      mode: InputModifier.Mode.Standard({
+        disableWalk: locked,
+        disableJog: locked,
+        disableRun: locked,
+        disableJump: locked,
+        disableDoubleJump: locked,
+        disableGliding: locked
+      })
+    })
   }
 }

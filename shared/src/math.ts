@@ -44,3 +44,40 @@ export function quatMultiply(a: Quat, b: Quat): Quat {
 export function distance(a: Vec3, b: Vec3): number {
   return Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z)
 }
+
+// ---- Yaw helpers -----------------------------------------------------------
+// Yaw is in degrees around +Y in world space: 0 = facing +Z (north),
+// +90 = facing +X (east). Same as quatFromEulerDeg(0, yaw, 0).
+
+/** Rotation that faces `yawDeg`. */
+export const quatFromYawDeg = (yawDeg: number): Quat => quatFromEulerDeg(0, yawDeg, 0)
+
+/** The yaw a rotation faces: where it turns the model's +Z axis, flattened onto the floor. */
+export function yawDegFromQuat(q: Quat): number {
+  const fx = 2 * (q.x * q.z + q.w * q.y)
+  const fz = 1 - 2 * (q.x * q.x + q.y * q.y)
+  return Math.atan2(fx, fz) / DEG2RAD
+}
+
+/** Unit vector on the floor pointing along `yawDeg`. */
+export function forwardFromYawDeg(yawDeg: number): Vec3 {
+  const r = yawDeg * DEG2RAD
+  return { x: Math.sin(r), y: 0, z: Math.cos(r) }
+}
+
+/** Yaw from `from` towards `to`, ignoring height. */
+export function yawDegTowards(from: Vec3, to: Vec3): number {
+  return Math.atan2(to.x - from.x, to.z - from.z) / DEG2RAD
+}
+
+/** Signed difference `b - a`, wrapped to [-180, 180). */
+export function angleDiffDeg(a: number, b: number): number {
+  return ((((b - a + 180) % 360) + 360) % 360) - 180
+}
+
+/** Distance on the floor (XZ only). */
+export function distanceXZ(a: Vec3, b: Vec3): number {
+  return Math.hypot(a.x - b.x, a.z - b.z)
+}
+
+export const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v))

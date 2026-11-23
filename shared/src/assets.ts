@@ -17,6 +17,20 @@ export const Assets = {
   },
   /** Player scene emotes (built by tools/build-emotes.mjs): Assets.emotes.attack1.path, .duration, .loop… */
   emotes: PlayerEmotes,
+  /** Flat, unit-radius ground markers (tools/generate-placeholder-assets.mjs). */
+  telegraph: {
+    disc: {
+      base: 'models/telegraph/disc-base.glb',
+      fill: 'models/telegraph/disc-fill.glb',
+      flash: 'models/telegraph/disc-flash.glb'
+    },
+    /** A 120° slice centred on the model's +Z. */
+    arc120: {
+      base: 'models/telegraph/arc120-base.glb',
+      fill: 'models/telegraph/arc120-fill.glb',
+      flash: 'models/telegraph/arc120-flash.glb'
+    }
+  },
   textures: {
     floor: 'textures/floor.png'
   },

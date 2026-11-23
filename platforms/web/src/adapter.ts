@@ -28,10 +28,13 @@ import {
   Vector3,
   type Camera
 } from 'three'
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js'
+import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js'
 import {
   resolveAnimationOptions,
   worldBounds,
+  yawDegTowards,
+  type Action,
   type AnimationOptions,
   type ClickOptions,
   type EntityId,
@@ -69,13 +72,29 @@ type Animated = {
 export interface WebPlatform extends Platform {
   /** Meshes the player stands on, bumps into and can click. */
   readonly colliders: Object3D[]
-  /** Run all registered systems. Called once per frame by main.ts. */
+  /** Run all registered systems, then forget this frame's button presses. Called once per frame by main.ts. */
   tick(dt: number): void
   /** Find the clickable entity under the screen centre, within its maxDistance of the player. */
   pick(camera: Camera): { hoverText: string; click: () => void } | null
 }
 
-export function createWebPlatform(scene: Scene, getPlayerFeet: () => Vector3 | null): WebPlatform {
+/** What the adapter needs from the player controller (player.ts). */
+export type PlayerView = {
+  feet: Vector3
+  /** The avatar object; its local +Z is the way it faces. */
+  avatar: Object3D
+  /** True while the mouse is captured (the game is being played). */
+  locked: boolean
+  movementLocked: boolean
+  dashTo(to: Vector3, durationSec: number): void
+  push(velocity: Vector3): void
+}
+
+// Decentraland's IA_PRIMARY / IA_SECONDARY default to E / F.
+const KEY_ACTIONS: Record<string, Action> = { KeyE: 'primary', KeyF: 'secondary' }
+
+export function createWebPlatform(scene: Scene, dom: HTMLElement, getPlayer: () => PlayerView | null): WebPlatform {
+  const getPlayerFeet = () => getPlayer()?.feet ?? null
   const objects = new Map<number, Object3D>()
   const clickHandlers = new Map<Object3D, ClickHandler>()
   const colliders: Object3D[] = []
@@ -84,8 +103,43 @@ export function createWebPlatform(scene: Scene, getPlayerFeet: () => Vector3 | n
   const textureLoader = new TextureLoader()
   const gltfLoader = new GLTFLoader()
   const raycaster = new Raycaster()
+  const gltfCache = new Map<string, Promise<GLTF>>()
   const animated = new Map<number, Animated>()
   let nextId = 1
+
+  // ---- Input: held buttons, and buttons that went down since the last tick.
+  const held = new Set<Action>()
+  const pressed = new Set<Action>()
+  const press = (a: Action) => {
+    if (!held.has(a)) pressed.add(a)
+    held.add(a)
+  }
+  addEventListener('keydown', (e) => {
+    const a = KEY_ACTIONS[e.code]
+    if (a && !e.repeat) press(a)
+  })
+  addEventListener('keyup', (e) => {
+    const a = KEY_ACTIONS[e.code]
+    if (a) held.delete(a)
+  })
+  addEventListener('blur', () => held.clear())
+  // Left mouse only counts while playing, so the click that captures the mouse isn't an attack.
+  dom.addEventListener('mousedown', (e) => {
+    if (e.button === 0 && getPlayer()?.locked) press('pointer')
+  })
+  addEventListener('mouseup', (e) => {
+    if (e.button === 0) held.delete('pointer')
+  })
+
+  /** Load each model file once; every spawn gets its own clone (skeleton-safe). */
+  function loadGltf(path: string) {
+    let p = gltfCache.get(path)
+    if (!p) {
+      p = gltfLoader.loadAsync(asset(path))
+      gltfCache.set(path, p)
+    }
+    return p
+  }
 
   function animatedFor(id: EntityId): Animated {
     let a = animated.get(id)
@@ -186,18 +240,23 @@ export function createWebPlatform(scene: Scene, getPlayerFeet: () => Vector3 | n
       return register(mesh, t)
     },
 
+    spawnEmpty(t: TransformSpec) {
+      return register(new Group(), t)
+    },
+
     spawnModel(path: string, t: TransformSpec, opts?: SpawnOptions) {
       // Return a holder right away so shared code can move it before the file loads.
       const holder = new Group()
       const id = register(holder, t)
-      gltfLoader.load(
-        asset(path),
+      loadGltf(path).then(
         (gltf) => {
           if (!objects.has(id)) return // removed while loading
-          const model = gltf.scene
+          const model = cloneSkinned(gltf.scene)
           applyYawFix(model)
           model.traverse((o) => {
-            o.castShadow = true
+            // See-through materials (e.g. telegraph markers) shouldn't throw solid shadows.
+            const m = (o as Mesh).material as MeshStandardMaterial | undefined
+            o.castShadow = !m?.transparent
             o.receiveShadow = true
           })
           holder.add(model)
@@ -213,7 +272,6 @@ export function createWebPlatform(scene: Scene, getPlayerFeet: () => Vector3 | n
             console.warn(`Model ${path} has no animation clips`)
           }
         },
-        undefined,
         (err) => console.error(`Failed to load model ${path}`, err)
       )
       return id
@@ -303,9 +361,38 @@ export function createWebPlatform(scene: Scene, getPlayerFeet: () => Vector3 | n
       return feet ? fromThreeVec(feet) : null
     },
 
+    getPlayerYaw(): number | null {
+      const player = getPlayer()
+      if (!player) return null
+      const f = fromThreeVec(player.avatar.getWorldDirection(new Vector3()))
+      return yawDegTowards({ x: 0, y: 0, z: 0 }, f)
+    },
+
+    actionDown(action: Action) {
+      return held.has(action)
+    },
+
+    actionPressed(action: Action) {
+      return pressed.has(action)
+    },
+
+    movePlayerTo(to: Vec3, durationSec: number) {
+      getPlayer()?.dashTo(toThreeVec(to), durationSec)
+    },
+
+    pushPlayer(velocity: Vec3) {
+      getPlayer()?.push(toThreeVec(velocity))
+    },
+
+    setMovementLocked(locked: boolean) {
+      const player = getPlayer()
+      if (player) player.movementLocked = locked
+    },
+
     tick(dt: number) {
       for (const fn of systems) fn(dt)
       for (const a of animated.values()) a.mixer?.update(dt)
+      pressed.clear()
     },
 
     pick(camera: Camera) {

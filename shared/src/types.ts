@@ -63,6 +63,15 @@ export type ClickOptions = {
   maxDistance?: number
 }
 
+/**
+ * Buttons shared code can read. Decentraland reserves WASD, Shift, Space and
+ * right mouse for its own movement and camera, so only these are free:
+ *   pointer   = left mouse (IA_POINTER)
+ *   primary   = E          (IA_PRIMARY)
+ *   secondary = F          (IA_SECONDARY)
+ */
+export type Action = 'pointer' | 'primary' | 'secondary'
+
 export type EnvironmentSpec = {
   /** Equirectangular 2:1 image, relative to assets/. */
   skyTexture: string
@@ -74,8 +83,33 @@ export type EnvironmentSpec = {
   fog?: { color: HexColor; density: number }
 }
 
-/** Data the HUD shows. Each platform draws it its own way (React-ECS vs. HTML). */
+/**
+ * Data the HUD shows. Each platform draws it its own way (React-ECS vs. HTML).
+ * Shared code writes it every frame; `null` means "don't show this part".
+ */
 export type HudModel = {
   title: string
+  /** Debug lines (position, facing, buttons held). */
   lines: string[]
+  /** One-line prompt, e.g. the controls. */
+  hint: string | null
+  boss: { name: string; hp: number; maxHp: number } | null
+  /** Seconds left; `warning` turns it red. */
+  clock: { seconds: number; warning: boolean } | null
+  player: {
+    hp: number
+    maxHp: number
+    stamina: number
+    maxStamina: number
+    /** Short feedback such as 'BLOCKED' or 'GUARD BREAK'. */
+    status: string | null
+  } | null
+  /** Big centre text: 'THE HARBINGER', 'VICTORY', … */
+  banner: string | null
+  results: { title: string; lines: string[] } | null
+}
+
+/** Things the HUD can ask the game to do (buttons). */
+export type HudActions = {
+  retry(): void
 }

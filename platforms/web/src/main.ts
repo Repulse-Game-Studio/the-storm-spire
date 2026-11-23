@@ -21,7 +21,7 @@ const scene = new Scene()
 const camera = new PerspectiveCamera(60, innerWidth / innerHeight, 0.1, 500)
 
 let player: ThirdPersonPlayer | undefined
-const platform = createWebPlatform(scene, () => player?.feet ?? null)
+const platform = createWebPlatform(scene, renderer.domElement, () => player ?? null)
 
 // World bounds converted to three.js space (z is mirrored, so min/max swap).
 const b = worldBounds()
