@@ -99,9 +99,10 @@ Plan: _not written yet_
 - [ ] **T1.7 Arena** — owner: team (art direction and assets) + agent (build)
   48×48 m arena: a bounding ring or walls the player can't leave, a dark demon-themed sky and lighting, and props within budget.
   _Done when:_ both builds look close, and the player can't leave the arena.
-- [ ] **T1.8 Boss on stage** — owner: agent · needs: T1.3, T1.4
+- [~] @agent **T1.8 Boss on stage** — owner: agent · needs: T1.3, T1.4
   Spawn the Harbinger in the centre, scaled to ~5–6 m, playing its idle loop. A debug key cycles through every clip.
   _Done when:_ every clip plays correctly on both builds, facing the right way.
+  _Status:_ the fight now uses `harbinger.glb` (`boss-view.ts`), scaled to 6 m, with an invisible cylinder collider. Clips: `BattleEntrance` intro (walks in 12 m, sped up to 6.3 s), `Idle`/`Walk` (walk speed taken from the clip), `SwingAndSlam` (swing, cut after the sweep), `Attack05` (slam), `AirHammerSlam` (enrage wipe), `Hit` flinch, `Death`, `Taunt` after a player loss. Impact frames were traced from the GLB (see `plans/2026-11-23-boss-and-emotes-integration.md`). Still to do: check it in the Decentraland preview (facing, scale, clip blending). The clip viewer is behind `debug.clipViewer`.
 - [ ] **T1.9 Scene budget check** — owner: agent
   Count triangles, entities, materials and textures against the 9-parcel Decentraland limits; the check runs in `npm run build`.
   _Done when:_ the build prints the budget and fails if it's exceeded.
@@ -122,7 +123,7 @@ Plan: [`plans/2026-11-23-m2-core-loop-placeholder.md`](superpowers/plans/2026-11
 - [~] @agent **T2.4 Platform: player actions** — owner: agent · needs: T0.8
   Play an emote (with an upper-body mask), attach a model to a hand, move the player over a duration, knockback, lock/unlock movement, hide other avatars in an area (no-op on web).
   _Done when:_ each one works in the Decentraland preview and has a web equivalent.
-  _Status:_ `movePlayerTo`, `pushPlayer` and `setMovementLocked` are done on both adapters. Still to do: emotes, hand attachments and hiding other avatars (after T0.8). Check in the client that `movePlayerTo` with a duration and `InputModifier` behave, and tune `IMPULSE_PER_MPS` in `platforms/dcl/src/adapter.ts`.
+  _Status:_ `movePlayerTo`, `pushPlayer`, `setMovementLocked` and `playPlayerEmote`/`stopPlayerEmote` (upper-body mask) are done; emotes are a no-op on web until T2.5. Still to do: emotes, hand attachments and hiding other avatars (after T0.8). Check in the client that `movePlayerTo` with a duration and `InputModifier` behave, and tune `IMPULSE_PER_MPS` in `platforms/dcl/src/adapter.ts`.
 - [ ] **T2.5 Web stand-in avatar** — owner: team (supplies the model) + agent
   A humanoid on the Decentraland avatar rig replaces the capsule in `player.ts`, plays the same emote clips and holds the sword and shield on its hand bones.
   _Done when:_ the web avatar plays every player emote with the gear in its hands.
@@ -133,12 +134,13 @@ Plan: [`plans/2026-11-23-m2-core-loop-placeholder.md`](superpowers/plans/2026-11
 - [~] @agent **T2.7 Player actions wired** — owner: agent · needs: T1.6, T2.3, T2.4, T2.6
   Left click: 3-hit combo. Hold E: block. F: dodge in the movement direction (backwards when standing still).
   _Status:_ rules wired with input-timed hits (the T0.8 fallback): click combo, hold E block, F dodge (a 4 m roll the way you move, or backwards when standing still; it stops short of the boss), with movement locked while rolling, staggered or dead. Still to do: emotes (T2.6).
+  _Status:_ emotes wired through `player-view.ts`: attack1–3 and block (upper body), dodge, hit, knockdown (heavy hits; you're immune while down), death → dead. Combo, dodge and knockdown timings match the emotes. Decentraland only until T2.5.
 - [~] @agent **T2.8 Telegraph markers** — owner: agent · needs: T2.1
   Flat emissive ground markers for each shape that fill up over the wind-up and then flash on impact.
   _Status:_ `telegraph.ts` plus generated marker GLBs (`assets/models/telegraph/`: disc and 120° arc, each with base/fill/flash looks), pooled. Rect and ring markers come with M3. Still needs a check that the arc points the right way on both builds (same yaw-fix question as T0.2).
 - [~] @agent **T2.9 Boss AI: swing and slam** — owner: agent · needs: T1.8, T2.1, T2.8
   State machine (choose → windup → active → recover); turns toward the player and walks into range. Swing: a 120° arc, ~8 m, 0.9 s wind-up, blockable. Slam: a ~5 m circle, 1.2 s wind-up, unblockable.
-  _Status:_ built on a **primitive stand-in** (`boss-view.ts`) so it doesn't wait for T1.8; `boss.ts` is model-independent. Swapping in the GLB and its clips is part of T1.8.
+  _Status:_ swing and slam now play the real clips. Hit shapes are sized to the sword's measured reach: swing 120° × 5.5 m, slam a 3.5 m circle 3.4 m in front of the boss (no longer on the player's position).
 - [~] @agent **T2.10 Damage both ways** — owner: agent · needs: T2.7, T2.9
   Boss impact frames apply damage and knockback to the player (respecting block and i-frames); player hits on the boss hurtbox (≤3.5 m, ±60°) reduce boss HP.
   _Status:_ boss impacts → player (block, i-frames, guard break, heavy-hit stagger); player hits → boss hurtbox (3.5 m, ±60°) with a spark; knockback away from the blow (stronger on heavy hits, weaker when blocked). Feel still to be tuned in play.
@@ -147,7 +149,7 @@ Plan: [`plans/2026-11-23-m2-core-loop-placeholder.md`](superpowers/plans/2026-11
   _Status:_ structured `HudModel` with boss bar, clock, player bars, status, banner and results + Retry, rendered **plainly** on both builds. The final UI is designed separately.
 - [~] @agent **T2.12 Start trigger, intro and enrage wipe** — owner: agent · needs: T2.2, T2.9
   A clickable start object, the intro (battle entrance + taunt), and at 0:00 the enrage → an unblockable arena-wide slam → defeat ("Out of time").
-  _Status:_ start/retry stone (placeholder), stand-in intro (3 s, `TUNING.fight.introSec`) and the enrage wipe at 0:00 → "Out of time". Still to do: the real entrance + taunt clips (T1.8).
+  _Status:_ the intro is the real `BattleEntrance`; the enrage wipe is `AirHammerSlam` slowed to a 2.3 s wind-up. Still to do: the taunt.
 - [ ] **T2.13 Playtest the minimum fight** — owner: team · needs: T2.1–T2.12
   A full run on both builds: win, die and time out each happen correctly, and retry works.
 

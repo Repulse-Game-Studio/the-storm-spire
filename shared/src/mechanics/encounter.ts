@@ -7,6 +7,7 @@ import { BossView } from './boss-view'
 import { FightFlow, type FightPhase } from './fight'
 import { PlayerCombat, type HitResult } from './player-combat'
 import { dodgeTarget, knockbackVelocity, VelocityTracker } from './player-motion'
+import { PlayerEmoteView } from './player-view'
 import { shapeContains } from './shapes'
 import { Telegraphs, type TelegraphShape } from './telegraph'
 import { TUNING } from './tuning'
@@ -36,6 +37,7 @@ export function startEncounter(p: Platform, hud: HudModel, actions: HudActions) 
   const telegraphs = new Telegraphs(p)
   const stone = spawnStartStone(p)
   const motion = new VelocityTracker()
+  const emotes = new PlayerEmoteView(p)
   let status: { text: string; t: number } | null = null
   let movementLocked = false
 
@@ -50,7 +52,8 @@ export function startEncounter(p: Platform, hud: HudModel, actions: HudActions) 
     player.reset()
     boss.reset()
     telegraphs.clear()
-    bossView.clearEffects()
+    bossView.reset()
+    emotes.reset()
     status = null
     flow.start()
     boss.startIntro()
@@ -68,6 +71,7 @@ export function startEncounter(p: Platform, hud: HudModel, actions: HudActions) 
         telegraphs.impact()
         if (pos && (e.global || shapeContains(e.shape, pos))) {
           const result = player.takeHit(e.hit, pos, yaw ?? 0)
+          emotes.hit(result, e.hit.heavy, player.dead)
           const push = player.dead ? null : knockbackVelocity(result, e.hit, pos, yaw ?? 0)
           if (push) p.pushPlayer(push)
           const text = STATUS_TEXT[result]
@@ -100,13 +104,19 @@ export function startEncounter(p: Platform, hud: HudModel, actions: HudActions) 
     if (flow.phase === 'combat' || flow.phase === 'enrage') {
       const input = { attack: p.actionPressed('pointer'), block: p.actionDown('primary'), dodge: p.actionPressed('secondary') }
       for (const e of player.update(dt, input)) {
+        if (e.type === 'attack-start') {
+          emotes.attack(e.comboIndex)
+          continue
+        }
         if (e.type === 'dodge') {
+          emotes.dodge()
           if (pos) p.movePlayerTo(dodgeTarget(pos, motion.velocity, yaw ?? 0, { center: boss.position, radius: TUNING.boss.radius }), TUNING.player.dodge.durationSec)
           continue
         }
-        if (!pos || yaw === null || !bossInReach(pos, yaw)) continue
+        if (!pos || yaw === null || !boss.vulnerable || !bossInReach(pos, yaw)) continue
         const f = forwardFromYawDeg(yawDegTowards(boss.position, pos))
-        bossView.spark(vec3(boss.position.x + f.x * TUNING.boss.radius, 1.6, boss.position.z + f.z * TUNING.boss.radius))
+        const r = TUNING.boss.radius
+        bossView.hit(vec3(boss.position.x + f.x * r, TUNING.boss.height * 0.4, boss.position.z + f.z * r), boss)
         if (boss.takeDamage(e.damage)) {
           telegraphs.clear()
           flow.bossDied()
@@ -118,12 +128,14 @@ export function startEncounter(p: Platform, hud: HudModel, actions: HudActions) 
 
     if (flow.finished && !wasFinished) {
       boss.halt()
+      if (!player.dead) emotes.reset()
       telegraphs.clear()
       stone.show('Retry the fight', begin)
     }
 
     telegraphs.update(dt)
     bossView.update(dt, boss)
+    emotes.update(dt, flow.inFight && player.blocking)
     if (status && (status.t += dt) >= STATUS_SEC) status = null
 
     writeHud(hud, flow, player, boss, status?.text ?? null, pos, yaw, p)

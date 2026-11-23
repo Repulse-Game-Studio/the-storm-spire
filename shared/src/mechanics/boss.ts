@@ -18,6 +18,7 @@ export type BossState =
   | 'recover'
   | 'enrage' // the clock ran out: arena-wide wind-up
   | 'enraged' // wipe done
+  | 'gloat' // the player lost
   | 'dead'
 
 export type BossEvent =
@@ -48,6 +49,10 @@ export class BossBrain {
   stateT = 0
   /** The attack being approached for or wound up. */
   attack: BossAttack | null = null
+  /** Goes up by one at every wind-up, so views can tell two swings in a row apart. */
+  attackId = 0
+  /** Walked this frame (views play Walk instead of Idle). */
+  moving = false
 
   private pending: Pending | null = null
   private history: AttackName[] = []
@@ -78,16 +83,26 @@ export class BossBrain {
     this.hp = B.hp
     this.stateT = 0
     this.attack = null
+    this.attackId = 0
+    this.moving = false
     this.pending = null
     this.history = []
   }
 
+  /** The battle entrance: walks in from behind its spot over the intro, ending at home. */
   startIntro() {
+    const f = forwardFromYawDeg(this.homeYawDeg)
+    const d = B.intro.travel
+    this.position = { x: this.home.x - f.x * d, y: 0, z: this.home.z - f.z * d }
+    this.yawDeg = this.homeYawDeg
     this.setState('intro')
   }
 
   beginCombat() {
-    if (this.state === 'intro' || this.state === 'dormant') this.setState('idle')
+    if (this.state !== 'intro' && this.state !== 'dormant') return
+    this.position = { ...this.home } // the intro ends exactly on its spot
+    this.yawDeg = this.homeYawDeg
+    this.setState('idle')
   }
 
   /** The clock ran out: drop whatever was coming and wind up the arena-wide wipe. */
@@ -103,22 +118,31 @@ export class BossBrain {
       duration: e.windupSec
     }
     this.attack = 'enrage'
+    this.attackId++
+    this.moving = false
     this.setState('enrage')
     events.push({ type: 'windup', attack: 'enrage', shape: this.pending.shape, duration: e.windupSec })
     return events
   }
 
-  /** Stop fighting where it stands (the player lost). */
+  /** Stop fighting where it stands and gloat (the player lost). */
   halt() {
     if (!this.alive) return
     this.pending = null
     this.attack = null
-    this.setState('dormant')
+    this.moving = false
+    this.setState('gloat')
   }
 
-  /** Returns true if this blow killed the boss. Once the clock has run out (enrage) it can't be hurt. */
+  /** Can be hurt right now: not before the fight, during the intro, once enraged (time's up) or after it won. */
+  get vulnerable() {
+    const s = this.state
+    return s !== 'dead' && s !== 'dormant' && s !== 'intro' && s !== 'enrage' && s !== 'enraged' && s !== 'gloat'
+  }
+
+  /** Returns true if this blow killed the boss. */
   takeDamage(n: number): boolean {
-    if (!this.alive || this.state === 'dormant' || this.state === 'intro' || this.state === 'enrage' || this.state === 'enraged') return false
+    if (!this.vulnerable) return false
     this.hp = Math.max(0, this.hp - n)
     if (this.hp > 0) return false
     this.pending = null
@@ -130,7 +154,15 @@ export class BossBrain {
   update(dt: number, player: Vec3 | null): BossEvent[] {
     const events: BossEvent[] = []
     this.stateT += dt
+    this.moving = false
     switch (this.state) {
+      case 'intro': {
+        const k = clamp(this.stateT / TUNING.fight.introSec, 0, 1)
+        const f = forwardFromYawDeg(this.homeYawDeg)
+        const d = B.intro.travel * (1 - k)
+        this.position = { x: this.home.x - f.x * d, y: 0, z: this.home.z - f.z * d }
+        break
+      }
       case 'idle': {
         const wait = this.history.length === 0 ? B.firstAttackDelaySec : 0.2
         if (player) this.turnTowards(player, dt)
@@ -149,7 +181,7 @@ export class BossBrain {
         if (timedOut) name = this.attack = 'slam'
         const inRange = dist <= B.attacks[name].range || timedOut
         if (inRange && Math.abs(facing) <= B.faceToleranceDeg) {
-          this.startWindup(name, player, events)
+          this.startWindup(name, events)
         } else if (!inRange && Math.abs(facing) < 60) {
           this.walk(dt, dist - B.attacks[name].range)
         }
@@ -177,24 +209,24 @@ export class BossBrain {
     return events
   }
 
-  private startWindup(name: AttackName, player: Vec3, events: BossEvent[]) {
+  private startWindup(name: AttackName, events: BossEvent[]) {
     const a = B.attacks[name]
     let shape: HitShape
     if (name === 'swing') {
       const s = B.attacks.swing
       shape = { kind: 'arc', origin: { ...this.position }, yawDeg: this.yawDeg, angleDeg: s.angleDeg, radius: s.radius }
     } else {
-      // Slam lands where the player stands, as far as the boss can reach in front of itself.
+      // Slam lands where the sword hits the floor, in front of the boss.
       const s = B.attacks.slam
-      const d = clamp(distanceXZ(this.position, player), B.radius + 1, s.reach)
-      const f = forwardFromYawDeg(yawDegTowards(this.position, player))
-      shape = { kind: 'circle', center: { x: this.position.x + f.x * d, y: 0, z: this.position.z + f.z * d }, radius: s.radius }
+      const f = forwardFromYawDeg(this.yawDeg)
+      shape = { kind: 'circle', center: { x: this.position.x + f.x * s.offset, y: 0, z: this.position.z + f.z * s.offset }, radius: s.radius }
     }
     // Knockback (and the block check) push away from the swinging boss, or from the slam's centre.
     const from = shape.kind === 'circle' ? { ...shape.center } : { ...this.position }
     const hit: IncomingHit = { damage: a.damage, blockable: a.blockable, dodgeable: true, from, heavy: a.heavy }
     this.pending = { attack: name, shape, hit, global: false, duration: a.windupSec }
     this.history.push(name)
+    this.attackId++
     this.setState('windup')
     events.push({ type: 'windup', attack: name, shape, duration: a.windupSec })
   }
@@ -225,6 +257,7 @@ export class BossBrain {
   private walk(dt: number, maxDistance: number) {
     const f = forwardFromYawDeg(this.yawDeg)
     const d = Math.min(B.walkSpeed * dt, Math.max(0, maxDistance))
+    this.moving = d > 0
     const b = worldBounds()
     const r = B.radius
     this.position = {

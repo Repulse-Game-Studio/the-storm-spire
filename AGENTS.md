@@ -47,7 +47,8 @@ shared/
       player-motion.ts    Dodge target, knockback vector, velocity estimate (pure)
       boss.ts             Boss brain: choose → approach → windup → impact → recover (pure rules)
       telegraph.ts        Ground markers for wind-ups (view)
-      boss-view.ts        PLACEHOLDER primitive boss (view)
+      boss-view.ts        Harbinger GLB + hidden collider; picks the clip from the brain's state (view)
+      player-view.ts      Player emotes from the combat rules (view; cosmetic, timing stays in the rules)
       encounter.ts        Glue: input → rules → views → HUD
 platforms/
   dcl/                  Decentraland SDK7 scene. Only engine glue lives here:
@@ -123,6 +124,8 @@ assets/CREDITS.md       Source and licence of every shipped asset
 | `setMovementLocked(on)` | `InputModifier` on `PlayerEntity`: walk, jog, run, jump, double jump and gliding off | `ThirdPersonPlayer.movementLocked`: WASD and jump ignored |
 | `playAnimation(e, clip, {loop, speed, fadeSeconds})` | `Animator` state for the clip; the adapter steps state `weight`s each frame for the crossfade. Replaying the clip that is already playing restarts it on the next frame (Decentraland only rewinds on a stopped → playing change) | `AnimationMixer` per model; `fadeIn`/`fadeOut`; a request made before the GLB loads is kept and applied on load |
 | `stopAnimation(e)` | `Animator.stopAllAnimations` | `mixer.stopAllAction()` |
+| `playPlayerEmote(path, {loop, upperBody})` / `stopPlayerEmote()` | `triggerSceneEmote({src, loop, mask: AM_UPPER_BODY})` / `stopEmote` from `~system/RestrictedActions`. A full-body emote stops when the player moves | **No-op** until the web stand-in avatar (T2.5) |
+| `spawnPrimitive(…, {visible: false})` | `MeshCollider` only, no `MeshRenderer`/`Material` | `mesh.visible = false` (still raycast, so it still collides) |
 
 Yaw is in degrees around +Y: 0 faces +Z (north), +90 faces +X (east), the
 same as `quatFromEulerDeg(0, yaw, 0)`. Helpers are in `math.ts`.
@@ -269,6 +272,7 @@ platforms on every push.
 | Area | Decentraland | Web | What to do |
 |---|---|---|---|
 | Avatar and movement | Built into the client, can't be replaced (only hidden with `AvatarModifierArea` or constrained with `CameraMode`) | `player.ts`: capsule, jog/run/walk/jump, third-person camera | Tune `PLAYER` to feel close; don't design mechanics that need precise movement parity |
+| Player emotes | Scene emotes on the real avatar | None yet: the capsule doesn't animate (T2.5 adds a stand-in avatar) | Keep gameplay timing in the rules (`player-combat.ts`), never in the emote |
 | Ground outside the scene | Client terrain and neighbouring parcels (empty in a World) | Nothing; the player is clamped to `worldBounds()` | Cover all parcels with your own floor |
 | Ambient light | Derived from sky colours; `env.ambient` ignored | `HemisphereLight` from `env.ambient` | Expect small brightness differences |
 | Sun intensity, fog density | Client units | Approximated (`intensity × 2.5`, `FogExp2`) | Tweak the web adapter until it looks the same |

@@ -46,6 +46,15 @@ export type MaterialSpec = {
 export type SpawnOptions = {
   /** Solid to the player AND clickable. Default true. */
   collider?: boolean
+  /** Rendered. Default true. `visible: false` + `collider: true` = an invisible wall/hitbox. */
+  visible?: boolean
+}
+
+export type PlayerEmoteOptions = {
+  /** Repeat until stopped or replaced. Default false. */
+  loop?: boolean
+  /** Only the upper body animates, so walking doesn't cancel it. Default false. */
+  upperBody?: boolean
 }
 
 export type AnimationOptions = {

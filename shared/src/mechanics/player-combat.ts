@@ -21,10 +21,14 @@ export type IncomingHit = {
 export type HitResult = 'hit' | 'blocked' | 'guard-break' | 'dodged' | 'ignored'
 
 /**
+ * `attack-start`: a combo swing began (play its emote).
  * `attack-hit`: the swing's hit frame; the caller checks whether the boss is in reach.
  * `dodge`: a dodge started; the caller moves the player (see player-motion.ts).
  */
-export type PlayerEvent = { type: 'attack-hit'; comboIndex: number; damage: number } | { type: 'dodge' }
+export type PlayerEvent =
+  | { type: 'attack-start'; comboIndex: number }
+  | { type: 'attack-hit'; comboIndex: number; damage: number }
+  | { type: 'dodge' }
 
 type Swing = { index: number; t: number; hitDone: boolean; buffered: boolean }
 
@@ -44,6 +48,8 @@ export class PlayerCombat {
   private sinceSwingEnd = Infinity
   private dodgeT = Infinity
   private staggerLeft = 0
+  /** Knocked down by a heavy hit: immune to dodgeable hits until up again. */
+  private downLeft = 0
 
   get dead() {
     return this.hp <= 0
@@ -72,6 +78,7 @@ export class PlayerCombat {
     this.sinceSwingEnd = Infinity
     this.dodgeT = Infinity
     this.staggerLeft = 0
+    this.downLeft = 0
   }
 
   update(dt: number, input: PlayerInput): PlayerEvent[] {
@@ -81,6 +88,7 @@ export class PlayerCombat {
       return events
     }
     this.staggerLeft = Math.max(0, this.staggerLeft - dt)
+    this.downLeft = Math.max(0, this.downLeft - dt)
     this.dodgeT += dt
     this.sinceSpend += dt
     this.sinceSwingEnd += dt
@@ -99,7 +107,7 @@ export class PlayerCombat {
       if (s) {
         if (T.attack.combo[s.index].durationSec - s.t <= T.attack.bufferSec) s.buffered = true
       } else if (this.stamina > 0) {
-        this.startSwing()
+        this.startSwing(events)
       }
     }
 
@@ -114,7 +122,7 @@ export class PlayerCombat {
   /** Apply a boss attack. `playerYaw` is the way the player faces. */
   takeHit(hit: IncomingHit, playerPos: Vec3, playerYaw: number): HitResult {
     if (this.dead) return 'ignored'
-    if (hit.dodgeable && this.dodgeT < T.dodge.iFramesSec) return 'dodged'
+    if (hit.dodgeable && (this.dodgeT < T.dodge.iFramesSec || this.downLeft > 0)) return 'dodged'
 
     const facingBlow = Math.abs(angleDiffDeg(playerYaw, yawDegTowards(playerPos, hit.from))) <= T.block.halfAngleDeg
     if (hit.blockable && this.blocking && facingBlow) {
@@ -130,15 +138,19 @@ export class PlayerCombat {
     }
 
     this.hurt(hit.damage)
-    if (hit.heavy) this.stagger(T.heavyHitStaggerSec)
+    if (hit.heavy) {
+      this.stagger(T.heavyHitStaggerSec)
+      this.downLeft = T.heavyHitStaggerSec
+    }
     return 'hit'
   }
 
-  private startSwing() {
+  private startSwing(events: PlayerEvent[]) {
     const chain = this.sinceSwingEnd <= T.attack.comboWindowSec && this.lastComboIndex < T.attack.combo.length - 1
     const index = chain ? this.lastComboIndex + 1 : 0
     this.spend(T.attack.staminaCost)
     this.swing = { index, t: 0, hitDone: false, buffered: false }
+    events.push({ type: 'attack-start', comboIndex: index })
   }
 
   private advanceSwing(dt: number, events: PlayerEvent[]) {
@@ -154,7 +166,7 @@ export class PlayerCombat {
       this.lastComboIndex = s.index
       this.sinceSwingEnd = 0
       this.swing = null
-      if (s.buffered && this.stamina > 0) this.startSwing()
+      if (s.buffered && this.stamina > 0) this.startSwing(events)
     }
   }
 

@@ -1,6 +1,7 @@
 import type {
   Action,
   AnimationOptions,
+  PlayerEmoteOptions,
   ClickOptions,
   EntityId,
   EnvironmentSpec,
@@ -85,6 +86,16 @@ export interface Platform {
 
   /** Stop (true) or allow (false) the player's own walking, running and jumping. The camera still works. */
   setMovementLocked(locked: boolean): void
+
+  /**
+   * Play a scene emote on the player's avatar. `path` is relative to assets/ and must end in
+   * `_emote.glb` (see Assets.emotes). It replaces any emote playing now. A full-body emote stops
+   * when the player moves.
+   */
+  playPlayerEmote(path: string, opts?: PlayerEmoteOptions): void
+
+  /** Stop the player's current emote, if any. */
+  stopPlayerEmote(): void
 }
 
 /** Defaults for AnimationOptions. Both adapters resolve options through this so they agree. */

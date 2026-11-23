@@ -234,7 +234,9 @@ export function createWebPlatform(scene: Scene, dom: HTMLElement, getPlayer: () 
         side: shape === 'plane' ? DoubleSide : undefined
       })
       const mesh = new Mesh(GEOMETRY[shape], material)
-      mesh.castShadow = true
+      // Invisible meshes still raycast, so they work as hidden colliders.
+      mesh.visible = opts?.visible !== false
+      mesh.castShadow = mesh.visible
       mesh.receiveShadow = true
       if (opts?.collider !== false) colliders.push(mesh)
       return register(mesh, t)
@@ -383,6 +385,10 @@ export function createWebPlatform(scene: Scene, dom: HTMLElement, getPlayer: () 
     pushPlayer(velocity: Vec3) {
       getPlayer()?.push(toThreeVec(velocity))
     },
+
+    // No-op until the web stand-in avatar (T2.5) can play the same clips.
+    playPlayerEmote() {},
+    stopPlayerEmote() {},
 
     setMovementLocked(locked: boolean) {
       const player = getPlayer()
