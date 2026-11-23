@@ -26,6 +26,7 @@
     }
   },
   "debug": {
-    "orientationMarkers": true
+    "orientationMarkers": true,
+    "clipViewer": true
   }
 }

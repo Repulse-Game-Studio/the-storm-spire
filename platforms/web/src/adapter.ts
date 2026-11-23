@@ -1,4 +1,7 @@
 import {
+  AnimationAction,
+  AnimationClip,
+  AnimationMixer,
   BoxGeometry,
   BufferGeometry,
   Color,
@@ -9,6 +12,8 @@ import {
   FogExp2,
   Group,
   HemisphereLight,
+  LoopOnce,
+  LoopRepeat,
   Mesh,
   MeshStandardMaterial,
   Object3D,
@@ -25,7 +30,9 @@ import {
 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import {
+  resolveAnimationOptions,
   worldBounds,
+  type AnimationOptions,
   type ClickOptions,
   type EntityId,
   type EnvironmentSpec,
@@ -52,6 +59,13 @@ const GEOMETRY: Record<PrimitiveShape, BufferGeometry> = {
 
 type ClickHandler = { opts: ClickOptions; cb: () => void }
 
+/** Per-model animation state. `pending` holds the last request made before the file loaded. */
+type Animated = {
+  mixer: AnimationMixer | null
+  clips: AnimationClip[]
+  pending: { clip: string; opts?: AnimationOptions } | 'stop' | null
+}
+
 export interface WebPlatform extends Platform {
   /** Meshes the player stands on, bumps into and can click. */
   readonly colliders: Object3D[]
@@ -70,7 +84,40 @@ export function createWebPlatform(scene: Scene, getPlayerFeet: () => Vector3 | n
   const textureLoader = new TextureLoader()
   const gltfLoader = new GLTFLoader()
   const raycaster = new Raycaster()
+  const animated = new Map<number, Animated>()
   let nextId = 1
+
+  function animatedFor(id: EntityId): Animated {
+    let a = animated.get(id)
+    if (!a) {
+      a = { mixer: null, clips: [], pending: null }
+      animated.set(id, a)
+    }
+    return a
+  }
+
+  function play(a: Animated, clipName: string, opts: AnimationOptions | undefined, id: EntityId) {
+    const clip = a.clips.find((c) => c.name === clipName)
+    if (!clip || !a.mixer) {
+      console.warn(`Entity ${id} has no animation clip '${clipName}'`)
+      return
+    }
+    const o = resolveAnimationOptions(opts)
+    const action: AnimationAction = a.mixer.clipAction(clip)
+    const others = a.clips.map((c) => a.mixer!.existingAction(c)).filter((x): x is AnimationAction => !!x && x !== action && x.isRunning())
+    action.reset()
+    action.setLoop(o.loop ? LoopRepeat : LoopOnce, Infinity)
+    action.clampWhenFinished = true // one-shots hold their last frame, like Decentraland
+    action.timeScale = o.speed
+    action.setEffectiveWeight(1)
+    action.play()
+    if (o.fadeSeconds > 0 && others.length > 0) {
+      action.fadeIn(o.fadeSeconds)
+      for (const other of others) other.fadeOut(o.fadeSeconds)
+    } else {
+      for (const other of others) other.stop()
+    }
+  }
 
   function texture(path: string) {
     let t = textures.get(path)
@@ -155,6 +202,16 @@ export function createWebPlatform(scene: Scene, getPlayerFeet: () => Vector3 | n
           })
           holder.add(model)
           if (opts?.collider !== false) addColliders(model)
+          if (gltf.animations.length > 0) {
+            const a = animatedFor(id)
+            a.mixer = new AnimationMixer(model)
+            a.clips = gltf.animations
+            const pending = a.pending
+            a.pending = null
+            if (pending && pending !== 'stop') play(a, pending.clip, pending.opts, id)
+          } else if (animated.get(id)?.pending) {
+            console.warn(`Model ${path} has no animation clips`)
+          }
         },
         undefined,
         (err) => console.error(`Failed to load model ${path}`, err)
@@ -180,8 +237,24 @@ export function createWebPlatform(scene: Scene, getPlayerFeet: () => Vector3 | n
       if (!obj) return
       removeColliders(obj)
       clickHandlers.delete(obj)
+      animated.get(id)?.mixer?.stopAllAction()
+      animated.delete(id)
       obj.removeFromParent()
       objects.delete(id)
+    },
+
+    playAnimation(id: EntityId, clip: string, opts?: AnimationOptions) {
+      get(id) // throws on an unknown entity, like the other methods
+      const a = animatedFor(id)
+      if (a.mixer) play(a, clip, opts, id)
+      else a.pending = { clip, opts } // not loaded yet
+    },
+
+    stopAnimation(id: EntityId) {
+      const a = animated.get(id)
+      if (!a) return
+      if (a.mixer) a.mixer.stopAllAction()
+      else a.pending = 'stop'
     },
 
     onClick(id: EntityId, opts: ClickOptions, cb: () => void) {
@@ -232,6 +305,7 @@ export function createWebPlatform(scene: Scene, getPlayerFeet: () => Vector3 | n
 
     tick(dt: number) {
       for (const fn of systems) fn(dt)
+      for (const a of animated.values()) a.mixer?.update(dt)
     },
 
     pick(camera: Camera) {
