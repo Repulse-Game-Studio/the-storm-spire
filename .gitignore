@@ -1,0 +1,8 @@
+node_modules/
+dist/
+bin/
+.env.local
+.DS_Store
+*.log
+# Generated copy of assets/ inside the Decentraland scene (tools/sync-dcl.mjs)
+platforms/dcl/assets/shared/

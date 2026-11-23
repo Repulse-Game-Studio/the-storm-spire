@@ -1,0 +1,161 @@
+import {
+  ColliderLayer,
+  engine,
+  EnvironmentFog,
+  GltfContainer,
+  Material,
+  MeshCollider,
+  MeshRenderer,
+  pointerEventsSystem,
+  InputAction,
+  Skybox,
+  SkyboxTime,
+  Sun,
+  Transform,
+  type Entity
+} from '@dcl/sdk/ecs'
+import { Color3, Color4 } from '@dcl/sdk/math'
+import type {
+  ClickOptions,
+  EntityId,
+  EnvironmentSpec,
+  HexColor,
+  MaterialSpec,
+  Platform,
+  PrimitiveShape,
+  ResolvedTransform,
+  SpawnOptions,
+  TransformSpec
+} from '@shared'
+
+/** Shared assets are copied here by tools/sync-dcl.mjs. */
+const ASSET_ROOT = 'assets/shared/'
+const asset = (path: string) => ASSET_ROOT + path
+
+// EntityId is just the Decentraland entity number, typed so shared code can't misuse it.
+const toEntity = (id: EntityId) => id as unknown as Entity
+const toId = (e: Entity) => e as unknown as EntityId
+
+const rgba = (hex: HexColor) => Color4.fromHexString(hex.length === 7 ? hex + 'ff' : hex)
+const rgb = (hex: HexColor) => {
+  const c = rgba(hex)
+  return Color3.create(c.r, c.g, c.b)
+}
+const gradient = (hex: HexColor, intensity = 1) => {
+  const c = rgba(hex)
+  return { keys: [{ time: 0, color: Color4.create(c.r * intensity, c.g * intensity, c.b * intensity, 1) }] }
+}
+
+function applyTransform(e: Entity, t: TransformSpec) {
+  const m = Transform.getMutable(e)
+  if (t.position) m.position = { ...t.position }
+  if (t.rotation) m.rotation = { ...t.rotation }
+  if (t.scale) m.scale = { ...t.scale }
+  if (t.parent !== undefined) m.parent = toEntity(t.parent)
+}
+
+function create(t: TransformSpec): Entity {
+  const e = engine.addEntity()
+  Transform.create(e)
+  applyTransform(e, t)
+  return e
+}
+
+/** Platform implementation for Decentraland SDK7. Keep it thin: translate, don't decide. */
+export const dclPlatform: Platform = {
+  kind: 'decentraland',
+
+  spawnPrimitive(shape: PrimitiveShape, t: TransformSpec, mat: MaterialSpec, opts?: SpawnOptions) {
+    const e = create(t)
+    switch (shape) {
+      case 'box':
+        MeshRenderer.setBox(e)
+        if (opts?.collider !== false) MeshCollider.setBox(e)
+        break
+      case 'sphere':
+        MeshRenderer.setSphere(e)
+        if (opts?.collider !== false) MeshCollider.setSphere(e)
+        break
+      case 'cylinder':
+        MeshRenderer.setCylinder(e)
+        if (opts?.collider !== false) MeshCollider.setCylinder(e)
+        break
+      case 'plane':
+        MeshRenderer.setPlane(e)
+        if (opts?.collider !== false) MeshCollider.setPlane(e)
+        break
+    }
+    Material.setPbrMaterial(e, {
+      albedoColor: mat.color ? rgba(mat.color) : Color4.White(),
+      texture: mat.texture ? Material.Texture.Common({ src: asset(mat.texture) }) : undefined,
+      emissiveColor: mat.emissive ? rgb(mat.emissive) : undefined,
+      emissiveIntensity: mat.emissiveIntensity,
+      metallic: mat.metallic ?? 0,
+      roughness: mat.roughness ?? 0.8
+    })
+    return toId(e)
+  },
+
+  spawnModel(path: string, t: TransformSpec, opts?: SpawnOptions) {
+    const e = create(t)
+    const mask = opts?.collider === false ? ColliderLayer.CL_NONE : ColliderLayer.CL_POINTER | ColliderLayer.CL_PHYSICS
+    GltfContainer.create(e, { src: asset(path), visibleMeshesCollisionMask: mask })
+    return toId(e)
+  },
+
+  setTransform(id: EntityId, t: TransformSpec) {
+    applyTransform(toEntity(id), t)
+  },
+
+  getTransform(id: EntityId): ResolvedTransform {
+    const t = Transform.get(toEntity(id))
+    return {
+      position: { ...t.position },
+      rotation: { ...t.rotation },
+      scale: { ...t.scale }
+    }
+  },
+
+  remove(id: EntityId) {
+    engine.removeEntity(toEntity(id))
+  },
+
+  onClick(id: EntityId, opts: ClickOptions, cb: () => void) {
+    pointerEventsSystem.onPointerDown(
+      {
+        entity: toEntity(id),
+        opts: { button: InputAction.IA_POINTER, hoverText: opts.hoverText, maxDistance: opts.maxDistance ?? 10 }
+      },
+      cb
+    )
+  },
+
+  offClick(id: EntityId) {
+    pointerEventsSystem.removeOnPointerDown(toEntity(id))
+  },
+
+  setEnvironment(env: EnvironmentSpec) {
+    const root = engine.RootEntity
+    SkyboxTime.createOrReplace(root, { fixedTime: env.timeOfDaySeconds })
+    Skybox.createOrReplace(root, { skyboxTexture: asset(env.skyTexture) })
+    Sun.createOrReplace(root, {
+      direction: env.sun.direction,
+      intensity: env.sun.intensity,
+      color: gradient(env.sun.color)
+    })
+    if (env.fog) {
+      EnvironmentFog.createOrReplace(root, { color: gradient(env.fog.color), density: env.fog.density })
+    }
+    // env.ambient is web-only: Decentraland derives ambient light from its sky colours.
+  },
+
+  addSystem(fn: (dt: number) => void) {
+    engine.addSystem(fn)
+  },
+
+  getPlayerPosition() {
+    const t = Transform.getOrNull(engine.PlayerEntity)
+    // PlayerEntity's position is the avatar's centre; shared code expects the feet.
+    return t ? { x: t.position.x, y: Math.max(0, t.position.y - 0.88), z: t.position.z } : null
+  }
+}

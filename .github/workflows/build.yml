@@ -1,0 +1,22 @@
+name: build
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install
+        run: npm ci && npm --prefix platforms/dcl ci && npm --prefix platforms/web ci
+      - name: Typecheck shared (no DOM / no Node)
+        run: npx tsc -p shared
+      - name: Build Decentraland scene
+        run: npm run build:dcl
+      - name: Build web game
+        run: npm run build:web

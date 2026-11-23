@@ -1,0 +1,31 @@
+{
+  "title": "DCL + three.js Game",
+  "description": "A game that runs both as a Decentraland scene and as a standalone three.js web game.",
+  "parcels": ["0,0"],
+  "base": "0,0",
+  "spawn": {
+    "position": { "x": 8, "y": 0, "z": 3 },
+    "cameraTarget": { "x": 8, "y": 1, "z": 8 }
+  },
+  "environment": {
+    "skyTexture": "sky/sky.png",
+    "timeOfDaySeconds": 43200,
+    "sun": {
+      "direction": { "x": -0.4, "y": -1, "z": 0.3 },
+      "intensity": 1.2,
+      "color": "#fff4e0"
+    },
+    "ambient": {
+      "sky": "#bcd7ff",
+      "ground": "#5d6b4f",
+      "intensity": 0.8
+    },
+    "fog": {
+      "color": "#c9dcf2",
+      "density": 0.01
+    }
+  },
+  "debug": {
+    "orientationMarkers": true
+  }
+}

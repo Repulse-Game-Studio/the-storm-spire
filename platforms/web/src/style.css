@@ -1,0 +1,86 @@
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: #000;
+  font-family: system-ui, sans-serif;
+  color: #fff;
+}
+
+#app canvas {
+  display: block;
+}
+
+#hud {
+  position: fixed;
+  top: 16px;
+  right: 16px;
+  width: 280px;
+  padding: 10px;
+  background: rgba(0, 0, 0, 0.55);
+  font-size: 14px;
+  line-height: 22px;
+  pointer-events: none;
+}
+
+.hud-title {
+  font-size: 18px;
+  line-height: 28px;
+  color: #ffd84d;
+}
+
+#crosshair {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  width: 6px;
+  height: 6px;
+  margin: -3px 0 0 -3px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 2px #000;
+  pointer-events: none;
+}
+
+#hover {
+  position: fixed;
+  left: 50%;
+  top: calc(50% + 16px);
+  transform: translateX(-50%);
+  padding: 4px 10px;
+  background: rgba(0, 0, 0, 0.6);
+  border-radius: 4px;
+  font-size: 14px;
+  pointer-events: none;
+}
+
+#start {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgba(0, 0, 0, 0.35);
+  pointer-events: none;
+}
+
+#start .panel {
+  padding: 24px 32px;
+  background: rgba(0, 0, 0, 0.7);
+  border-radius: 8px;
+  text-align: center;
+}
+
+#start h1 {
+  margin: 0 0 12px;
+  font-size: 24px;
+}
+
+#start p {
+  margin: 4px 0;
+  opacity: 0.85;
+}
+
+[hidden] {
+  display: none !important;
+}

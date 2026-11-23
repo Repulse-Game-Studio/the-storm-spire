@@ -1,0 +1,255 @@
+import {
+  BoxGeometry,
+  BufferGeometry,
+  Color,
+  CylinderGeometry,
+  DirectionalLight,
+  DoubleSide,
+  EquirectangularReflectionMapping,
+  FogExp2,
+  Group,
+  HemisphereLight,
+  Mesh,
+  MeshStandardMaterial,
+  Object3D,
+  PlaneGeometry,
+  Raycaster,
+  Scene,
+  SphereGeometry,
+  SRGBColorSpace,
+  Texture,
+  TextureLoader,
+  Vector2,
+  Vector3,
+  type Camera
+} from 'three'
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import {
+  worldBounds,
+  type ClickOptions,
+  type EntityId,
+  type EnvironmentSpec,
+  type MaterialSpec,
+  type Platform,
+  type PrimitiveShape,
+  type ResolvedTransform,
+  type SpawnOptions,
+  type TransformSpec,
+  type Vec3
+} from '@shared'
+import { applyYawFix, fromThreeQuat, fromThreeVec, SKY_ROTATION_Y_RAD, toThreeQuat, toThreeVec } from './coords'
+
+/** Vite serves the repo's assets/ folder at the site root (see vite.config.ts). */
+const asset = (path: string) => import.meta.env.BASE_URL + path
+
+// Same unit sizes as Decentraland's MeshRenderer primitives.
+const GEOMETRY: Record<PrimitiveShape, BufferGeometry> = {
+  box: new BoxGeometry(1, 1, 1),
+  sphere: new SphereGeometry(0.5, 32, 16),
+  cylinder: new CylinderGeometry(0.5, 0.5, 1, 32),
+  plane: new PlaneGeometry(1, 1)
+}
+
+type ClickHandler = { opts: ClickOptions; cb: () => void }
+
+export interface WebPlatform extends Platform {
+  /** Meshes the player stands on, bumps into and can click. */
+  readonly colliders: Object3D[]
+  /** Run all registered systems. Called once per frame by main.ts. */
+  tick(dt: number): void
+  /** Find the clickable entity under the screen centre, within its maxDistance of the player. */
+  pick(camera: Camera): { hoverText: string; click: () => void } | null
+}
+
+export function createWebPlatform(scene: Scene, getPlayerFeet: () => Vector3 | null): WebPlatform {
+  const objects = new Map<number, Object3D>()
+  const clickHandlers = new Map<Object3D, ClickHandler>()
+  const colliders: Object3D[] = []
+  const systems: ((dt: number) => void)[] = []
+  const textures = new Map<string, Texture>()
+  const textureLoader = new TextureLoader()
+  const gltfLoader = new GLTFLoader()
+  const raycaster = new Raycaster()
+  let nextId = 1
+
+  function texture(path: string) {
+    let t = textures.get(path)
+    if (!t) {
+      t = textureLoader.load(asset(path))
+      t.colorSpace = SRGBColorSpace
+      t.anisotropy = 8
+      textures.set(path, t)
+    }
+    return t
+  }
+
+  function register(obj: Object3D, t: TransformSpec): EntityId {
+    const id = nextId++
+    obj.userData.entityId = id
+    objects.set(id, obj)
+    applyTransform(obj, t)
+    if (t.parent === undefined) scene.add(obj)
+    return id as EntityId
+  }
+
+  function get(id: EntityId): Object3D {
+    const obj = objects.get(id)
+    if (!obj) throw new Error(`Unknown entity ${id}`)
+    return obj
+  }
+
+  function applyTransform(obj: Object3D, t: TransformSpec) {
+    if (t.position) toThreeVec(t.position, obj.position)
+    if (t.rotation) toThreeQuat(t.rotation, obj.quaternion)
+    if (t.scale) obj.scale.set(t.scale.x, t.scale.y, t.scale.z)
+    if (t.parent !== undefined) get(t.parent).add(obj)
+  }
+
+  function addColliders(root: Object3D) {
+    root.traverse((o) => {
+      if ((o as Mesh).isMesh) colliders.push(o)
+    })
+  }
+
+  function removeColliders(root: Object3D) {
+    root.traverse((o) => {
+      const i = colliders.indexOf(o)
+      if (i >= 0) colliders.splice(i, 1)
+    })
+  }
+
+  const platform: WebPlatform = {
+    kind: 'web',
+    colliders,
+
+    spawnPrimitive(shape: PrimitiveShape, t: TransformSpec, mat: MaterialSpec, opts?: SpawnOptions) {
+      const material = new MeshStandardMaterial({
+        color: mat.color ? new Color(mat.color) : 0xffffff,
+        map: mat.texture ? texture(mat.texture) : null,
+        emissive: mat.emissive ? new Color(mat.emissive) : 0x000000,
+        emissiveIntensity: mat.emissiveIntensity ?? 1,
+        metalness: mat.metallic ?? 0,
+        roughness: mat.roughness ?? 0.8,
+        side: shape === 'plane' ? DoubleSide : undefined
+      })
+      const mesh = new Mesh(GEOMETRY[shape], material)
+      mesh.castShadow = true
+      mesh.receiveShadow = true
+      if (opts?.collider !== false) colliders.push(mesh)
+      return register(mesh, t)
+    },
+
+    spawnModel(path: string, t: TransformSpec, opts?: SpawnOptions) {
+      // Return a holder right away so shared code can move it before the file loads.
+      const holder = new Group()
+      const id = register(holder, t)
+      gltfLoader.load(
+        asset(path),
+        (gltf) => {
+          if (!objects.has(id)) return // removed while loading
+          const model = gltf.scene
+          applyYawFix(model)
+          model.traverse((o) => {
+            o.castShadow = true
+            o.receiveShadow = true
+          })
+          holder.add(model)
+          if (opts?.collider !== false) addColliders(model)
+        },
+        undefined,
+        (err) => console.error(`Failed to load model ${path}`, err)
+      )
+      return id
+    },
+
+    setTransform(id: EntityId, t: TransformSpec) {
+      applyTransform(get(id), t)
+    },
+
+    getTransform(id: EntityId): ResolvedTransform {
+      const o = get(id)
+      return {
+        position: fromThreeVec(o.position),
+        rotation: fromThreeQuat(o.quaternion),
+        scale: { x: o.scale.x, y: o.scale.y, z: o.scale.z }
+      }
+    },
+
+    remove(id: EntityId) {
+      const obj = objects.get(id)
+      if (!obj) return
+      removeColliders(obj)
+      clickHandlers.delete(obj)
+      obj.removeFromParent()
+      objects.delete(id)
+    },
+
+    onClick(id: EntityId, opts: ClickOptions, cb: () => void) {
+      clickHandlers.set(get(id), { opts, cb })
+    },
+
+    offClick(id: EntityId) {
+      clickHandlers.delete(get(id))
+    },
+
+    setEnvironment(env: EnvironmentSpec) {
+      const sky = textureLoader.load(asset(env.skyTexture))
+      sky.mapping = EquirectangularReflectionMapping
+      sky.colorSpace = SRGBColorSpace
+      scene.background = sky
+      scene.backgroundRotation.set(0, SKY_ROTATION_Y_RAD, 0)
+      scene.environment = sky
+      scene.environmentRotation.set(0, SKY_ROTATION_Y_RAD, 0)
+      scene.environmentIntensity = 0.35
+
+      scene.add(new HemisphereLight(new Color(env.ambient.sky), new Color(env.ambient.ground), env.ambient.intensity))
+
+      // Sun: `direction` is where the light travels, so the light sits opposite it.
+      const b = worldBounds()
+      const centre = toThreeVec({ x: (b.min.x + b.max.x) / 2, y: 0, z: (b.min.z + b.max.z) / 2 })
+      const dir = toThreeVec(env.sun.direction).normalize()
+      const sun = new DirectionalLight(new Color(env.sun.color), env.sun.intensity * 2.5)
+      sun.position.copy(centre).addScaledVector(dir, -40)
+      sun.target.position.copy(centre)
+      sun.castShadow = true
+      const half = Math.max(b.max.x - b.min.x, b.max.z - b.min.z) / 2 + 4
+      Object.assign(sun.shadow.camera, { left: -half, right: half, top: half, bottom: -half, near: 1, far: 100 })
+      sun.shadow.mapSize.set(2048, 2048)
+      sun.shadow.bias = -0.0005
+      scene.add(sun, sun.target)
+
+      if (env.fog) scene.fog = new FogExp2(new Color(env.fog.color), env.fog.density)
+    },
+
+    addSystem(fn: (dt: number) => void) {
+      systems.push(fn)
+    },
+
+    getPlayerPosition(): Vec3 | null {
+      const feet = getPlayerFeet()
+      return feet ? fromThreeVec(feet) : null
+    },
+
+    tick(dt: number) {
+      for (const fn of systems) fn(dt)
+    },
+
+    pick(camera: Camera) {
+      if (clickHandlers.size === 0) return null
+      raycaster.setFromCamera(new Vector2(0, 0), camera)
+      const hit = raycaster.intersectObjects(colliders, false)[0]
+      if (!hit) return null
+      // Walk up to the object that owns the click handler.
+      let o: Object3D | null = hit.object
+      while (o && !clickHandlers.has(o)) o = o.parent
+      if (!o) return null
+      const handler = clickHandlers.get(o)!
+      const feet = getPlayerFeet()
+      const maxDistance = handler.opts.maxDistance ?? 10
+      if (feet && feet.distanceTo(hit.point) > maxDistance) return null
+      return { hoverText: handler.opts.hoverText, click: handler.cb }
+    }
+  }
+
+  return platform
+}

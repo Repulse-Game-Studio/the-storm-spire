@@ -1,0 +1,26 @@
+{
+  "name": "dcl-threejs-game",
+  "private": true,
+  "type": "module",
+  "description": "One game, two targets: a Decentraland SDK7 scene and a standalone three.js web game, sharing mechanics and assets.",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "setup": "npm install && npm --prefix platforms/dcl install && npm --prefix platforms/web install",
+    "dcl": "npm --prefix platforms/dcl start --",
+    "dcl:web": "npm --prefix platforms/dcl start -- --web",
+    "dcl:proton": "bash tools/launch-dcl-proton.sh",
+    "web": "npm --prefix platforms/web run dev",
+    "build": "npm run build:dcl && npm run build:web",
+    "build:dcl": "npm --prefix platforms/dcl run build",
+    "build:web": "npm --prefix platforms/web run build",
+    "typecheck": "tsc -p shared && npm --prefix platforms/web run typecheck && npm run build:dcl",
+    "sync:dcl": "node tools/sync-dcl.mjs",
+    "assets:placeholders": "node tools/generate-placeholder-assets.mjs"
+  },
+  "devDependencies": {
+    "@gltf-transform/core": "^4.5.1",
+    "typescript": "^5.9.3"
+  }
+}

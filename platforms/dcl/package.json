@@ -1,0 +1,29 @@
+{
+  "name": "dcl-threejs-game-dcl",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Decentraland SDK7 platform layer. Game code lives in ../../shared.",
+  "scripts": {
+    "sync": "node ../../tools/sync-dcl.mjs",
+    "prestart": "npm run sync",
+    "start": "sdk-commands start",
+    "prebuild": "npm run sync",
+    "build": "sdk-commands build",
+    "predeploy": "npm run sync",
+    "deploy": "sdk-commands deploy",
+    "upgrade-sdk": "npm install --save-dev @dcl/sdk@latest @dcl/js-runtime@latest"
+  },
+  "devDependencies": {
+    "@dcl/js-runtime": "7.33.0",
+    "@dcl/sdk": "7.33.0"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "prettier": {
+    "semi": false,
+    "singleQuote": true,
+    "printWidth": 120,
+    "trailingComma": "none"
+  }
+}

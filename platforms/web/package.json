@@ -1,0 +1,21 @@
+{
+  "name": "dcl-threejs-game-web",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "three.js platform layer. Game code lives in ../../shared.",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "@types/three": "^0.187.0",
+    "typescript": "^5.9.3",
+    "vite": "^8.3.8"
+  }
+}
