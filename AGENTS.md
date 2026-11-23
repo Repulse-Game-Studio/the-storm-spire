@@ -17,9 +17,12 @@ layout, world settings, HUD data and assets live in `shared/` and `assets/`
 and are used by both builds unchanged. A file goes under `platforms/` only
 when it *must* talk to one engine's API.
 
-The project is currently an **empty skeleton**: a floor, a sky, sun and fog,
-debug orientation markers, and a HUD that shows the player's position. Game
-mechanics are still to be added.
+The game is the **Harbinger boss fight** (design in `docs/superpowers/specs/`,
+status in `docs/TASKS.md`). Right now it runs on a **placeholder** world and
+boss: a 3×3-parcel floor, a primitive stand-in boss with swing and slam
+attacks, ground telegraphs, player HP/stamina/attack/block/dodge rules, the
+5:00 clock and a plain HUD. The arena, the boss model, player emotes and the
+final UI replace the placeholders without changing the rules.
 
 ## Layout
 
@@ -36,7 +39,15 @@ shared/
     assets.ts           Asset manifest: every asset path, relative to assets/
     level.ts            Static level built through Platform (floor, debug markers)
     game.ts             startGame(platform): entry point for ALL game logic; HUD model
-    mechanics/          (create it) one file per mechanic, written against Platform only
+    mechanics/          One file per mechanic, written against Platform only:
+      tuning.ts           EVERY gameplay number (damage, timings, radii, speeds)
+      shapes.ts           Hit shapes (circle, arc, rect, ring) and point tests
+      fight.ts            Fight flow: lobby → intro → combat → enrage → results, clock
+      player-combat.ts    Player HP, stamina, combo, block, dodge (pure rules)
+      boss.ts             Boss brain: choose → approach → windup → impact → recover (pure rules)
+      telegraph.ts        Ground markers for wind-ups (view)
+      boss-view.ts        PLACEHOLDER primitive boss (view)
+      encounter.ts        Glue: input → rules → views → HUD
 platforms/
   dcl/                  Decentraland SDK7 scene. Only engine glue lives here:
     src/index.ts          main(): startGame(dclPlatform) + setupUi()
@@ -93,13 +104,19 @@ assets/CREDITS.md       Source and licence of every shipped asset
 | Method | Decentraland | Web (three.js) |
 |---|---|---|
 | `spawnPrimitive(shape, t, mat, {collider})` | `MeshRenderer` + `MeshCollider` + `Material.setPbrMaterial` | `Mesh` with the same unit geometry + `MeshStandardMaterial`; added to `colliders` |
-| `spawnModel(path, t, {collider})` | `GltfContainer` (collider → `CL_POINTER \| CL_PHYSICS` on visible meshes) | `GLTFLoader`, loaded async into a holder `Group` |
+| `spawnEmpty(t)` | Entity with only a `Transform` | Empty `Group` |
+| `spawnModel(path, t, {collider})` | `GltfContainer` (collider → `CL_POINTER \| CL_PHYSICS` on visible meshes) | `GLTFLoader`, each file loaded once and cloned (`SkeletonUtils.clone`) into a holder `Group`. Meshes with transparent materials cast no shadows |
 | `setTransform` / `getTransform` | `Transform` | `Object3D` via `coords.ts` |
 | `remove` | `engine.removeEntity` | remove object + colliders + click handler |
 | `onClick` / `offClick` | `pointerEventsSystem.onPointerDown` (`IA_POINTER`) | Raycast from the screen centre (crosshair) on left click while the mouse is locked |
 | `setEnvironment` | `Skybox`, `SkyboxTime`, `Sun`, `EnvironmentFog` on `engine.RootEntity` | Equirect background + environment map, `HemisphereLight`, `DirectionalLight` with shadows, `FogExp2` |
 | `addSystem(fn)` | `engine.addSystem` | Called every frame from `main.ts` |
 | `getPlayerPosition()` | `PlayerEntity` transform minus 0.88 m (chest → feet) | Player controller's feet |
+| `getPlayerYaw()` | `yawDegFromQuat` of the `PlayerEntity` rotation (the avatar body, not the camera) | Avatar's world facing via `coords.ts` |
+| `actionDown(a)` / `actionPressed(a)` | `inputSystem.isPressed` / `isTriggered(…, PET_DOWN)` with no entity (global). `pointer` = `IA_POINTER`, `primary` = `IA_PRIMARY` (E), `secondary` = `IA_SECONDARY` (F) | Left mouse (only while the mouse is locked), E, F. Presses are kept until the end of `tick`, then cleared |
+
+Yaw is in degrees around +Y: 0 faces +Z (north), +90 faces +X (east), the
+same as `quatFromEulerDeg(0, yaw, 0)`. Helpers are in `math.ts`.
 
 Primitive sizes match Decentraland on both platforms: box 1×1×1, sphere
 diameter 1, cylinder diameter 1 × height 1, plane 1×1 upright in XY.

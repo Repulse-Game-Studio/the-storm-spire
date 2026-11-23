@@ -2,7 +2,8 @@
 // Prepares platforms/dcl before every start/build/deploy (wired as npm pre-scripts):
 //   1. Copies the shared assets/ folder to platforms/dcl/assets/shared/
 //      (Decentraland can only load files inside the scene folder; the copy is git-ignored).
-//   2. Writes title, parcels, base and spawn point from shared/world.json into scene.json.
+//   2. Writes title, parcels, base, spawn point and worldConfiguration from
+//      shared/world.json into scene.json.
 // Pass --watch to keep copying assets while `npm run dcl` is running.
 import { cpSync, existsSync, readFileSync, rmSync, watch, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
@@ -33,6 +34,9 @@ function writeSceneJson() {
       cameraTarget
     }
   ]
+  // Deploying to a Decentraland World needs the NAME/ENS the deploying wallet holds.
+  if (world.worldConfiguration) scene.worldConfiguration = world.worldConfiguration
+  else delete scene.worldConfiguration
   const next = JSON.stringify(scene, null, 2) + '\n'
   if (readFileSync(SCENE_JSON, 'utf8') !== next) {
     writeFileSync(SCENE_JSON, next)

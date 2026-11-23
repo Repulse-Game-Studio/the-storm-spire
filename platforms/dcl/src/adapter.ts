@@ -7,7 +7,9 @@ import {
   MeshCollider,
   MeshRenderer,
   pointerEventsSystem,
+  inputSystem,
   InputAction,
+  PointerEventType,
   Skybox,
   SkyboxTime,
   Sun,
@@ -15,7 +17,9 @@ import {
   type Entity
 } from '@dcl/sdk/ecs'
 import { Color3, Color4 } from '@dcl/sdk/math'
+import { yawDegFromQuat } from '@shared'
 import type {
+  Action,
   ClickOptions,
   EntityId,
   EnvironmentSpec,
@@ -61,6 +65,12 @@ function create(t: TransformSpec): Entity {
   return e
 }
 
+const ACTIONS: Record<Action, InputAction> = {
+  pointer: InputAction.IA_POINTER,
+  primary: InputAction.IA_PRIMARY,
+  secondary: InputAction.IA_SECONDARY
+}
+
 /** Platform implementation for Decentraland SDK7. Keep it thin: translate, don't decide. */
 export const dclPlatform: Platform = {
   kind: 'decentraland',
@@ -94,6 +104,10 @@ export const dclPlatform: Platform = {
       roughness: mat.roughness ?? 0.8
     })
     return toId(e)
+  },
+
+  spawnEmpty(t: TransformSpec) {
+    return toId(create(t))
   },
 
   spawnModel(path: string, t: TransformSpec, opts?: SpawnOptions) {
@@ -157,5 +171,20 @@ export const dclPlatform: Platform = {
     const t = Transform.getOrNull(engine.PlayerEntity)
     // PlayerEntity's position is the avatar's centre; shared code expects the feet.
     return t ? { x: t.position.x, y: Math.max(0, t.position.y - 0.88), z: t.position.z } : null
+  },
+
+  getPlayerYaw() {
+    // PlayerEntity's rotation is the avatar body's (CameraEntity holds the camera's).
+    const t = Transform.getOrNull(engine.PlayerEntity)
+    return t ? yawDegFromQuat(t.rotation) : null
+  },
+
+  actionDown(action: Action) {
+    return inputSystem.isPressed(ACTIONS[action])
+  },
+
+  actionPressed(action: Action) {
+    // No entity = a global button press, wherever the player is pointing.
+    return inputSystem.isTriggered(ACTIONS[action], PointerEventType.PET_DOWN)
   }
 }

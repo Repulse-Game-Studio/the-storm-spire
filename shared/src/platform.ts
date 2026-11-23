@@ -1,4 +1,5 @@
 import type {
+  Action,
   ClickOptions,
   EntityId,
   EnvironmentSpec,
@@ -27,6 +28,9 @@ export interface Platform {
   /** Spawn a unit primitive (see PrimitiveShape for sizes). */
   spawnPrimitive(shape: PrimitiveShape, transform: TransformSpec, material: MaterialSpec, opts?: SpawnOptions): EntityId
 
+  /** Spawn an invisible entity, used as a parent to group and pivot others. */
+  spawnEmpty(transform: TransformSpec): EntityId
+
   /** Spawn a glTF/GLB model. `path` is relative to assets/, e.g. 'models/marker.glb'. */
   spawnModel(path: string, transform: TransformSpec, opts?: SpawnOptions): EntityId
 
@@ -48,4 +52,13 @@ export interface Platform {
 
   /** The player's feet position in world space, or null before the player has loaded. */
   getPlayerPosition(): Vec3 | null
+
+  /** Which way the player's avatar faces, as a yaw in degrees (see math.ts), or null before it has loaded. */
+  getPlayerYaw(): number | null
+
+  /** True while the button is held. */
+  actionDown(action: Action): boolean
+
+  /** True only during the frame the button went down. Read it from a system. */
+  actionPressed(action: Action): boolean
 }

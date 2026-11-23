@@ -1,6 +1,7 @@
 import { buildLevel } from './level'
+import { startEncounter } from './mechanics/encounter'
 import type { Platform } from './platform'
-import type { HudModel } from './types'
+import type { HudActions, HudModel } from './types'
 import { World } from './world'
 
 /**
@@ -12,16 +13,22 @@ import { World } from './world'
 export function startGame(p: Platform) {
   p.setEnvironment(World.environment)
   buildLevel(p)
-
-  // Example per-frame logic: keep the HUD's player position up to date.
-  p.addSystem(() => {
-    const pos = p.getPlayerPosition()
-    hud.lines[0] = pos ? `Position: ${pos.x.toFixed(1)}, ${pos.y.toFixed(1)}, ${pos.z.toFixed(1)}` : 'Position: …'
-  })
+  startEncounter(p, hud, hudActions)
 }
 
 /** HUD data. Shared game code writes it; each platform's UI reads it every frame. */
 export const hud: HudModel = {
   title: World.title,
-  lines: ['Position: …']
+  lines: ['Position: …'],
+  hint: null,
+  boss: null,
+  clock: null,
+  player: null,
+  banner: null,
+  results: null
+}
+
+/** Buttons on the HUD call these. The encounter fills them in. */
+export const hudActions: HudActions = {
+  retry() {}
 }

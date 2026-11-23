@@ -16,7 +16,15 @@
   "tags": [],
   "scene": {
     "parcels": [
-      "0,0"
+      "0,0",
+      "1,0",
+      "2,0",
+      "0,1",
+      "1,1",
+      "2,1",
+      "0,2",
+      "1,2",
+      "2,2"
     ],
     "base": "0,0"
   },
@@ -26,24 +34,27 @@
       "default": true,
       "position": {
         "x": [
-          8
+          24
         ],
         "y": [
           0
         ],
         "z": [
-          3
+          4
         ]
       },
       "cameraTarget": {
-        "x": 8,
+        "x": 24,
         "y": 1,
-        "z": 8
+        "z": 24
       }
     }
   ],
   "featureToggles": {
     "voiceChat": "enabled",
     "portableExperiences": "enabled"
+  },
+  "worldConfiguration": {
+    "name": "harbinger-placeholder.dcl.eth"
   }
 }

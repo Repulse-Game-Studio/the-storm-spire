@@ -8,13 +8,22 @@
   <body>
     <div id="app"></div>
     <div id="hud"></div>
+    <div id="fight"></div>
+    <div id="results" hidden>
+      <div class="panel">
+        <h1 id="results-title"></h1>
+        <div id="results-lines"></div>
+        <button id="retry">Retry</button>
+      </div>
+    </div>
     <div id="crosshair" hidden></div>
     <div id="hover" hidden></div>
     <div id="start">
       <div class="panel">
         <h1>Click to play</h1>
         <p>WASD / arrows move · Shift run · Alt walk · Space jump</p>
-        <p>Mouse look · Wheel zoom · Left click interact · Esc release mouse</p>
+        <p>Mouse look · Wheel zoom · Esc release mouse</p>
+        <p>Left click attack / interact · Hold E block · F dodge</p>
       </div>
     </div>
     <script type="module" src="/src/main.ts"></script>
