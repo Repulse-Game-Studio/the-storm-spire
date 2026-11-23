@@ -19,7 +19,8 @@
     "sync:dcl": "node tools/sync-dcl.mjs",
     "assets:placeholders": "node tools/generate-placeholder-assets.mjs",
     "assets:harbinger": "node tools/build-harbinger.mjs",
-    "assets:emotes": "node tools/build-emotes.mjs"
+    "assets:emotes": "node tools/build-emotes.mjs",
+    "proto:lighthouse": "npm --prefix prototypes/lighthouse-warden start --"
   },
   "devDependencies": {
     "@gltf-transform/core": "^4.5.1",
