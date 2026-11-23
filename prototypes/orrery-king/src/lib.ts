@@ -22,7 +22,8 @@ type PrimOpts = { collider?: boolean; glow?: number; parent?: Entity; rotation?:
 
 function prim(kind: 'box' | 'cylinder' | 'sphere', pos: V3, scale: V3, color: Color4, opts: PrimOpts) {
   const e = engine.addEntity()
-  Transform.create(e, { position: pos, scale, parent: opts.parent, rotation: opts.rotation })
+  // Don't pass `rotation: undefined`: it overrides the default quaternion and crashes serialization.
+  Transform.create(e, { position: pos, scale, parent: opts.parent, rotation: opts.rotation ?? Quaternion.Identity() })
   if (kind === 'box') MeshRenderer.setBox(e)
   if (kind === 'cylinder') MeshRenderer.setCylinder(e)
   if (kind === 'sphere') MeshRenderer.setSphere(e)
