@@ -154,3 +154,33 @@ test('tierCharge over a climb sequence', () => {
   assert.equal(R.tierCharge(1, 2, 9, D), 'charged')
   assert.equal(R.tierCharge(2, 2, 0, D), 'safe')
 })
+
+// ---- Task 8 fix round 1: the eye's hit test (Ruling L) and the crown shard count ----
+test('eyeHit: glass first, the pupil only while charging, pulled inside the body', () => {
+  const c = { x: 0, y: 10, z: 0 }
+  const facing = { x: 0, y: 0, z: -1 } // the pupil faces a player at -z
+  const R0 = 2, CORE = 0.7
+  const from = { x: 0, y: 10, z: -10 }
+  // Straight at the pupil: core while charging, body otherwise.
+  assert.equal(R.eyeHit(from, { x: 0, y: 10, z: -1.9 }, c, facing, R0, CORE, true), 'core')
+  assert.equal(R.eyeHit(from, { x: 0, y: 10, z: -1.9 }, c, facing, R0, CORE, false), 'body')
+  // Clipping the rim: body even while charging.
+  assert.equal(R.eyeHit({ x: 1.8, y: 10, z: -10 }, { x: 1.8, y: 10, z: 1 }, c, facing, R0, CORE, true), 'body')
+  // A miss, and a fast step that tunnels through the whole sphere still counts.
+  assert.equal(R.eyeHit({ x: 3, y: 10, z: -10 }, { x: 3, y: 10, z: 10 }, c, facing, R0, CORE, true), 'none')
+  assert.equal(R.eyeHit({ x: 0, y: 10, z: -3 }, { x: 0, y: 10, z: 3 }, c, facing, R0, CORE, false), 'body')
+  // Outside the glass is never core, even right in front of the pupil.
+  assert.equal(R.eyeHit(from, { x: 0, y: 10, z: -2.2 }, c, facing, R0, CORE, true), 'none')
+  // The core zone sits inside the body at any scale.
+  for (const s of [1, 1.15, 1.4]) assert.ok(R.eyeCoreOffset(R0 * s, CORE * s) + CORE * s <= R0 * s)
+})
+
+test('crownWant: HP steps plus shards broken by reflections, never below 0', () => {
+  assert.equal(R.crownWant(1, 6, 2, 0), 6)
+  assert.equal(R.crownWant(0.75, 6, 2, 0), 4)
+  assert.equal(R.crownWant(0.5, 6, 2, 0), 2)
+  assert.equal(R.crownWant(0.25, 6, 2, 0), 0)
+  assert.equal(R.crownWant(1, 6, 2, 1), 5)
+  assert.equal(R.crownWant(0.5, 6, 2, 3), 0)
+  assert.equal(R.crownWant(0.2, 6, 2, 4), 0)
+})

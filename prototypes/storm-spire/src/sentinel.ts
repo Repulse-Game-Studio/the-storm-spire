@@ -11,7 +11,7 @@ import { EasingFunction, engine, Entity, Transform, Tween } from '@dcl/sdk/ecs'
 import { Color4, Quaternion } from '@dcl/sdk/math'
 import { CENTER, TIER_Y } from './layout'
 import { box, lerp, lookAt, paint, place, rgb, sphere, v3, V3 } from './lib'
-import { eyeStep, orbitPoint } from './rules'
+import { crownWant, eyeCoreOffset, eyeHit, eyeStep, orbitPoint } from './rules'
 import { bossFrac } from './state'
 import { T } from './tuning'
 
@@ -64,6 +64,7 @@ let repoDelta = 0
 let repoT = 1
 let spin = 0
 let colourKey = ''
+let reflectBroken = 0 // crown shards knocked off by mirror reflections
 // Thunderclap dive (Task 6): while set the eye glides to `diveAt`, released it glides back to its bearing.
 let diveAt: V3 | null = null
 let diveLast: V3 = v3(0, 0, 0)
@@ -111,6 +112,7 @@ export function resetSentinel() {
   spin = 0
   facing = v3(0, 0, 1)
   colourKey = ''
+  reflectBroken = 0
   diveAt = null
   diveK = 0
   crown.forEach((c, i) => {
@@ -177,6 +179,18 @@ export function sentinelHitFx(big: boolean) {
   applyColour()
 }
 
+/**
+ * A mirror reflection knocks a crown shard off now (one shared count with the HP losses, so none is removed twice).
+ * With no shard left the eye just flashes.
+ */
+export function breakCrownShard() {
+  if (eye.dead) return
+  if (crownWant(bossFrac(), CROWN_N, SHARDS_PER_STEP, reflectBroken) > 0) {
+    reflectBroken++
+    syncCrown()
+  } else sentinelHitFx(true)
+}
+
 /** Win animation: the shards fly off and the eye swells, then collapses to nothing. */
 export function shatterSentinel() {
   eye.dead = true
@@ -191,18 +205,22 @@ export function shatterSentinel() {
 
 export const eyePos = (): V3 => v3(eye.pos.x, eye.pos.y, eye.pos.z)
 
-/** The pupil: the weak spot, on the side of the eye that faces the player. */
+/** The pupil is the weak spot only while the eye charges an attack or is overloaded (Ruling L). */
+export const coreActive = () => !eye.dead && (eye.hold || eye.overload)
+
+/** Centre of the pupil zone: inside the glass, on the side facing the player, scaled with the eye. */
 export function corePos(): V3 {
-  const k = T.EYE_RADIUS * 0.8
+  const k = eyeCoreOffset(T.EYE_RADIUS * eye.scale, T.EYE_CORE_RADIUS * eye.scale)
   return v3(eye.pos.x + facing.x * k, eye.pos.y + facing.y * k, eye.pos.z + facing.z * k)
 }
 
-export function sentinelHit(p: V3): 'none' | 'body' | 'core' {
+/**
+ * Did a projectile step `from` -> `to` hit the eye? 'core' = through the pupil while it is exposed (always crits),
+ * 'body' = the glass. See rules.eyeHit.
+ */
+export function sentinelHit(from: V3, to: V3): 'none' | 'body' | 'core' {
   if (eye.dead) return 'none'
-  const c = corePos()
-  if (Math.hypot(p.x - c.x, p.y - c.y, p.z - c.z) <= T.EYE_CORE_RADIUS) return 'core'
-  if (Math.hypot(p.x - eye.pos.x, p.y - eye.pos.y, p.z - eye.pos.z) <= T.EYE_RADIUS * eye.scale) return 'body'
-  return 'none'
+  return eyeHit(from, to, eye.pos, facing, T.EYE_RADIUS * eye.scale, T.EYE_CORE_RADIUS * eye.scale, coreActive())
 }
 
 /** Between moves: EYE_REPOSITION_CHANCE to glide to bearing +/- 60-120 deg. Never while held, dead or orbiting. */
@@ -239,11 +257,9 @@ function breakShard(i: number, dist = 1) {
   Tween.setScale(crown[i], v3(CROWN_SCALE.x, CROWN_SCALE.y, CROWN_SCALE.z), v3(0, 0, 0), 700, EasingFunction.EF_EASEINQUAD)
 }
 
-/** Shards that should still be on: 6 above 75 %, 4 below, 2 below 50 %, 0 below 25 %. */
+/** Shards that should still be on: 6 above 75 %, 4 below, 2 below 50 %, 0 below 25 %, minus one per reflection. */
 function syncCrown() {
-  const f = bossFrac()
-  const lost = (f <= 0.75 ? 1 : 0) + (f <= 0.5 ? 1 : 0) + (f <= 0.25 ? 1 : 0)
-  const want = CROWN_N - lost * SHARDS_PER_STEP
+  const want = crownWant(bossFrac(), CROWN_N, SHARDS_PER_STEP, reflectBroken)
   let have = gone.filter((g) => !g).length
   for (let i = CROWN_N - 1; i >= 0 && have > want; i--) {
     if (!gone[i]) {

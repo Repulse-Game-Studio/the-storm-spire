@@ -178,3 +178,34 @@ export function mirrorAt(mirrors: Mirror[], feet: P, eps: number, used: Readonly
   })
   return best
 }
+
+/** Distance from the eye centre to the pupil zone's centre: the zone ends 0.2 R inside the glass (Ruling L). */
+export const eyeCoreOffset = (r: number, coreR: number) => Math.max(0, 0.8 * r - coreR)
+
+/**
+ * The Sentinel's hit test for one projectile step a -> b (catches fast steps that cross the whole sphere).
+ * 'none' if the step misses the glass sphere (centre c, radius r). Otherwise 'core' when `coreActive` (the eye is
+ * charging or overloaded) and the shot's line runs through the pupil zone (radius coreR, inside the body along
+ * `facing`, a unit vector); else 'body'. The glass is always hit first: the pupil zone lies wholly inside it.
+ */
+export function eyeHit(a: P, b: P, c: P, facing: P, r: number, coreR: number, coreActive: boolean): 'none' | 'body' | 'core' {
+  const dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z
+  const len2 = dx * dx + dy * dy + dz * dz
+  const u = len2 < 1e-12 ? 0 : Math.max(0, Math.min(1, ((c.x - a.x) * dx + (c.y - a.y) * dy + (c.z - a.z) * dz) / len2))
+  if (Math.hypot(a.x + dx * u - c.x, a.y + dy * u - c.y, a.z + dz * u - c.z) > r) return 'none'
+  if (!coreActive) return 'body'
+  const off = eyeCoreOffset(r, coreR)
+  const k = { x: c.x + facing.x * off, y: c.y + facing.y * off, z: c.z + facing.z * off }
+  // Closest approach of the shot's ray (from a, along a -> b) to the pupil zone's centre.
+  const t = len2 < 1e-12 ? 0 : Math.max(0, ((k.x - a.x) * dx + (k.y - a.y) * dy + (k.z - a.z) * dz) / len2)
+  return Math.hypot(a.x + dx * t - k.x, a.y + dy * t - k.y, a.z + dz * t - k.z) <= coreR ? 'core' : 'body'
+}
+
+/**
+ * Crown shards that should still orbit the eye: `n`, minus `perStep` at each of 75 / 50 / 25 % HP, minus one per
+ * mirror reflection (`broken`), never below 0. Using one count for both means no shard is removed twice.
+ */
+export function crownWant(hpFrac: number, n: number, perStep: number, broken: number): number {
+  const lost = (hpFrac <= 0.75 ? 1 : 0) + (hpFrac <= 0.5 ? 1 : 0) + (hpFrac <= 0.25 ? 1 : 0)
+  return Math.max(0, n - lost * perStep - broken)
+}

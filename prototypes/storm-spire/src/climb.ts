@@ -66,6 +66,11 @@ export function advanceTo(tier: number) {
   banner('THE STORM CLIMBS', `Ride the updrafts to the ${TIER_NAMES[tier]}`, Color4.create(0.5, 0.85, 1, 1))
 }
 
+/** No wash-back for WASH_COOLDOWN seconds: the start teleport (from the ground at the base camp) is async. */
+export function armWashGrace() {
+  washCd = T.WASH_COOLDOWN
+}
+
 export const readyForAttacks = () => climb.arrived || climb.arriveT >= T.ARRIVE_LIMIT
 
 /** Debug (P1-P4): lower tiers charged at once, vents on, eye there, player teleported to the tier. */

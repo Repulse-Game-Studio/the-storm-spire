@@ -5,15 +5,16 @@
 import { engine, InputModifier } from '@dcl/sdk/ecs'
 import { Color4 } from '@dcl/sdk/math'
 import { movePlayerTo, triggerEmote } from '~system/RestrictedActions'
-import { aliveShards, resetAdds, updateAdds } from './adds'
-import { advanceTo, climb, climbHooks, nearestEntry, readyForAttacks, resetClimb, setTierImmediate, updateClimb } from './climb'
+import { aliveShards, clearShardlings, resetAdds, updateAdds } from './adds'
+import { advanceTo, armWashGrace, climb, climbHooks, nearestEntry, readyForAttacks, resetClimb, setTierImmediate, updateClimb } from './climb'
 import { emberBurst, floatText, glassBurst, NUM, resetFx, shardBurst } from './fx'
 import { CENTER, SPAWN, TERRACE_START, TIER_NAMES, TIER_Y } from './layout'
 import { clearRunes, onGateEnter, resetLevel, spawnRunes, updateRunes } from './level'
 import { after, clearTimers, playerChest, playerFeet, shuffle, v3, V3 } from './lib'
 import { applyLocomotion, closePicker, computeMaxHp, dmgMul, grantXp, parryMul, prismMul, resetProgression, updatePicker } from './progression'
-import { heal, hurtPlayer, playerHooks, resetPlayer, updatePlayer } from './player'
+import { fallDamage, heal, playerHooks, resetPlayer, updatePlayer } from './player'
 import {
+  breakCrownShard,
   eyePos,
   maybeReposition,
   resetSentinel,
@@ -67,6 +68,7 @@ export function startFight() {
   if (run.flow !== 'lobby') return
   // Started from the debug panel below the Terrace: step onto it first.
   if (playerFeet().y < TIER_Y[0] - 0.5) teleport(TERRACE_START)
+  armWashGrace() // the teleport is async: you're still on the ground (below WASH_Y) for a few frames
   run.flow = 'fight'
   run.timeLeft = T.FIGHT_SECONDS
   run.stats = freshStats() // lobby aim practice doesn't count
@@ -212,6 +214,7 @@ function startOverload(toStage: number) {
   run.overload = T.OVERLOAD_SECONDS
   run.bossMinHp = Math.max(1, threshold(toStage + 1) + 1) // no skipping the next phase during this break
   resetStorm() // also clears the HUD warning
+  clearShardlings() // they don't follow you up: no stale adds on the old tier taking pool slots or aim assist
   setOverload(true)
   sfx('overload')
   glassBurst(eyePos(), 10, 4)
@@ -255,10 +258,13 @@ export function damageBoss(amount: number, kind: DamageKind, at: V3, crit = fals
   const text = weak ? `${dmg} WEAK SPOT` : crit ? `${dmg}!` : `${dmg}`
   floatText(v3(at.x, at.y + 0.5, at.z), text, color, big ? 5.5 : 4)
   sfx(crit || big ? 'crit' : 'hit')
-  if (sentBack) {
-    const st = kind === 'parry' ? T.PARRY_STAGGER : T.REFLECT_STAGGER
-    run.stagger = Math.max(run.stagger, st)
-    nextIn = Math.max(nextIn, st)
+  if (kind === 'parry') {
+    run.stagger = Math.max(run.stagger, T.PARRY_STAGGER)
+    nextIn = Math.max(nextIn, T.PARRY_STAGGER) // Tallow's parry stagger
+  } else if (kind === 'reflect') {
+    // A reflection staggers it: REFLECT_STAGGER on top of the normal gap before the next move.
+    run.stagger = Math.max(run.stagger, T.REFLECT_STAGGER)
+    nextIn = Math.max(nextIn, phaseDef().gap) + T.REFLECT_STAGGER
   }
 
   if (run.bossHp <= 0) return win()
@@ -310,8 +316,7 @@ function washBack() {
   screen.fade = 1
   const p = nearestEntry(climb.fightTier, playerFeet())
   teleport(p)
-  run.iframes = 0 // the fall always costs WASH_DAMAGE (a dash or an earlier hit can't swallow it)
-  hurtPlayer(T.WASH_DAMAGE, null, 0, 'The storm threw you off the mountain.')
+  fallDamage(T.WASH_DAMAGE, 'The storm threw you off the mountain.') // flat: not a hit, no knockback, no ward
   run.stats.washBacks++
   say(`Washed back to the ${TIER_NAMES[climb.fightTier]} (−${T.WASH_DAMAGE} HP)`, 2)
 }
@@ -383,6 +388,7 @@ export function setupFight() {
     if (run.flow !== 'fight') return
     run.stats.reflections++
     grantXp(T.REFLECT_XP, playerChest())
+    breakCrownShard() // a crown shard breaks off (or, with none left, the eye just flashes)
     sendBack('reflect', T.REFLECT_DAMAGE, at)
   }
   stormHooks.parry = (at) => sendBack('parry', T.PARRY_DAMAGE * parryMul(), at)
@@ -417,6 +423,7 @@ export function debugStage(i: number) {
   }
   run.bossHp = Math.min(run.bossHp, Math.floor(threshold(i)))
   resetStorm()
+  clearShardlings()
   setTierImmediate(PHASES[i].tier) // lower tiers charged, vents on, eye there, you teleported there
   setStage(i)
 }

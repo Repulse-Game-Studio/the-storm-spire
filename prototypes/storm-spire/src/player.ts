@@ -15,8 +15,9 @@ import { Color4, Quaternion, Vector3 } from '@dcl/sdk/math'
 import { addHooks, aliveShards, damageShard, shardCenter, Shardling, shardlings, shoveShard } from './adds'
 import { climb, climbHooks } from './climb'
 import { emberBurst, floatText, glintBurst, NUM, pulse, rise, shardBurst } from './fx'
-import { TIER_Y } from './layout'
+import { BLOCKERS, TIER_Y } from './layout'
 import { clearRune, Rune, runes, solidAt, surfaceAt } from './level'
+import { segmentBlocked } from './rules'
 import { eye, eyePos, sentinelHit } from './sentinel'
 import { stormHooks } from './storm'
 import { box, clamp, dist2d, dist3, hide, lookAt, norm, playerChest, playerFeet, rgb, sphere, tuning, v3, V3 } from './lib'
@@ -220,8 +221,15 @@ function updateBolts(dt: number) {
         const want = norm(tp.x - b.pos.x, tp.y - b.pos.y, tp.z - b.pos.z)
         b.dir = turn(b.dir, want, (T.SPARK_TURN_DEG * Math.PI * (dt / n)) / 180)
       }
+      const prev = b.pos
       b.pos = v3(b.pos.x + b.dir.x * s, b.pos.y + b.dir.y * s, b.pos.z + b.dir.z * s)
       b.travel += s
+      // Cover works both ways: the spire and the shelters stop your spells too (Ruling K).
+      if (segmentBlocked(prev, b.pos, BLOCKERS)) {
+        emberBurst(b.pos, 2, 0.8)
+        done = true
+        break
+      }
       for (const w of shardlings) {
         if (w.state === 'off' || w.state === 'emerge') continue
         if (dist3(b.pos, shardCenter(w)) <= T.SHARD_HIT_RADIUS) {
@@ -236,7 +244,7 @@ function updateBolts(dt: number) {
         }
       }
       if (done) break
-      const hit = sentinelHit(b.pos)
+      const hit = sentinelHit(prev, b.pos)
       if (hit !== 'none') {
         const weak = hit === 'core'
         const crit = weak || rollCrit()
@@ -360,13 +368,19 @@ function releaseLance() {
   const target = pickTarget(aim)
   let dir = aim.dir
   if (target && target.kind === 'boss') dir = norm(target.point.x - aim.origin.x, target.point.y - aim.origin.y, target.point.z - aim.origin.z)
-  // March along the ray: pierce Shardlings, stop at the eye or inside a pad's slab.
+  // March along the ray: pierce Shardlings, stop at a shelter or the spire, the eye, or inside a pad's slab.
   let end = v3(aim.origin.x + dir.x * T.LANCE_RANGE, aim.origin.y + dir.y * T.LANCE_RANGE, aim.origin.z + dir.z * T.LANCE_RANGE)
   const hitShards = new Set<Shardling>()
+  let prev = v3(aim.origin.x, aim.origin.y, aim.origin.z)
   for (let s = 0; s <= T.LANCE_RANGE; s += 0.5) {
     const p = v3(aim.origin.x + dir.x * s, aim.origin.y + dir.y * s, aim.origin.z + dir.z * s)
+    if (segmentBlocked(prev, p, BLOCKERS)) {
+      end = p
+      break
+    }
     for (const w of aliveShards()) if (!hitShards.has(w) && dist3(p, shardCenter(w)) <= T.LANCE_WIDTH) hitShards.add(w)
-    const hit = sentinelHit(p)
+    const hit = sentinelHit(prev, p)
+    prev = p
     if (hit !== 'none') {
       end = p
       const weak = hit === 'core'
@@ -487,6 +501,25 @@ export function hurtPlayer(amount: number, from: V3 | null, knock: number, reaso
     if (from && knock > 0) Physics.applyKnockbackToPlayer(v3(from.x, from.y, from.z), knock * tuning.push)
   }
   floatText(v3(f.x, f.y + 2.1, f.z), `-${dmg}`, NUM.hurt, dot ? 2.6 : 3.6)
+  loseHp(dmg, reason)
+}
+
+/**
+ * Fall damage (wash-back): a flat `amount`, no knockback, not a hit (no hitsTaken, no i-frames), and the ward
+ * doesn't halve it. Second Wind still applies.
+ */
+export function fallDamage(amount: number, reason: string) {
+  if (run.flow !== 'fight') return
+  const f = playerFeet()
+  const dmg = Math.round(amount)
+  flash(Color4.create(1, 0.1, 0.05, 0.45))
+  sfx('hurt')
+  floatText(v3(f.x, f.y + 2.1, f.z), `-${dmg}`, NUM.hurt, 3.6)
+  loseHp(dmg, reason)
+}
+
+function loseHp(dmg: number, reason: string) {
+  const f = playerFeet()
   if (run.god) return
   run.hp -= dmg
   run.stats.damageTaken += dmg

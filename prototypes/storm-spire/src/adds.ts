@@ -277,6 +277,15 @@ function updateVials(dt: number, clock: number, f: V3) {
   }
 }
 
+/** Shatter every Shardling at once (the fight moves on: an Overload, or a debug phase jump). No XP, no loot. */
+export function clearShardlings() {
+  for (const s of shardlings) {
+    if (s.state === 'off') continue
+    glassBurst(shardCenter(s), 6, 1.6)
+    remove(s)
+  }
+}
+
 export function resetAdds() {
   for (const s of shardlings) remove(s)
   for (const v of vials) {
