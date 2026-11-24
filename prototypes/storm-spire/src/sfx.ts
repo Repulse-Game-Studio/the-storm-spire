@@ -18,13 +18,11 @@ const SOUNDS = {
   dash: { seconds: 0.45, volume: 0.8, voices: 1 },
   sunflare: { seconds: 1.8, volume: 1, voices: 1 },
   warn: { seconds: 0.5, volume: 0.7, voices: 2 },
-  drip: { seconds: 0.5, volume: 0.7, voices: 3 },
   glob: { seconds: 0.6, volume: 0.8, voices: 2 },
   sweep: { seconds: 2.2, volume: 0.9, voices: 1 },
   brood: { seconds: 0.8, volume: 0.7, voices: 1 },
   hiss: { seconds: 1.0, volume: 0.6, voices: 2 },
   pop: { seconds: 0.5, volume: 0.8, voices: 3 },
-  tide: { seconds: 3.0, volume: 0.8, voices: 1 },
   slam: { seconds: 1.4, volume: 1, voices: 2 },
   hurt: { seconds: 0.4, volume: 1, voices: 1 },
   levelup: { seconds: 1.4, volume: 1, voices: 1 },
@@ -37,7 +35,15 @@ const SOUNDS = {
   tick: { seconds: 0.15, volume: 0.7, voices: 1 },
   win: { seconds: 2.6, volume: 1, voices: 1 },
   lose: { seconds: 1.8, volume: 1, voices: 1 },
-  chime: { seconds: 0.6, volume: 0.7, voices: 2 }
+  chime: { seconds: 0.6, volume: 0.7, voices: 2 },
+  thunder: { seconds: 1.4, volume: 1, voices: 2 },
+  reflect: { seconds: 0.6, volume: 0.9, voices: 2 },
+  shatter: { seconds: 0.7, volume: 0.8, voices: 2 },
+  clap: { seconds: 1.0, volume: 1, voices: 2 },
+  skyfall: { seconds: 1.8, volume: 1, voices: 1 },
+  gust: { seconds: 1.6, volume: 0.8, voices: 1 },
+  vent: { seconds: 0.7, volume: 0.6, voices: 2 },
+  crackle: { seconds: 0.9, volume: 0.6, voices: 1 }
 }
 export type Sound = keyof typeof SOUNDS
 

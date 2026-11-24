@@ -52,7 +52,7 @@ function startGust() {
   gust.dir = { x: b.x, z: b.z }
   gust.from = b.from
   gust.streakT = 0
-  sfx('hiss')
+  sfx('gust')
   const text = `GUST from the ${b.from}`
   // Don't stomp on an attack's countdown line: fall back to the status line.
   if (warning.t > 0) say(`${text} in ${T.GUST_WARN.toFixed(0)}: brace or move inward`, T.GUST_WARN)

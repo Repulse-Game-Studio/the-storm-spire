@@ -438,7 +438,7 @@ function updateSun(dt: number) {
   if (sun.t < 0) return
   sun.t += dt
   const k = Math.min(1, sun.t / T.SUNFLARE_WINDUP)
-  const top = eyePos() // the sun falls on the eye (it doesn't move while you wait, so it lands where it is)
+  const top = eyePos() // the sun falls on the eye (it holds its place while the sun falls, so it lands where it is)
   const s = 1 + 3 * (1 - k)
   const t = Transform.getMutable(sunOrb)
   t.position = v3(top.x, top.y + T.SUNFLARE_FROM * (1 - k * k), top.z)
@@ -646,7 +646,7 @@ export function updatePlayer(dt: number, fdt: number) {
     if (ready('ward')) castWard()
     else lockedOrCooling('ward')
   }
-  // Flame Lance: hold 1, release to fire.
+  // Beacon Lance: hold 1, release to fire.
   if (inputSystem.isTriggered(InputAction.IA_ACTION_3, PointerEventType.PET_DOWN)) {
     if (ready('lance') && run.lanceCharge < 0) startLance()
     else if (run.lanceCharge < 0) lockedOrCooling('lance')

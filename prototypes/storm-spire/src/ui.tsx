@@ -3,10 +3,15 @@
 // restart fade, the debug panel, and the win/death screens with run stats and a grade.
 import ReactEcs, { Button, Label, ReactEcsRenderer, UiEntity } from '@dcl/sdk/react-ecs'
 import { Color4 } from '@dcl/sdk/math'
+import { climb } from './climb'
+import { TIER_NAMES } from './layout'
+import { mirrorUnderPlayer, padUnderPlayer } from './level'
 import { sentinelColor } from './sentinel'
 import {
   debugAttack,
   debugBossHit,
+  debugClapPattern,
+  debugGustNow,
   debugKill,
   debugLevel,
   debugOverload,
@@ -27,7 +32,8 @@ import { airState, debugStomp, getAim } from './player'
 import { cdMul, cdTotal, critChance, dmgMul, pickTalent, roman, talentSummary, tonicCap, unlocked } from './progression'
 import { bossFrac, maxLevel, run, screen, warning, xpToNext } from './state'
 import { sfxState } from './sfx'
-import { AbilityId, StormAttack, T } from './tuning'
+import { eyeSeesPlayer } from './stormkit'
+import { AbilityId, T } from './tuning'
 
 const fmt = (s: number) => {
   const t = Math.max(0, Math.ceil(s))
@@ -45,7 +51,7 @@ const C = {
   orange: Color4.create(1, 0.55, 0.15, 1),
   cyan: Color4.create(0.45, 0.95, 1, 1),
   dim: Color4.create(1, 1, 1, 0.5),
-  ready: Color4.create(0.55, 0.3, 0.08, 0.9),
+  ready: Color4.create(0.15, 0.3, 0.5, 0.9),
   cooling: Color4.create(0.12, 0.1, 0.1, 0.85),
   locked: Color4.create(0.08, 0.08, 0.08, 0.6),
   active: Color4.create(0.15, 0.45, 0.55, 0.9)
@@ -78,6 +84,7 @@ function BossPanel() {
   const low = run.timeLeft <= 30 && run.flow === 'fight'
   const ticks = T.STORM_PHASES.slice(1).map((p) => p.hpFrom)
   const overload = run.overload > 0
+  const title = 'THE STORMGLASS SENTINEL'
   return (
     <UiEntity
       uiTransform={{ positionType: 'absolute', position: { top: 10 }, width: '100%', flexDirection: 'column', alignItems: 'center' }}
@@ -92,7 +99,7 @@ function BossPanel() {
           />
           <UiEntity uiTransform={{ flexDirection: 'column', alignItems: 'flex-start', width: 480 }}>
             <Label
-              value={inFight ? `THE TALLOW MATRIARCH · Phase ${run.stage + 1}/${T.STORM_PHASES.length} ${P.name}` : 'THE TALLOW MATRIARCH'}
+              value={inFight ? `${title} · PHASE ${run.stage + 1} · ${P.name.toUpperCase()} — ${TIER_NAMES[P.tier]}` : title}
               fontSize={16}
               color={C.gold}
               textAlign="middle-left"
@@ -114,7 +121,7 @@ function BossPanel() {
         </UiEntity>
         {screen.statusT > 0 ? <Label value={screen.status} fontSize={14} color={Color4.Yellow()} uiTransform={{ height: 20, width: 600 }} /> : null}
         {run.flow === 'lobby' && screen.statusT <= 0 ? (
-          <Label value="Walk through the door (or press Start). LMB works here: practise aiming." fontSize={14} color={Color4.Yellow()} uiTransform={{ height: 20, width: 600 }} />
+          <Label value="Climb to the gate (or press Start). LMB works here: practise aiming at the eye." fontSize={14} color={Color4.Yellow()} uiTransform={{ height: 20, width: 600 }} />
         ) : null}
         {run.god ? <Label value="GOD MODE" fontSize={12} color={Color4.Green()} uiTransform={{ height: 16, width: 200 }} /> : null}
       </UiEntity>
@@ -261,7 +268,7 @@ function Picker() {
   return (
     <UiEntity
       uiTransform={{ positionType: 'absolute', position: { top: 0, left: 0 }, width: '100%', height: '100%', justifyContent: 'center', alignItems: 'center' }}
-      uiBackground={{ color: Color4.create(0.1, 0.05, 0, 0.45) }}
+      uiBackground={{ color: Color4.create(0.02, 0.05, 0.12, 0.5) }}
     >
       <UiEntity uiTransform={{ flexDirection: 'column', alignItems: 'center', padding: 16 }} uiBackground={{ color: Color4.create(0, 0, 0, 0.8) }}>
         <Label value={`LEVEL ${run.level}: CHOOSE A TALENT`} fontSize={30} color={C.gold} uiTransform={{ height: 40, width: 720 }} />
@@ -279,7 +286,7 @@ function Picker() {
               <UiEntity
                 key={id}
                 uiTransform={{ width: 220, height: 170, margin: 8, flexDirection: 'column', alignItems: 'center', padding: 8 }}
-                uiBackground={{ color: Color4.create(0.3, 0.17, 0.05, 0.95) }}
+                uiBackground={{ color: Color4.create(0.08, 0.17, 0.3, 0.95) }}
                 onMouseDown={() => pickTalent(i)}
               >
                 <Label value={`[${i + 1}]`} fontSize={20} color={C.gold} uiTransform={{ height: 26, width: 200 }} />
@@ -343,7 +350,16 @@ function Knob(props: { label: string; dec: () => void; inc: () => void }) {
   )
 }
 
-const ATTACKS: StormAttack[] = ['bolts', 'orb', 'clap', 'sweep', 'shards', 'skyfall']
+const ATTACKS: { label: string; run: () => void }[] = [
+  { label: 'Bolts', run: () => debugAttack('bolts') },
+  { label: 'Orb', run: () => debugAttack('orb') },
+  { label: 'Clap', run: () => debugClapPattern('single') },
+  { label: 'Tall clap', run: () => debugClapPattern('tall') },
+  { label: 'Sweep', run: () => debugAttack('sweep') },
+  { label: 'Shardlings', run: () => debugAttack('shards') },
+  { label: 'Gust', run: debugGustNow },
+  { label: 'Skyfall', run: () => debugAttack('skyfall') }
+]
 const AIMS: (typeof run.aim)[] = ['assist', 'lock', 'free']
 
 function Debug() {
@@ -358,6 +374,8 @@ function Debug() {
   const c = playerChest()
   const p = polar(f)
   const aim = getAim()
+  const pad = padUnderPlayer()
+  const mirror = mirrorUnderPlayer()
   return (
     <UiEntity
       uiTransform={{ positionType: 'absolute', position: { top: 16, left: 16 }, width: 270, flexDirection: 'column', padding: 8 }}
@@ -382,8 +400,8 @@ function Debug() {
         <Btn value="Overload" width={66} onClick={debugOverload} />
       </UiEntity>
       <UiEntity uiTransform={{ flexDirection: 'row', flexWrap: 'wrap' }}>
-        {ATTACKS.map((k) => (
-          <Btn key={k} value={k[0].toUpperCase() + k.slice(1)} width={58} onClick={() => debugAttack(k)} />
+        {ATTACKS.map((a) => (
+          <Btn key={a.label} value={a.label} width={a.label.length > 7 ? 74 : 58} onClick={a.run} />
         ))}
         <Btn value="Runes" width={58} onClick={debugRunes} />
         <Btn value="Stomp" width={58} onClick={debugStomp} />
@@ -439,6 +457,24 @@ function Debug() {
         uiTransform={{ height: 15, width: 254 }}
       />
       <Label
+        value={`tier under you ${pad ? TIER_NAMES[pad.tier] : '-'}  fight tier ${TIER_NAMES[climb.fightTier]}`}
+        fontSize={11}
+        textAlign="middle-left"
+        uiTransform={{ height: 15, width: 254 }}
+      />
+      <Label
+        value={`charge ${climb.charges.map((c, i) => `${i}:${c}`).join(' ')}`}
+        fontSize={11}
+        textAlign="middle-left"
+        uiTransform={{ height: 15, width: 254 }}
+      />
+      <Label
+        value={`eye sees you: ${eyeSeesPlayer() ? 'yes' : 'no'}  on mirror: ${mirror >= 0 ? mirror : '-'}`}
+        fontSize={11}
+        textAlign="middle-left"
+        uiTransform={{ height: 15, width: 254 }}
+      />
+      <Label
         value={`now ${fightDebug.attack()}  shardlings ${fightDebug.shards()}  iframes ${run.iframes.toFixed(1)}`}
         fontSize={11}
         textAlign="middle-left"
@@ -461,11 +497,14 @@ function StatRow(props: { k: string; v: string }) {
 
 function deathTip(): string {
   const s = run.stats
-  if (run.timeLeft <= 0) return 'Tip: pick damage talents early and save Dawnbreak for the Overload windows.'
-  if (s.parries === 0 && run.level >= 2) return 'Tip: press F just as a glob reaches you. A parry hits her for 90+ and refunds the ward.'
+  if (run.timeLeft <= 0) return 'Tip: the storm breaks at 0:00. Pick damage talents early and save Dawnbreak for the Overload windows.'
+  if (s.washBacks >= 2) return 'Tip: ride the updrafts, not the edges. A fall washes you back and costs HP.'
+  if (s.reflections === 0) return 'Tip: stand on a glowing mirror when the bolts charge. A bolt that hits a mirror goes back into the eye.'
+  if (s.parries === 0 && run.level >= 2) return 'Tip: press F just as a Storm Orb reaches you. A parry sends it back into the eye and refunds the ward.'
+  if (s.skyfallsSheltered === 0 && run.stage >= 2) return 'Tip: for Skyfall, get out of the eye\'s sight: under an arch roof or behind the spire.'
   if (s.sweepsJumped === 0 && run.stage >= 1) return 'Tip: jump the prism sweep as the beam reaches you, or get out of the eye\'s sight.'
-  if (s.tonics === 0) return 'Tip: press 4 to drink a Wick Tonic (heals 35 %).'
-  return 'Tip: keep moving. Drips land where you stand, globs home in slowly.'
+  if (s.tonics === 0) return 'Tip: press 4 to drink a Storm Tonic (heals 35 %).'
+  return 'Tip: keep moving. Jump the rings, stay off charged stone, and stomp the runes during an Overload.'
 }
 
 function EndScreen() {
@@ -478,10 +517,10 @@ function EndScreen() {
   return (
     <UiEntity
       uiTransform={{ positionType: 'absolute', position: { top: 0, left: 0 }, width: '100%', height: '100%', justifyContent: 'center', alignItems: 'center' }}
-      uiBackground={{ color: won ? Color4.create(0.15, 0.08, 0, 0.6) : Color4.create(0.25, 0, 0, 0.65) }}
+      uiBackground={{ color: won ? Color4.create(0.04, 0.1, 0.18, 0.6) : Color4.create(0.15, 0.03, 0.12, 0.65) }}
     >
       <UiEntity uiTransform={{ flexDirection: 'column', alignItems: 'center', padding: 22 }} uiBackground={{ color: Color4.create(0, 0, 0, 0.8) }}>
-        <Label value={won ? 'THE MATRIARCH MELTS' : 'YOUR FLAME WENT OUT'} fontSize={42} color={won ? C.gold : Color4.Red()} uiTransform={{ height: 56, width: 640 }} />
+        <Label value={won ? 'THE SENTINEL SHATTERS' : 'THE STORM BROKE YOU'} fontSize={42} color={won ? C.gold : Color4.Red()} uiTransform={{ height: 56, width: 640 }} />
         <Label
           value={won ? `Victory with ${fmt(run.timeLeft)} left and ${Math.ceil(run.hp)}/${run.maxHp} HP.` : run.deathReason}
           fontSize={17}
@@ -491,7 +530,7 @@ function EndScreen() {
           <Label value={grade} fontSize={72} color={grade === 'S' ? C.gold : grade === 'A' ? C.cyan : Color4.White()} uiTransform={{ width: 110, height: 90 }} />
           <UiEntity uiTransform={{ flexDirection: 'column' }}>
             <StatRow k="Score" v={`${score} / 100${run.bestGrade ? `   best grade ${run.bestGrade}` : ''}`} />
-            <StatRow k="Time in the chapel" v={fmt(s.elapsed)} />
+            <StatRow k="Time on the spire" v={fmt(s.elapsed)} />
             <StatRow k="Phase reached" v={`${s.phaseReached + 1}/${T.STORM_PHASES.length} · ${T.STORM_PHASES[s.phaseReached].name}`} />
             <StatRow k="Sentinel HP left" v={`${Math.ceil(run.bossHp)} / ${T.BOSS_HP}`} />
             <StatRow k="Level reached" v={`${run.level}   (${s.xp} XP)`} />
@@ -501,10 +540,11 @@ function EndScreen() {
           <StatRow k="Damage dealt" v={`${Math.round(s.damageDealt)}`} />
           <StatRow k="Spark accuracy" v={`${acc} % (${s.castHits}/${s.casts})`} />
           <StatRow k="Crits · weak-spot hits" v={`${s.crits} · ${s.weakSpots}`} />
-          <StatRow k="Parries · stomps" v={`${s.parries} · ${s.stomps}`} />
+          <StatRow k="Reflections · parries · stomps" v={`${s.reflections} · ${s.parries} · ${s.stomps}`} />
           <StatRow k="Novas · lances · dashes · sunflares" v={`${s.novas} · ${s.lances} · ${s.dashes} · ${s.sunflares}`} />
           <StatRow k="Shardlings shattered" v={`${s.shardlings}`} />
           <StatRow k="Sweeps · rings jumped" v={`${s.sweepsJumped} · ${s.ringsJumped}`} />
+          <StatRow k="Skyfalls sheltered · wash-backs" v={`${s.skyfallsSheltered} · ${s.washBacks}`} />
           <StatRow k="Hits taken · damage taken" v={`${s.hitsTaken} · ${Math.round(s.damageTaken)}`} />
           <StatRow k="Tonics drunk" v={`${s.tonics}`} />
           <StatRow k="Best win this session" v={run.bestWinLeft >= 0 ? `${fmt(run.bestWinLeft)} left` : '-'} />

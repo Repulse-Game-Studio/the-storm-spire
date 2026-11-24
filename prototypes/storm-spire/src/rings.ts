@@ -164,7 +164,7 @@ function fire(r: Ring) {
     pl.scale = v3(0.5, T.CLAP_DIVE_ABOVE * 2, 0.5)
   }
   glintBurst(v3(r.cx, TIER_Y[clap.tier] + 0.3, r.cz), 10, 4)
-  sfx('slam')
+  sfx('clap')
   if (rings.every((o) => o.fired)) diveEye(null)
 }
 

@@ -251,7 +251,6 @@ export const T = {
   WASH_COOLDOWN: 3, // seconds between wash-backs (the teleport is async)
   VENT_IMPULSE: 12, // from Stormglass; scaled by Push
   VENT_FORCE: 30, // from Stormglass; scaled by Push
-  VENT_HEIGHT: 10,
 
   // ---- Runes (stomp weak points) ----
   RUNE_RADIUS: 1.5,

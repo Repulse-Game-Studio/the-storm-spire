@@ -8,7 +8,7 @@ import { after, box, cylinder, hide, place, rand, rgb, v3, V3 } from './lib'
 import { T } from './tuning'
 
 export const FX_COLORS = {
-  ember: rgb(1, 0.65, 0.15),
+  ember: rgb(1, 0.82, 0.35), // the player's effects: warm gold
   glass: rgb(0.45, 0.9, 1),
   shard: rgb(1, 0.82, 0.35),
   heal: rgb(0.35, 1, 0.5),

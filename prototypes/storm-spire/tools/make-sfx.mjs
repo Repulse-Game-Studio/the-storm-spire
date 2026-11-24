@@ -129,11 +129,6 @@ const sounds = {
       const tt = t < 0.2 ? t : t - 0.24
       return tt >= 0 ? Math.sign(Math.sin(TAU * f * tt)) * 0.35 * Math.exp(-tt * 9) + Math.sin(TAU * f * tt) * 0.3 * Math.exp(-tt * 9) : 0
     }),
-  // Wax drip landing: wet splat.
-  drip: () => {
-    const n = lowpass(noiseBuf(0.48), 0.35)
-    return render(0.48, (t, i) => n[i] * env(t, 0.002, 10) * 1.4 + Math.sin(TAU * (220 - 300 * t) * t) * env(t, 0.002, 12) * 0.7)
-  },
   // Glob thrown: low wobbling whoosh.
   glob: () => {
     const n = lowpass(noiseBuf(0.58), 0.08)
@@ -169,16 +164,6 @@ const sounds = {
     const n = lowpass(noiseBuf(0.48), 0.3)
     return render(0.48, (t, i) => n[i] * env(t, 0.001, 12) * 1.3 + Math.sin(TAU * (400 - 600 * t) * t) * env(t, 0.001, 16) * 0.6)
   },
-  // Tallow tide warning: bubbling, rising.
-  tide: () =>
-    render(2.98, (t) => {
-      const k = t / 2.98
-      let v = 0
-      const bub = Math.abs(noise()) > 0.997 - 0.004 * k ? 1 : 0
-      if (bub) v += noise()
-      const rumble = Math.sin(TAU * 50 * t) * 0.3 + Math.sin(TAU * 75 * t) * 0.2
-      return v * 0.8 + rumble * (0.3 + 0.7 * k) * Math.min(1, t / 0.2)
-    }),
   // Slam: deep boom.
   slam: () => {
     const n = lowpass(noiseBuf(1.38), 0.04)
@@ -257,6 +242,59 @@ const sounds = {
     render(1.78, (t) => {
       const f = 330 * Math.pow(0.35, t / 1.78)
       return (Math.sin(TAU * f * t) * 0.6 + Math.sin(TAU * f * 1.5 * t) * 0.25 + noise() * 0.08) * Math.exp(-t * 1.2)
+    }),
+  // Thunder: a sharp crack into a long low rumble.
+  thunder: () => {
+    const n = lowpass(noiseBuf(1.38), 0.05)
+    normalize(n, 1)
+    const c = highpass(noiseBuf(1.38))
+    return render(1.38, (t, i) => c[i] * env(t, 0.001, 38) * 0.9 + n[i] * env(t, 0.03, 2.4) * 1.2 + Math.sin(TAU * (48 - 10 * t) * t) * env(t, 0.02, 2.8) * 0.7)
+  },
+  // Reflect: a bright metallic ping with a quick upward sweep.
+  reflect: () => render(0.58, (t) => chime(t, 1320 + 900 * Math.min(t, 0.08) / 0.08, 6) * 0.45 + Math.sin(TAU * (700 + 5000 * t) * t) * env(t, 0.001, 30) * 0.3),
+  // Shatter: glass breaking, a burst of bright noise plus falling chimes.
+  shatter: () => {
+    const n = highpass(noiseBuf(0.68))
+    return render(0.68, (t, i) => {
+      let v = n[i] * env(t, 0.001, 9) * 0.8
+      for (let k = 0; k < 5; k++) {
+        const s = t - k * 0.05
+        if (s > 0) v += chime(s, 2200 + k * 530, 12) * 0.18
+      }
+      return v
+    })
+  },
+  // Thunderclap: a flat crack and a boom.
+  clap: () => {
+    const n = lowpass(noiseBuf(0.98), 0.12)
+    normalize(n, 1)
+    const c = highpass(noiseBuf(0.98))
+    return render(0.98, (t, i) => c[i] * env(t, 0.001, 30) * 0.9 + n[i] * env(t, 0.004, 4) * 1.1 + Math.sin(TAU * (90 - 50 * t) * t) * env(t, 0.003, 5) * 0.9)
+  },
+  // Skyfall: a rising whine with a growing shimmer.
+  skyfall: () =>
+    render(1.78, (t) => {
+      const k = t / 1.78
+      const f = 220 + 1500 * k * k
+      return (Math.sin(TAU * f * t) * 0.5 + Math.sin(TAU * f * 1.5 * t) * 0.25 + noise() * 0.12 * k) * (0.15 + 0.85 * k)
+    }),
+  // Gust: wind, a swell of filtered noise.
+  gust: () => {
+    const n = lowpass(noiseBuf(1.58), 0.07)
+    normalize(n, 1)
+    return render(1.58, (t, i) => n[i] * Math.sin(Math.PI * (t / 1.58)) * (0.8 + 0.2 * Math.sin(TAU * 5 * t)))
+  },
+  // Vent: a short rising whoosh of air.
+  vent: () => {
+    const n = lowpass(noiseBuf(0.68), 0.12)
+    normalize(n, 1)
+    return render(0.68, (t, i) => n[i] * Math.sin(Math.PI * Math.pow(t / 0.68, 0.7)) * 0.9 + Math.sin(TAU * (180 + 500 * t) * t) * 0.15 * Math.sin(Math.PI * (t / 0.68)))
+  },
+  // Crackle: the tier charging, a patter of electric snaps over a hum.
+  crackle: () =>
+    render(0.88, (t) => {
+      const snap = Math.abs(noise()) > 0.985 ? noise() : 0
+      return snap * 0.9 + Math.sin(TAU * 110 * t) * 0.12 * Math.sin(Math.PI * (t / 0.88))
     }),
   // Shardling: a cluster of glassy chimes (spawn, fuse).
   chime: () => render(0.58, (t) => chime(t, 1568, 7) * 0.4 + (t > 0.06 ? chime(t - 0.06, 2093, 8) * 0.3 : 0) + (t > 0.13 ? chime(t - 0.13, 2637, 9) * 0.25 : 0))

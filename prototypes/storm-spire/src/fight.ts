@@ -130,7 +130,8 @@ export function restart() {
   wasBusy = false
   warning.t = 0
   screen.bannerT = 0
-  screen.fade = T.FADE_SECONDS
+  screen.fade = 1 // alpha: it fades out over FADE_SECONDS
+  lastTick = 0
   teleport(SPAWN)
   say('Climb to the gate (or press Start) to begin.', 4)
 }
@@ -149,6 +150,7 @@ function endRun() {
   resetStorm()
   closePicker()
   clearRunes()
+  clearShardlings() // no Shardling stays frozen behind the end screen
   run.overload = 0
 }
 
@@ -171,6 +173,7 @@ function win() {
   sfx('win')
   const h = eyePos()
   shatterSentinel()
+  sfx('shatter')
   shardBurst(h, 14, 8)
   glassBurst(h, 14, 6)
   after(0.5, () => emberBurst(h, 12, 6))
@@ -388,6 +391,7 @@ export function setupFight() {
     if (run.flow !== 'fight') return
     run.stats.reflections++
     grantXp(T.REFLECT_XP, playerChest())
+    sfx('reflect')
     breakCrownShard() // a crown shard breaks off (or, with none left, the eye just flashes)
     sendBack('reflect', T.REFLECT_DAMAGE, at)
   }

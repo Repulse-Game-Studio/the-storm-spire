@@ -11,6 +11,7 @@ import type { TierCharge } from './rules'
 import { riseToTier } from './sentinel'
 import { banner, run, setWarning, warning } from './state'
 import { applyLocomotion } from './progression'
+import { sfx } from './sfx'
 import { T } from './tuning'
 
 export const climb = {
@@ -29,6 +30,7 @@ export const climbHooks = {
 }
 
 let washCd = 0
+let lastCrackle = -1
 let clock = 0
 
 function applyLooks(force: boolean) {
@@ -49,6 +51,7 @@ export function resetClimb() {
   climb.arriveT = 0
   climb.dotT = 0
   washCd = 0
+  lastCrackle = -1
   clock = 0
   run.onCharged = false
   applyLocomotion()
@@ -108,6 +111,8 @@ export function updateClimb(fdt: number) {
   const live = run.flow === 'fight'
   let crackling = -1
   for (let t = 0; t < climb.charges.length; t++) if (climb.charges[t] === 'crackle') crackling = t
+  if (crackling >= 0 && crackling !== lastCrackle && live) sfx('crackle')
+  lastCrackle = crackling
   if (live && crackling >= 0) {
     // Never overwrite an attack's countdown: the charging line only takes an empty (or its own) warning slot.
     const text = `${TIER_NAMES[crackling].toUpperCase()} CHARGING`

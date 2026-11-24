@@ -269,7 +269,7 @@ function syncCrown() {
   }
 }
 
-/** Per frame (real dt). `target` is the player's chest, or null to keep the last facing. */
+/** Per frame (fight dt: frozen while the talent picker is open). `target` is the player's chest, or null to keep the last facing. */
 export function updateSentinel(dt: number, target: V3 | null) {
   if (eye.dead || !root) return
 

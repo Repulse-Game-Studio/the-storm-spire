@@ -222,7 +222,7 @@ function release(s: Slot) {
   boltFx(from, s.target, 0.3)
   shockRing(s)
   glintBurst(v3(s.target.x, s.target.y + 0.2, s.target.z), 5)
-  sfx('slam')
+  sfx('thunder')
   const f = playerFeet()
   const horiz = Math.hypot(f.x - s.target.x, f.z - s.target.z)
   const above = f.y - s.target.y

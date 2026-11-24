@@ -266,10 +266,10 @@ function updateSkyfall(dt: number) {
     skyfall.flashT = 0.6 - 0.35 * k
     flash(Color4.create(1, 1, 1, 0.12 + 0.3 * k))
   }
-  // Rising whine (closest existing clip until Task 9 adds 'skyfall') and a tick per second.
-  if (!skyfall.whined && left <= 1.4) {
+  // Rising whine and a tick per second.
+  if (!skyfall.whined && left <= 1.8) {
     skyfall.whined = true
-    sfx('charge')
+    sfx('skyfall')
   }
   if (left <= skyfall.tick && skyfall.tick > 0) {
     skyfall.tick--
@@ -287,7 +287,7 @@ function strike(final: boolean) {
   setSky(COL.sky.length - 1)
   hideSkyLater(final ? 2 : 0.5)
   flash(Color4.create(1, 1, 1, 0.7))
-  sfx('slam')
+  sfx('thunder')
   boltFx(v3(from.x, T.SKYFALL_SKY_Y, from.z), from, 0.8, 0.5, 4)
   const tier = fightTier()
   for (let i = 0; i < 4; i++) {

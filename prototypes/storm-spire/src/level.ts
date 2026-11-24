@@ -157,7 +157,7 @@ export function shatterMirror(i: number) {
   usedMirrors.add(i)
   const m = MIRRORS[i]
   shardBurst(v3(m.x, m.y + 0.5, m.z), 12, 3)
-  sfx('pop')
+  sfx('shatter')
   hide(mirrorEnts[i])
 }
 
@@ -205,8 +205,10 @@ function pushVent(v: VentRt, kick: boolean) {
 function setVent(v: VentRt, on: boolean) {
   if (v.active === on) return
   v.active = on
-  if (on) paint(v.base, COLORS.ventOn, true)
-  else paint(v.base, COLORS.ventOff)
+  if (on) {
+    paint(v.base, COLORS.ventOn, true)
+    sfx('vent')
+  } else paint(v.base, COLORS.ventOff)
   Transform.getMutable(v.column).scale = on ? v3(v.r * 2, v.h, v.r * 2) : v3(0, 0, 0)
   if (v.inside) {
     if (on) pushVent(v, true)
