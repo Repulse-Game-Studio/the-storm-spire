@@ -82,6 +82,7 @@ export const run = {
   wardLeft: 0,
   lanceCharge: -1, // -1 = not charging, else seconds held
   inTide: false,
+  onCharged: false, // standing on a charged tier (slowed; set by climb.ts)
   pendingPicks: 0,
   picks: [] as TalentId[], // the current offer (empty = picker closed)
   pickLeft: 0,

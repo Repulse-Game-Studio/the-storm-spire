@@ -41,7 +41,7 @@ export function applyLocomotion() {
     glidingSpeed: L.glidingSpeed,
     glidingFallingSpeed: L.glidingFallingSpeed * (feather ? T.FEATHER_GLIDE_FALL : 1)
   }
-  if (run.inTide) {
+  if (run.inTide || run.onCharged) {
     s.walkSpeed = T.TIDE_SLOW.walkSpeed
     s.jogSpeed = T.TIDE_SLOW.jogSpeed
     s.runSpeed = T.TIDE_SLOW.runSpeed

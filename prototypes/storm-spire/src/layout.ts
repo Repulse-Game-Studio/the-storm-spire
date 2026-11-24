@@ -107,8 +107,8 @@ export const VENTS: Vent[] = [
   vent(0, 1, 15, 45), vent(0, 1, 15, 120), vent(0, 1, 15, 230),
   // Gallery -> Ramparts (inner gallery edge, under rampart platforms)
   vent(1, 2, 10.5, 30), vent(1, 2, 10.5, 150), vent(1, 2, 10.5, 210), vent(1, 2, 10.5, 330),
-  // Ramparts -> Crown (inner edge of platforms)
-  vent(2, 3, 7.5, 90), vent(2, 3, 7.5, 270),
+  // Ramparts -> Crown: just OUTSIDE the Crown ring (r 3-7) so a rising player never bumps its underside, then steps on
+  vent(2, 3, 8.7, 90), vent(2, 3, 8.7, 270),
 ]
 
 const spot = (tier: number, r: number, deg: number) => ({ tier, ...pol(r, deg) })

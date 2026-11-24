@@ -138,3 +138,19 @@ test('eyeStep: hold freezes the bearing, orbit advances 360/26 deg per second', 
   assert.ok(Math.abs(R.eyeStep(10, 0.25, true, false) - (10 + (360 / 26) * 0.25)) < 1e-9)
   assert.ok(R.eyeStep(359, 1, true, false) < 360 && R.eyeStep(359, 1, true, false) >= 0)
 })
+
+test('tierCharge over a climb sequence', () => {
+  const D = 8
+  // advance to tier 1: tier 0 crackles then charges, tier 1 (fight tier) and above stay safe
+  for (let s = 0; s <= 9; s += 1) {
+    assert.equal(R.tierCharge(0, 1, s, D), s < D ? 'crackle' : 'charged', `t0 at ${s}`)
+    assert.equal(R.tierCharge(1, 1, s, D), 'safe')
+    assert.equal(R.tierCharge(2, 1, s, D), 'safe')
+    assert.equal(R.tierCharge(-1, 1, s, D), 'safe')
+  }
+  // advance to tier 2: tier 0 stays charged, tier 1 crackles
+  assert.equal(R.tierCharge(0, 2, 0, D), 'charged')
+  assert.equal(R.tierCharge(1, 2, 0, D), 'crackle')
+  assert.equal(R.tierCharge(1, 2, 9, D), 'charged')
+  assert.equal(R.tierCharge(2, 2, 0, D), 'safe')
+})
