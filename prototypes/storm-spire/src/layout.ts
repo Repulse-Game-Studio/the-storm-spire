@@ -78,12 +78,12 @@ export const SHELTERS: Shelter[] = [
   roof(0, 19, 180, 4, 3, 3, 0.5, 'arch'),
   roof(0, 19, 300, 4, 3, 3, 0.5, 'arch'),
   // Gallery: collapsed roof slabs
-  roof(1, 13, 45, 4, 3, 2.5, 0.5, 'slab'),
-  roof(1, 13, 140, 4, 3, 2.5, 0.5, 'slab'),
+  roof(1, 13, 60, 4, 3, 2.5, 0.5, 'slab'),
+  roof(1, 13, 120, 4, 3, 2.5, 0.5, 'slab'),
   roof(1, 13, 230, 4, 3, 2.5, 0.5, 'slab'),
   // Ramparts: parapet walls
-  wall(2, 10.5, 30, 4, 0.8, 2.5, 'parapet'),
-  wall(2, 10.5, 210, 4, 0.8, 2.5, 'parapet'),
+  wall(2, 11.3, 90, 4, 0.8, 2.5, 'parapet'),
+  wall(2, 11.3, 270, 4, 0.8, 2.5, 'parapet'),
   // Crown: stub walls
   wall(3, 5.5, 60, 2.5, 1, 2, 'stub'),
   wall(3, 5.5, 240, 2.5, 1, 2, 'stub'),
@@ -96,7 +96,7 @@ const mirror = (tier: number, r: number, deg: number): Mirror => ({ tier, ...pol
 export const MIRRORS: Mirror[] = [
   mirror(0, 21, 55), mirror(0, 21, 235), mirror(0, 21, 340),
   mirror(1, 15, 25), mirror(1, 15, 320),
-  mirror(2, 10.5, 150), mirror(2, 10.5, 330),
+  mirror(2, 7.3, 150), mirror(2, 7.3, 330),
   mirror(3, 5, 150),
 ]
 

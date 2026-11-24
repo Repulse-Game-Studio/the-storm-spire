@@ -114,7 +114,7 @@ export function ringPass(prevR: number, r: number, cx: number, cz: number, feet:
 export type TierCharge = 'safe' | 'crackle' | 'charged'
 /** Fight tier and above are never charged; the tier just left crackles for `delay`; lower ones are charged. */
 export function tierCharge(tier: number, fightTier: number, sinceAdvance: number, delay: number): TierCharge {
-  if (tier >= fightTier) return 'safe'
+  if (tier < 0 || tier >= fightTier) return 'safe' // approach (tier -1) is never charged
   if (tier < fightTier - 1) return 'charged'
   return sinceAdvance < delay ? 'crackle' : 'charged'
 }

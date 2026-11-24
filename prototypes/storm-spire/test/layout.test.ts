@@ -91,3 +91,32 @@ test('approach leads from SPAWN to GATE', () => {
   const edge = { x: last.x, z: last.z + last.d / 2 - 0.2 }
   assert.ok(onTier(0, edge.x, edge.z), 'last approach pad overlaps terrace')
 })
+
+// ---- footprint clearance (vent columns, mirrors) ----
+const circleHitsShape = (cx: number, cz: number, r: number, s: (typeof BLOCKERS)[number]) => {
+  if (s.kind === 'cyl') return Math.hypot(cx - s.x, cz - s.z) < r + s.r
+  const { lx, lz } = (() => {
+    const c = Math.cos((s.yawDeg * Math.PI) / 180), sn = Math.sin((s.yawDeg * Math.PI) / 180)
+    const dx = cx - s.x, dz = cz - s.z
+    return { lx: dx * c + dz * sn, lz: -dx * sn + dz * c }
+  })()
+  const qx = Math.max(-s.w / 2, Math.min(s.w / 2, lx)), qz = Math.max(-s.d / 2, Math.min(s.d / 2, lz))
+  return Math.hypot(lx - qx, lz - qz) < r
+}
+
+test('no vent column intersects a shelter footprint in its y-span', () => {
+  for (const v of VENTS) {
+    const top = TIER_Y[v.to] + 2
+    for (const b of BLOCKERS) {
+      if (b.y1 < v.y || b.y0 > top) continue
+      assert.ok(!circleHitsShape(v.x, v.z, v.r, b), `vent ${v.tier}->${v.to} at ${v.x.toFixed(1)},${v.z.toFixed(1)} hits a blocker`)
+    }
+  }
+})
+
+test('no mirror overlaps a vent footprint (own or destination tier)', () => {
+  for (const m of MIRRORS) for (const v of VENTS) {
+    if (v.tier !== m.tier && v.to !== m.tier) continue
+    assert.ok(Math.hypot(m.x - v.x, m.z - v.z) >= m.r + v.r, `mirror t${m.tier} overlaps vent ${v.tier}->${v.to}`)
+  }
+})

@@ -92,6 +92,8 @@ test('tierCharge', () => {
   assert.equal(R.tierCharge(1, 1, 99, 8), 'safe')
   assert.equal(R.tierCharge(2, 1, 99, 8), 'safe')
   assert.equal(R.tierCharge(1, 2, 0, 8), 'crackle')
+  assert.equal(R.tierCharge(-1, 0, 99, 8), 'safe')
+  assert.equal(R.tierCharge(-1, 2, 0, 8), 'safe')
 })
 
 test('leadPoint caps speed', () => {
