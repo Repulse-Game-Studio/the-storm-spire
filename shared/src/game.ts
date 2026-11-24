@@ -1,36 +1,28 @@
-import { startClipViewer } from './debug/clip-viewer'
 import { buildLevel } from './level'
-import { startEncounter } from './mechanics/encounter'
 import type { Platform } from './platform'
-import type { HudActions, HudModel } from './types'
+import type { HudModel } from './types'
 import { World } from './world'
 
 /**
- * Entry point for ALL game logic. Each platform's main file builds its
- * adapter and calls `startGame(adapter)`. Nothing else is platform-specific.
- *
- * Add mechanics under shared/src/mechanics/ and call them from here.
+ * Entry point for game logic written against Platform. The web build calls it today and gets the Storm Spire's
+ * arena (level.ts). The Decentraland build runs the full fight from platforms/dcl/src/ (direct ECS) instead; as
+ * the three.js port goes on, mechanics move here (shared/src/mechanics/, against Platform only) so both builds
+ * run them. Pure rules and data they need are already shared in shared/src/spire/.
  */
 export function startGame(p: Platform) {
   p.setEnvironment(World.environment)
   buildLevel(p)
-  if (World.debug.clipViewer) startClipViewer(p, hud)
-  else startEncounter(p, hud, hudActions)
+
+  // Example per-frame logic: keep the HUD's player position up to date.
+  p.addSystem(() => {
+    const pos = p.getPlayerPosition()
+    hud.lines[0] = pos ? `Position: ${pos.x.toFixed(1)}, ${pos.y.toFixed(1)}, ${pos.z.toFixed(1)}` : 'Position: …'
+  })
 }
 
 /** HUD data. Shared game code writes it; each platform's UI reads it every frame. */
 export const hud: HudModel = {
   title: World.title,
   lines: ['Position: …'],
-  hint: null,
-  boss: null,
-  clock: null,
-  player: null,
-  banner: null,
-  results: null
-}
-
-/** Buttons on the HUD call these. The encounter fills them in. */
-export const hudActions: HudActions = {
-  retry() {}
+  hint: 'Web build: the arena only so far. The fight runs in Decentraland (npm run dcl).'
 }

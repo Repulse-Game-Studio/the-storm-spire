@@ -123,7 +123,7 @@ export function createWebPlatform(scene: Scene, dom: HTMLElement, getPlayer: () 
     if (a) held.delete(a)
   })
   addEventListener('blur', () => held.clear())
-  // Left mouse only counts while playing, so the click that captures the mouse isn't an attack.
+  // Left mouse only counts while playing, so the click that captures the mouse doesn't count as an action.
   dom.addEventListener('mousedown', (e) => {
     if (e.button === 0 && getPlayer()?.locked) press('pointer')
   })
@@ -256,7 +256,7 @@ export function createWebPlatform(scene: Scene, dom: HTMLElement, getPlayer: () 
           const model = cloneSkinned(gltf.scene)
           applyYawFix(model)
           model.traverse((o) => {
-            // See-through materials (e.g. telegraph markers) shouldn't throw solid shadows.
+            // See-through materials (e.g. ground markers) shouldn't throw solid shadows.
             const m = (o as Mesh).material as MeshStandardMaterial | undefined
             o.castShadow = !m?.transparent
             o.receiveShadow = true

@@ -45,7 +45,7 @@ export interface Platform {
   /**
    * Play a clip by name on a model from spawnModel, always from its first frame, blending out
    * whatever was playing. Models don't animate until this is called. Safe to call before the model
-   * has loaded. Clip names for each model are listed in shared/src/generated/ (see assets.ts).
+   * has loaded. Clip names come from the GLB itself.
    */
   playAnimation(entity: EntityId, clip: string, opts?: AnimationOptions): void
 
@@ -76,7 +76,7 @@ export interface Platform {
 
   /**
    * Move the player's feet to `to` (world space) over `durationSec`, keeping
-   * the way they face. Used for the dodge roll. Lock movement for the same
+   * the way they face (dashes, rolls, teleports). Lock movement for the same
    * time, or the player's own input can cut it short in Decentraland.
    */
   movePlayerTo(to: Vec3, durationSec: number): void
@@ -89,7 +89,7 @@ export interface Platform {
 
   /**
    * Play a scene emote on the player's avatar. `path` is relative to assets/ and must end in
-   * `_emote.glb` (see Assets.emotes). It replaces any emote playing now. A full-body emote stops
+   * `_emote.glb`. It replaces any emote playing now. A full-body emote stops
    * when the player moves.
    */
   playPlayerEmote(path: string, opts?: PlayerEmoteOptions): void

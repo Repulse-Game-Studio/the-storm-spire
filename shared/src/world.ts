@@ -15,7 +15,8 @@ export const World = {
   base: worldJson.base,
   spawn: worldJson.spawn as { position: Vec3; cameraTarget: Vec3 },
   /** Decentraland World deployment (the NAME/ENS the deploying wallet holds). */
-  worldConfiguration: worldJson.worldConfiguration as { name: string } | undefined,
+  /** Optional: add `worldConfiguration: { name }` to world.json before deploying to a World. */
+  worldConfiguration: (worldJson as { worldConfiguration?: { name: string } }).worldConfiguration,
   environment: worldJson.environment as EnvironmentSpec,
   debug: worldJson.debug
 }

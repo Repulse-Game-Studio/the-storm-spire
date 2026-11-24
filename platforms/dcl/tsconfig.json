@@ -6,6 +6,7 @@
     "baseUrl": ".",
     "paths": {
       "@shared": ["../../shared/src/index.ts"],
+      "@shared/*": ["../../shared/src/*"],
       "@dcl/asset-packs/*": ["node_modules/@dcl/inspector/node_modules/@dcl/asset-packs/*"]
     }
   },

@@ -85,93 +85,7 @@ body {
   display: none !important;
 }
 
-/* ---- Fight HUD (PLACEHOLDER look; the final UI is designed separately) ---- */
-
-#fight {
-  pointer-events: none;
-}
-
-#fight .boss {
-  position: fixed;
-  top: 16px;
-  left: 50%;
-  width: 520px;
-  max-width: calc(100vw - 340px);
-  transform: translateX(-50%);
-  text-align: center;
-}
-
-.boss-name {
-  font-size: 16px;
-  letter-spacing: 3px;
-  margin-bottom: 4px;
-  text-shadow: 0 0 4px #000;
-}
-
-#fight .clock {
-  position: fixed;
-  top: 62px;
-  left: 50%;
-  transform: translateX(-50%);
-  font-size: 26px;
-  font-variant-numeric: tabular-nums;
-  text-shadow: 0 0 4px #000;
-}
-
-#fight .clock.warning {
-  color: #ff4b3a;
-}
-
-#fight .player {
-  position: fixed;
-  left: 16px;
-  bottom: 16px;
-  width: 260px;
-  padding: 10px;
-  background: rgba(0, 0, 0, 0.55);
-  font-size: 13px;
-  line-height: 20px;
-}
-
-#fight .status {
-  margin-top: 6px;
-  color: #ffd84d;
-  font-weight: 600;
-}
-
-.bar {
-  height: 12px;
-  background: rgba(255, 255, 255, 0.15);
-  border: 1px solid rgba(0, 0, 0, 0.6);
-}
-
-.bar > div {
-  height: 100%;
-}
-
-.boss-hp > div {
-  background: #c62828;
-}
-.player-hp > div {
-  background: #43a047;
-}
-.player-stamina > div {
-  background: #f9a825;
-}
-
-#fight .banner {
-  position: fixed;
-  top: 32%;
-  left: 0;
-  right: 0;
-  text-align: center;
-  font-size: 44px;
-  font-weight: 700;
-  letter-spacing: 4px;
-  text-shadow: 0 0 8px #000;
-}
-
-#fight .hint {
+#hint {
   position: fixed;
   bottom: 16px;
   left: 50%;
@@ -179,32 +93,5 @@ body {
   padding: 4px 10px;
   background: rgba(0, 0, 0, 0.55);
   font-size: 13px;
-}
-
-#results {
-  position: fixed;
-  inset: 0;
-  display: grid;
-  place-items: center;
-}
-
-#results .panel {
-  min-width: 260px;
-  padding: 24px 32px;
-  background: rgba(0, 0, 0, 0.8);
-  border-radius: 8px;
-  text-align: center;
-  line-height: 24px;
-}
-
-#results h1 {
-  margin: 0 0 12px;
-  font-size: 26px;
-}
-
-#results button {
-  margin-top: 16px;
-  padding: 8px 28px;
-  font-size: 16px;
-  cursor: pointer;
+  pointer-events: none;
 }

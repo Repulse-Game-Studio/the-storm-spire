@@ -22,6 +22,7 @@ import {
 } from '@dcl/sdk/ecs'
 import { Color3, Color4 } from '@dcl/sdk/math'
 import { movePlayerTo, stopEmote, triggerSceneEmote } from '~system/RestrictedActions'
+import { ASSET_ROOT } from './paths'
 import { forwardFromYawDeg, resolveAnimationOptions, yawDegFromQuat } from '@shared'
 import type {
   Action,
@@ -41,7 +42,6 @@ import type {
 } from '@shared'
 
 /** Shared assets are copied here by tools/sync-dcl.mjs. */
-const ASSET_ROOT = 'assets/shared/'
 const asset = (path: string) => ASSET_ROOT + path
 
 // EntityId is just the Decentraland entity number, typed so shared code can't misuse it.
@@ -321,7 +321,7 @@ export const dclPlatform: Platform = {
   },
 
   movePlayerTo(to: Vec3, durationSec: number) {
-    // Keep the avatar facing the way it faces now (a back-dodge shouldn't turn it around).
+    // Keep the avatar facing the way it faces now (moving backwards shouldn't turn it around).
     const t = Transform.getOrNull(engine.PlayerEntity)
     const f = forwardFromYawDeg(t ? yawDegFromQuat(t.rotation) : 0)
     void movePlayerTo({

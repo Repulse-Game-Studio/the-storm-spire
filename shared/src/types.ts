@@ -95,6 +95,8 @@ export type EnvironmentSpec = {
 /**
  * Data the HUD shows. Each platform draws it its own way (React-ECS vs. HTML).
  * Shared code writes it every frame; `null` means "don't show this part".
+ * Add fields here when a mechanic needs to show something, then draw them in
+ * BOTH platforms/dcl/src/ui.tsx and platforms/web/src/ui.ts.
  */
 export type HudModel = {
   title: string
@@ -102,23 +104,4 @@ export type HudModel = {
   lines: string[]
   /** One-line prompt, e.g. the controls. */
   hint: string | null
-  boss: { name: string; hp: number; maxHp: number } | null
-  /** Seconds left; `warning` turns it red. */
-  clock: { seconds: number; warning: boolean } | null
-  player: {
-    hp: number
-    maxHp: number
-    stamina: number
-    maxStamina: number
-    /** Short feedback such as 'BLOCKED' or 'GUARD BREAK'. */
-    status: string | null
-  } | null
-  /** Big centre text: 'THE HARBINGER', 'VICTORY', … */
-  banner: string | null
-  results: { title: string; lines: string[] } | null
-}
-
-/** Things the HUD can ask the game to do (buttons). */
-export type HudActions = {
-  retry(): void
 }

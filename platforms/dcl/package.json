@@ -2,7 +2,7 @@
   "name": "dcl-threejs-game-dcl",
   "version": "1.0.0",
   "private": true,
-  "description": "Decentraland SDK7 platform layer. Game code lives in ../../shared.",
+  "description": "The Storm Spire for Decentraland (SDK7). Pure rules, layout and assets are shared from ../../shared and ../../assets.",
   "scripts": {
     "sync": "node ../../tools/sync-dcl.mjs",
     "prestart": "npm run sync",

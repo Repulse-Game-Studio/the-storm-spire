@@ -6,3 +6,5 @@ bin/
 *.log
 # Generated copy of assets/ inside the Decentraland scene (tools/sync-dcl.mjs)
 platforms/dcl/assets/shared/
+# Downloaded model sources (tools/make-models.mjs) and the art preview (tools/preview-art.mjs)
+tools/.cache/

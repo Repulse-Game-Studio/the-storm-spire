@@ -1,6 +1,5 @@
 #!/usr/bin/env node
-// Generates the placeholder assets in assets/ (floor texture, sky, marker model,
-// telegraph markers).
+// Generates the placeholder assets in assets/ (floor texture, sky, marker model).
 // Re-run with `npm run assets:placeholders`. Replace the files with real art
 // whenever you like; keep the same paths or update shared/src/assets.ts.
 import { Document, NodeIO } from '@gltf-transform/core'
@@ -138,58 +137,3 @@ const glb = join(ROOT, 'models/marker.glb')
 mkdirSync(dirname(glb), { recursive: true })
 await new NodeIO().write(glb, doc)
 console.log('wrote', glb)
-
-// ---------- Telegraph markers: flat, unit radius, facing up, centred on the origin ----------
-// One file per shape and look. Shared code scales them to the attack's size:
-//   base  = the full danger area, dim
-//   fill  = grows from the centre over the wind-up
-//   flash = shown for a moment at impact
-// The arc is a 120° slice centred on +Z (the model's forward).
-const LOOKS = {
-  base: { rgb: [0.55, 0.04, 0.02], alpha: 0.35 },
-  fill: { rgb: [1.0, 0.25, 0.05], alpha: 0.55 },
-  flash: { rgb: [1.0, 0.85, 0.4], alpha: 0.85 }
-}
-
-function fanGlb(name, fromDeg, toDeg, segments, look) {
-  const d = new Document()
-  const buf = d.createBuffer()
-  const pos = [0, 0, 0]
-  const nor = [0, 1, 0]
-  const idx = []
-  for (let i = 0; i <= segments; i++) {
-    const a = ((fromDeg + ((toDeg - fromDeg) * i) / segments) * Math.PI) / 180
-    pos.push(Math.sin(a), 0, Math.cos(a))
-    nor.push(0, 1, 0)
-    if (i > 0) idx.push(0, i, i + 1)
-  }
-  const mat = d
-    .createMaterial(`telegraph-${look}`)
-    .setBaseColorFactor([...LOOKS[look].rgb, LOOKS[look].alpha])
-    .setEmissiveFactor(LOOKS[look].rgb)
-    .setAlphaMode('BLEND')
-    .setDoubleSided(true)
-    .setRoughnessFactor(1)
-    .setMetallicFactor(0)
-  const prim = d
-    .createPrimitive()
-    .setAttribute('POSITION', d.createAccessor().setType('VEC3').setArray(new Float32Array(pos)).setBuffer(buf))
-    .setAttribute('NORMAL', d.createAccessor().setType('VEC3').setArray(new Float32Array(nor)).setBuffer(buf))
-    .setIndices(d.createAccessor().setType('SCALAR').setArray(new Uint16Array(idx)).setBuffer(buf))
-    .setMaterial(mat)
-  const node = d.createNode(name).setMesh(d.createMesh(name).addPrimitive(prim))
-  d.createScene(name).addChild(node)
-  return d
-}
-
-for (const look of Object.keys(LOOKS)) {
-  for (const [shape, from, to, segs] of [
-    ['disc', -180, 180, 48],
-    ['arc120', -60, 60, 20]
-  ]) {
-    const file = join(ROOT, `models/telegraph/${shape}-${look}.glb`)
-    mkdirSync(dirname(file), { recursive: true })
-    await new NodeIO().write(file, fanGlb(`${shape}-${look}`, from, to, segs, look))
-    console.log('wrote', file)
-  }
-}
