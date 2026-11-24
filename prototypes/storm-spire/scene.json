@@ -1,0 +1,62 @@
+{
+  "ecs7": true,
+  "runtimeVersion": "7",
+  "display": {
+    "title": "The Storm Spire",
+    "description": "Throwaway boss-fight prototype: The Storm Spire. A 4×4 parcel spire, a 5:00 fight and a climb through the storm.",
+    "favicon": "favicon_asset"
+  },
+  "owner": "",
+  "contact": {
+    "name": "SDK",
+    "email": ""
+  },
+  "main": "bin/index.js",
+  "tags": [],
+  "scene": {
+    "parcels": [
+      "0,0",
+      "1,0",
+      "2,0",
+      "3,0",
+      "0,1",
+      "1,1",
+      "2,1",
+      "3,1",
+      "0,2",
+      "1,2",
+      "2,2",
+      "3,2",
+      "0,3",
+      "1,3",
+      "2,3",
+      "3,3"
+    ],
+    "base": "0,0"
+  },
+  "spawnPoints": [
+    {
+      "name": "start",
+      "default": true,
+      "position": {
+        "x": [
+          32
+        ],
+        "y": [
+          0
+        ],
+        "z": [
+          3
+        ]
+      },
+      "cameraTarget": {
+        "x": 32,
+        "y": 12,
+        "z": 32
+      }
+    }
+  ],
+  "featureToggles": {
+    "voiceChat": "enabled"
+  }
+}
