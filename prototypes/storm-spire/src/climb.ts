@@ -52,6 +52,7 @@ export function resetClimb() {
   washCd = 0
   clock = 0
   run.onCharged = false
+  applyLocomotion()
   applyLooks(true)
 }
 

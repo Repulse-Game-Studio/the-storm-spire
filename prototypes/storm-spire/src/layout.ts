@@ -103,10 +103,10 @@ export const MIRRORS: Mirror[] = [
 const vent = (tier: number, to: number, r: number, deg: number): Vent => ({ tier, to, ...pol(r, deg), r: 1.5, y: tier < 0 ? 1.3 : TIER_Y[tier] })
 export const VENTS: Vent[] = [
   { tier: -1, to: 0, x: 32, z: 5, r: 1.5, y: 1.3 },
-  // Terrace -> Gallery (under gallery arcs), dormant until the Overload
-  vent(0, 1, 15, 45), vent(0, 1, 15, 120), vent(0, 1, 15, 230),
-  // Gallery -> Ramparts (inner gallery edge, under rampart platforms)
-  vent(1, 2, 10.5, 30), vent(1, 2, 10.5, 150), vent(1, 2, 10.5, 210), vent(1, 2, 10.5, 330),
+  // Terrace -> Gallery: just outside the Gallery's outer edge (r 17), so the lift never meets a slab underside
+  vent(0, 1, 18.5, 45), vent(0, 1, 18.5, 135), vent(0, 1, 18.5, 230),
+  // Gallery -> Ramparts: outboard of the rampart platforms (max r ~12.5), on the Gallery
+  vent(1, 2, 14.5, 40), vent(1, 2, 14.5, 150), vent(1, 2, 14.5, 210), vent(1, 2, 14.5, 340),
   // Ramparts -> Crown: just OUTSIDE the Crown ring (r 3-7) so a rising player never bumps its underside, then steps on
   vent(2, 3, 8.7, 90), vent(2, 3, 8.7, 270),
 ]

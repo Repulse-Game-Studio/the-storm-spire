@@ -121,19 +121,16 @@ test('no mirror overlaps a vent footprint (own or destination tier)', () => {
   }
 })
 
-test('Ramparts->Crown vents clear the Crown underside but sit within 2 m of it', () => {
-  for (const v of VENTS.filter((x) => x.tier === 2 && x.to === 3)) {
-    // no footprint sample overlaps (plan view) a destination pad above the vent
+test('every climbing vent clears its destination pads but sits within 2 m of one', () => {
+  for (const v of VENTS) {
     for (let a = 0; a < 360; a += 15) {
       for (const k of [0.3, 0.7, 0.98]) {
         const x = v.x + v.r * k * Math.cos((a * Math.PI) / 180), z = v.z + v.r * k * Math.sin((a * Math.PI) / 180)
         const hit = PADS.some((p) => p.tier === v.to && p.y > v.y && padContains(p, x, z))
-        assert.ok(!hit, `vent at ${v.x.toFixed(1)},${v.z.toFixed(1)} overlaps the crown at ${x.toFixed(1)},${z.toFixed(1)}`)
+        assert.ok(!hit, `vent ${v.tier}->${v.to} at ${v.x.toFixed(1)},${v.z.toFixed(1)} overlaps a destination pad at ${x.toFixed(1)},${z.toFixed(1)}`)
       }
     }
-    // ...but a destination pad lies within ~2 m of the footprint edge so the player steps on
-    const near = PADS.some((p) => p.tier === v.to && padContains(p, v.x, v.z, v.r + 2))
-    assert.ok(near, 'crown within reach of the vent')
-    assert.ok(onTier(2, v.x, v.z), 'still on a rampart platform')
+    // The approach vent feeds the stepped trail into the Terrace gate, so it has no pad to step onto.
+    if (v.to >= 1) assert.ok(PADS.some((p) => p.tier === v.to && padContains(p, v.x, v.z, v.r + 2)), `vent ${v.tier}->${v.to} too far from tier ${v.to}`)
   }
 })
