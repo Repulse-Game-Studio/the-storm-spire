@@ -1,5 +1,5 @@
 // The Stormglass Sentinel's attacks: the facade over bolts.ts, orb.ts, rings.ts, beams.ts and gusts.ts
-// (replaces Tallow's attacks.ts, which Task 8 deletes). Every attack is telegraphed three ways: a world
+// (replaces Tallow's attacks). Every attack is telegraphed three ways: a world
 // marker, a sound and a HUD line with a countdown. Driven by fight time (`dt` is 0 while the talent picker
 // freezes time); every entity is pooled at setup.
 //
@@ -14,12 +14,13 @@
 // Combo rule: Skyfall never runs at the same time as bolts (the bags never pair them; startAttack refuses too).
 import { setupBolts, boltsBusy, resetBolts, startBolts, updateBolts } from './bolts'
 import { beamNames, finalSkyfall, resetBeams, setupBeams, skyfallBusy, startSkyfall, startSweep, sweepBusy, updateBeams } from './beams'
-import { forceGust, gustName, resetGusts, setupGusts, updateGusts } from './gusts'
+import { readyForAttacks } from './climb'
+import { forceGust, gustName, pauseGusts, resetGusts, setupGusts, updateGusts } from './gusts'
 import { orbBusy, resetOrb, setupOrb, startOrb, updateOrb } from './orb'
 import { clapName, resetRings, ringsBusy, setupRings, startClap, updateRings } from './rings'
-import { setWarning } from './state'
+import { setWarning, warning } from './state'
 import { sfx } from './sfx'
-import { LOCAL, phase, releaseAllHolds, resetStormFx, setupStormFx, stormHooks } from './stormkit'
+import { phase, releaseAllHolds, resetStormFx, setupStormFx, stormHooks } from './stormkit'
 import { ClapPattern, StormAttack, T } from './tuning'
 
 export { stormHooks, eyeSeesPlayer } from './stormkit'
@@ -50,13 +51,13 @@ export function debugClap(pattern: ClapPattern) {
   startClap(pattern)
 }
 
-/** Shardlings: the adds module (stormHooks.spawnShards, Task 8) places them on the fight tier. */
+/** Shardlings: the adds module (stormHooks.spawnShards) places them on the fight tier. */
 function startShards() {
   let P = phase()
-  if (P.shards <= 0) P = T.STORM_PHASES[LOCAL.SHARD_FALLBACK] // phase 1 has none; the debug button still spawns some
+  if (P.shards <= 0) P = T.STORM_PHASES[T.SHARD_FALLBACK] // phase 1 has none; the debug button still spawns some
   stormHooks.spawnShards(P.shards, P.shardHp, P.shardSpeed)
   sfx('brood')
-  setWarning(`SHARDLINGS x${P.shards}`, 'Burn them before they reach you (E = Flare Nova)', T.TELEGRAPH_MIN * 2, 'orange', false)
+  setWarning(`SHARDLINGS x${P.shards}`, 'Burn them before they reach you (E = Flare Nova)', T.SHARD_WARN, 'orange', false)
 }
 
 /** True while any attack is telegraphing or resolving (the scheduler waits for this). Gusts don't count. */
@@ -78,8 +79,9 @@ export function attackNames(): string {
   return n.join(' ') || '-'
 }
 
-/** Cancel everything in flight (Overload, death, win, restart): no telegraph, force or hold is left behind. */
+/** Cancel everything in flight (Overload, death, win, restart): no telegraph, HUD warning, force or hold is left behind. */
 export function resetStorm() {
+  warning.t = 0
   resetBolts()
   resetOrb()
   resetRings()
@@ -89,13 +91,17 @@ export function resetStorm() {
   releaseAllHolds()
 }
 
+/** Fight time: `dt` is 0 while the talent picker freezes time (only a blowing gust needs to know). */
 export function updateStorm(dt: number, clock: number) {
-  if (dt <= 0) return
+  if (dt <= 0) {
+    pauseGusts()
+    return
+  }
   updateBolts(dt, clock)
   updateOrb(dt, clock)
   updateRings(dt, clock)
   updateBeams(dt)
-  updateGusts(dt, skyfallBusy())
+  updateGusts(dt, skyfallBusy(), readyForAttacks())
 }
 
 export function debugGust() {

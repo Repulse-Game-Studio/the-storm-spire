@@ -3,7 +3,7 @@
 // its clip ends, so the next play is a real playing:false → true change for the client.
 import { AudioSource, engine, Entity } from '@dcl/sdk/ecs'
 import { after, place, v3 } from './lib'
-import { T } from './tuning'
+import { CENTER } from './layout'
 
 // seconds must match (or exceed) the generated clip length in tools/make-sfx.mjs.
 const SOUNDS = {
@@ -30,13 +30,14 @@ const SOUNDS = {
   levelup: { seconds: 1.4, volume: 1, voices: 1 },
   pick: { seconds: 0.6, volume: 0.9, voices: 1 },
   phase: { seconds: 2.0, volume: 1, voices: 1 },
-  gutter: { seconds: 1.4, volume: 1, voices: 1 },
+  overload: { seconds: 1.4, volume: 1, voices: 1 },
   stomp: { seconds: 0.8, volume: 1, voices: 2 },
   tonic: { seconds: 0.7, volume: 0.9, voices: 1 },
   loot: { seconds: 0.5, volume: 0.8, voices: 1 },
   tick: { seconds: 0.15, volume: 0.7, voices: 1 },
   win: { seconds: 2.6, volume: 1, voices: 1 },
-  lose: { seconds: 1.8, volume: 1, voices: 1 }
+  lose: { seconds: 1.8, volume: 1, voices: 1 },
+  chime: { seconds: 0.6, volume: 0.7, voices: 2 }
 }
 export type Sound = keyof typeof SOUNDS
 
@@ -49,7 +50,7 @@ export function setupSfx() {
     const list: Entity[] = []
     for (let i = 0; i < def.voices; i++) {
       const e = engine.addEntity()
-      place(e, v3(T.BOSS_POS.x, 2, T.BOSS_POS.z), v3(1, 1, 1))
+      place(e, v3(CENTER.x, 2, CENTER.z), v3(1, 1, 1))
       AudioSource.create(e, { audioClipUrl: url(name), playing: false, loop: false, volume: def.volume, global: true })
       list.push(e)
     }

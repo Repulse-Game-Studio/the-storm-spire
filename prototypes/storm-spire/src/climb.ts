@@ -1,6 +1,6 @@
 // Climbing: the fight rises one tier per Overload and the storm follows. The tier just left crackles for
 // CHARGE_DELAY, then burns; every lower tier stays charged. Falling below WASH_Y washes you back to the fight tier.
-// fight.ts (Task 8) wires climbHooks and calls advanceTo / updateClimb / readyForAttacks.
+// fight.ts wires climbHooks and calls advanceTo / updateClimb / readyForAttacks.
 import { Color4 } from '@dcl/sdk/math'
 import { movePlayerTo } from '~system/RestrictedActions'
 import { ENTRIES, TIER_NAMES, TIER_Y } from './layout'
@@ -9,7 +9,7 @@ import { playerFeet, v3, V3 } from './lib'
 import { tierCharge } from './rules'
 import type { TierCharge } from './rules'
 import { riseToTier } from './sentinel'
-import { banner, run, setWarning } from './state'
+import { banner, run, setWarning, warning } from './state'
 import { applyLocomotion } from './progression'
 import { T } from './tuning'
 
@@ -28,7 +28,6 @@ export const climbHooks = {
   washBack: (): void => undefined
 }
 
-const WASH_COOLDOWN = 3 // seconds between wash-backs (the teleport is async)
 let washCd = 0
 let clock = 0
 
@@ -76,7 +75,7 @@ export function setTierImmediate(tier: number) {
   climb.arrived = true
   climb.arriveT = 0
   climb.dotT = 0
-  washCd = WASH_COOLDOWN
+  washCd = T.WASH_COOLDOWN
   setVentsTo(tier, true)
   riseToTier(tier)
   applyLooks(true)
@@ -101,11 +100,14 @@ export function updateClimb(fdt: number) {
   if (fdt > 0) climb.sinceAdvance += fdt
   applyLooks(false)
 
-  const live = run.flow === 'fight' || run.flow === 'finale'
+  const live = run.flow === 'fight'
   let crackling = -1
   for (let t = 0; t < climb.charges.length; t++) if (climb.charges[t] === 'crackle') crackling = t
   if (live && crackling >= 0) {
-    setWarning(`${TIER_NAMES[crackling].toUpperCase()} CHARGING`, 'Leave it before the storm burns through', Math.max(0, T.CHARGE_DELAY - climb.sinceAdvance), 'cyan')
+    // Never overwrite an attack's countdown: the charging line only takes an empty (or its own) warning slot.
+    const text = `${TIER_NAMES[crackling].toUpperCase()} CHARGING`
+    if (warning.t <= 0 || warning.text === text)
+      setWarning(text, 'Leave it before the storm burns through', Math.max(0, T.CHARGE_DELAY - climb.sinceAdvance), 'cyan')
   }
 
   const feet = playerFeet()
@@ -131,7 +133,7 @@ export function updateClimb(fdt: number) {
   } else climb.dotT = 0
 
   if (live && feet.y < T.WASH_Y && washCd <= 0) {
-    washCd = WASH_COOLDOWN
+    washCd = T.WASH_COOLDOWN
     climbHooks.washBack()
   }
 }

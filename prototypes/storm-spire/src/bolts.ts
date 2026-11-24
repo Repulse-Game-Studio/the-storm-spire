@@ -4,14 +4,14 @@
 // mirror when the AIMED bolt lands and it reflects into the eye. The eye holds still from arm to release.
 import { EasingFunction, Entity, Transform, Tween } from '@dcl/sdk/ecs'
 import { glintBurst, floatText, NUM, shardBurst } from './fx'
-import { MIRRORS } from './layout'
+import { MIRRORS, SCENE_SIZE } from './layout'
 import { after, box, clamp, cylinder, hide, lookAt, paint, playerFeet, rgb, v3, V3 } from './lib'
 import { ABYSS_Y, leadPoint } from './rules'
 import { mirrorUnderPlayer, shatterMirror, surfaceAt } from './level'
 import { eyePos } from './sentinel'
 import { run, setWarning } from './state'
 import { sfx } from './sfx'
-import { boltFx, hold, LOCAL, phase, stormHooks } from './stormkit'
+import { boltFx, hold, phase, stormHooks } from './stormkit'
 import { boltCharge, forkPoints } from './stormrules'
 import { T } from './tuning'
 
@@ -92,11 +92,10 @@ function estimateVelocity(): V3 {
 
 // ---------------- Volley ----------------
 
-const SCENE_MARGIN = 1 // keep strike discs inside the 64 x 64 m scene (out-of-bounds entities are culled)
-
 function arm(slot: Slot, px: number, pz: number, fromY: number, len: number, primary: boolean) {
-  const x = clamp(px, SCENE_MARGIN, 64 - SCENE_MARGIN)
-  const z = clamp(pz, SCENE_MARGIN, 64 - SCENE_MARGIN)
+  const m = T.STRIKE_SCENE_MARGIN // keep strike discs inside the scene (out-of-bounds entities are culled)
+  const x = clamp(px, m, SCENE_SIZE - m)
+  const z = clamp(pz, m, SCENE_SIZE - m)
   let y = surfaceAt(x, z, fromY)
   if (y <= ABYSS_Y) y = fromY - 1 // over a gap: strike at your feet height instead of the void
   slot.target = v3(x, y, z)
@@ -150,7 +149,7 @@ export function updateBolts(dt: number, clock: number) {
   clockNow = clock
   const feet = playerFeet()
   samples.push({ t: clock, x: feet.x, z: feet.z })
-  while (samples.length > 2 && clock - samples[0].t > LOCAL.VELOCITY_WINDOW) samples.shift()
+  while (samples.length > 2 && clock - samples[0].t > T.VELOCITY_WINDOW) samples.shift()
   if (!boltsBusy()) return
 
   const m = mirrorUnderPlayer()
@@ -228,6 +227,6 @@ function release(s: Slot) {
   const horiz = Math.hypot(f.x - s.target.x, f.z - s.target.z)
   const above = f.y - s.target.y
   if (horiz <= T.STRIKE_RADIUS && above <= T.DODGE_HEIGHT && above >= -1.5) {
-    stormHooks.hurt(T.BOLT_DAMAGE, s.target, LOCAL.BOLT_KNOCK, 'The lightning found you.')
+    stormHooks.hurt(T.BOLT_DAMAGE, s.target, T.BOLT_KNOCK, 'The lightning found you.')
   }
 }

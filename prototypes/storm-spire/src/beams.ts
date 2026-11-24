@@ -16,7 +16,7 @@ import { padUnderPlayer, surfaceAt } from './level'
 import { eyePos } from './sentinel'
 import { flash, run, say, setWarning } from './state'
 import { sfx } from './sfx'
-import { boltFx, eyeSeesPlayer, fightTier, hold, LOCAL, phase, radialYaw, spirePoint, spirePolar, stormHooks, teleT } from './stormkit'
+import { boltFx, eyeSeesPlayer, fightTier, hold, phase, radialYaw, spirePoint, spirePolar, stormHooks, teleT } from './stormkit'
 import { beamCrossed, reverseFactor } from './stormrules'
 import { T } from './tuning'
 
@@ -27,7 +27,6 @@ const COL = {
   arrow: rgb(0.75, 0.6, 1, 0.6),
   sky: [rgb(1, 1, 1, 0.12), rgb(1, 1, 1, 0.3), rgb(1, 1, 1, 0.5), rgb(1, 1, 1, 0.75)]
 }
-const SKY_Y = 70 // the white sky plate (below the 81 m ceiling)
 
 // ---------------- Prism Sweep ----------------
 
@@ -103,12 +102,12 @@ export function startSweep() {
   sweep.tier = tier
   sweep.rIn = SPIRE.r
   sweep.rOut = tierOuterR(tier)
-  sweep.nextReverse = rand(LOCAL.REVERSE_EVERY[0], LOCAL.REVERSE_EVERY[1])
+  sweep.nextReverse = rand(T.SWEEP_REVERSE_EVERY[0], T.SWEEP_REVERSE_EVERY[1])
   sweep.sinceReverse = 99
   sweep.warned = false
-  // Start well behind you so you see it coming: ~1.3 s of travel away.
+  // Start well behind you so you see it coming: ~SWEEP_LEAD_SECONDS of travel away.
   const p = spirePolar(playerFeet())
-  const lead = clamp(sweep.speed * 1.3, 70, 150)
+  const lead = clamp(sweep.speed * T.SWEEP_LEAD_SECONDS, T.SWEEP_LEAD_DEG[0], T.SWEEP_LEAD_DEG[1])
   for (let i = 0; i < 2; i++) {
     const b = beams[i]
     b.deg = p.deg - sweep.dir * lead + i * 180
@@ -167,16 +166,16 @@ function updateSweep(dt: number) {
   // Readable reversal (Lighthouse): red + tick + brake to a stop, flip, ramp back up.
   sweep.nextReverse -= dt
   sweep.sinceReverse += dt
-  if (sweep.nextReverse <= LOCAL.REVERSE_WARN && !sweep.warned) {
+  if (sweep.nextReverse <= T.SWEEP_REVERSE_WARN && !sweep.warned) {
     sweep.warned = true
     sfx('tick')
     for (let i = 0; i < sweep.count; i++) paint(beams[i].e, COL.warn, true, 3)
     say('The sweep is reversing!', 1.2)
   }
-  const f0 = reverseFactor(sweep.nextReverse, sweep.sinceReverse, LOCAL.REVERSE_WARN, LOCAL.REVERSE_RAMP)
+  const f0 = reverseFactor(sweep.nextReverse, sweep.sinceReverse, T.SWEEP_REVERSE_WARN, T.SWEEP_REVERSE_RAMP)
   if (sweep.nextReverse <= 0) {
     sweep.dir = -sweep.dir
-    sweep.nextReverse = rand(LOCAL.REVERSE_EVERY[0], LOCAL.REVERSE_EVERY[1])
+    sweep.nextReverse = rand(T.SWEEP_REVERSE_EVERY[0], T.SWEEP_REVERSE_EVERY[1])
     sweep.sinceReverse = 0
     sweep.warned = false
     for (let i = 0; i < sweep.count; i++) paint(beams[i].e, COL.beam, true, 3)
@@ -198,10 +197,10 @@ function updateSweep(dt: number) {
     placeBeam(b, false)
     if (i % 2 === 0 && Math.random() < 0.5) glintBurst(spirePoint(b.deg, rand(sweep.rIn, sweep.rOut), ty + 0.5), 1, 1)
     if (step === 0 || !beamCrossed(a0, b.deg, p.deg, sweep.dir)) continue
-    if (p.r < sweep.rIn - 0.3 || p.r > sweep.rOut + 0.3) continue
+    if (p.r < sweep.rIn - T.SWEEP_RANGE_SLACK || p.r > sweep.rOut + T.SWEEP_RANGE_SLACK) continue
     // The beam runs on the fight tier: you must be over it (not on a lower tier, not falling through a gap).
     const ground = surfaceAt(f.x, f.z, f.y + 0.5)
-    if (Math.abs(ground - ty) > 0.3) continue
+    if (Math.abs(ground - ty) > T.SWEEP_TIER_EPS) continue
     const low = f.y - ground < T.SWEEP_CLEAR
     const seen = eyeSeesPlayer()
     if (low && seen) {
@@ -227,7 +226,7 @@ function setSky(level: number) {
   skyfall.skyGen++
   paint(sky, COL.sky[k], true, 3)
   const t = Transform.getMutable(sky)
-  t.position = v3(CENTER.x, SKY_Y, CENTER.z)
+  t.position = v3(CENTER.x, T.SKYFALL_SKY_Y, CENTER.z)
   t.scale = v3(63, 0.2, 63)
 }
 
@@ -289,7 +288,7 @@ function strike(final: boolean) {
   hideSkyLater(final ? 2 : 0.5)
   flash(Color4.create(1, 1, 1, 0.7))
   sfx('slam')
-  boltFx(v3(from.x, SKY_Y, from.z), from, 0.8, 0.5, 4)
+  boltFx(v3(from.x, T.SKYFALL_SKY_Y, from.z), from, 0.8, 0.5, 4)
   const tier = fightTier()
   for (let i = 0; i < 4; i++) {
     const p = randomPointOnTier(PADS, tier, Math.random)
@@ -298,7 +297,7 @@ function strike(final: boolean) {
   const chest = playerChest()
   if (final) {
     boltFx(from, chest, 0.6, 1.2, 4, true)
-    boltFx(v3(chest.x, SKY_Y, chest.z), chest, 0.6, 1.2, 4, true)
+    boltFx(v3(chest.x, T.SKYFALL_SKY_Y, chest.z), chest, 0.6, 1.2, 4, true)
     return
   }
   if (eyeSeesPlayer()) {

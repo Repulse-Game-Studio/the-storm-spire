@@ -1,22 +1,22 @@
-// The Tallow Matriarch: throwaway boss-fight prototype with spell combat and in-run RPG progression.
-// See README.md. Every tuning number is in tuning.ts.
+// The Storm Spire: throwaway boss-fight prototype. Tallow's spell combat and in-run RPG progression against the
+// Stormglass Sentinel on a four-tier spire. See README.md. Every tuning number is in tuning.ts, positions in layout.ts.
 import { engine } from '@dcl/sdk/ecs'
 import { setupAdds } from './adds'
-import { setupArena } from './arena'
-import { setupAttacks } from './attacks'
-import { setupBoss } from './boss'
 import { setupFight } from './fight'
 import { setupFx } from './fx'
+import { setupLevel } from './level'
 import { setupPlayer } from './player'
+import { setupSentinel } from './sentinel'
 import { setupSfx } from './sfx'
+import { setupStorm } from './storm'
 import { setupUi, uiTick } from './ui'
 
 export function main() {
   setupSfx()
   setupFx()
-  setupArena()
-  setupBoss()
-  setupAttacks()
+  setupLevel()
+  setupSentinel()
+  setupStorm()
   setupAdds()
   setupPlayer()
   setupFight()

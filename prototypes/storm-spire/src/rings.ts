@@ -11,7 +11,8 @@ import { padUnderPlayer, spawnRunes } from './level'
 import { diveEye } from './sentinel'
 import { run, setWarning } from './state'
 import { sfx } from './sfx'
-import { fightTier, LOCAL, phase, stormHooks, teleT } from './stormkit'
+import { sweepBusy, skyfallBusy } from './beams'
+import { fightTier, phase, stormHooks, teleT } from './stormkit'
 import { clapCentre } from './stormrules'
 import { ClapPattern, T } from './tuning'
 
@@ -22,8 +23,6 @@ const COL = {
   pillarTall: rgb(0.7, 0.4, 1, 0.45)
 }
 const POOL = Math.min(4, Math.max(2, T.CLAP_CASCADE))
-const CENTRE_DIST = 3 // brief: single/double/tall rings start 3 m from you towards the spire
-const START_R = 0.3
 
 type Ring = {
   segs: Entity[]
@@ -87,10 +86,10 @@ export function startClap(pattern?: ClapPattern) {
     const n = Math.min(POOL, T.CLAP_CASCADE)
     for (let i = 0; i < n; i++) {
       const p = randomPointOnTier(PADS, tier, Math.random)
-      spots.push({ x: p.x, z: p.z, delay: i * LOCAL.CASCADE_STEP, pillar: i })
+      spots.push({ x: p.x, z: p.z, delay: i * T.CLAP_CASCADE_STEP, pillar: i })
     }
   } else {
-    const c = clapCentre(feet, CENTER, CENTRE_DIST)
+    const c = clapCentre(feet, CENTER, T.CLAP_CENTRE_DIST)
     spots.push({ x: c.x, z: c.z, delay: 0, pillar: 0 })
     if (kind === 'double') spots.push({ x: c.x, z: c.z, delay: T.CLAP_GAP, pillar: 0 })
   }
@@ -114,7 +113,7 @@ export function startClap(pattern?: ClapPattern) {
     r.clear = clear
     r.pillar = s.pillar
     r.passed = false
-    r.r = START_R
+    r.r = T.CLAP_START_R
     r.maxR = Math.min(T.CLAP_MAX_R, Math.hypot(s.x - CENTER.x, s.z - CENTER.z) + tierOuterR(tier))
     if (r.tall !== tall) {
       r.tall = tall
@@ -122,11 +121,12 @@ export function startClap(pattern?: ClapPattern) {
     }
     clap.pillarsUsed = Math.max(clap.pillarsUsed, s.pillar + 1)
     const pl = Transform.getMutable(pillars[s.pillar])
-    pl.position = v3(s.x, y + LOCAL.CLAP_DIVE_ABOVE, s.z)
-    pl.scale = v3(0.8, LOCAL.CLAP_DIVE_ABOVE * 2, 0.8)
+    pl.position = v3(s.x, y + T.CLAP_DIVE_ABOVE, s.z)
+    pl.scale = v3(0.8, T.CLAP_DIVE_ABOVE * 2, 0.8)
   })
   for (let i = 0; i < clap.pillarsUsed; i++) paint(pillars[i], tall ? COL.pillarTall : COL.pillarLow, true, 2)
-  diveEye(v3(spots[0].x, y + LOCAL.CLAP_DIVE_ABOVE, spots[0].z))
+  // No dive while a beam is out: moving the eye mid-sweep (or mid-Skyfall) would break the shelter you picked.
+  if (!sweepBusy() && !skyfallBusy()) diveEye(v3(spots[0].x, y + T.CLAP_DIVE_ABOVE, spots[0].z))
 
   sfx('hiss')
   const sub =
@@ -155,13 +155,13 @@ function placeRing(r: Ring) {
 function fire(r: Ring) {
   r.fired = true
   r.active = true
-  r.r = START_R
+  r.r = T.CLAP_START_R
   hide(pillars[r.pillar])
   // A shared pillar (double) is shown again until its last ring fires.
   if (rings.some((o) => !o.fired && o.pillar === r.pillar)) {
     const pl = Transform.getMutable(pillars[r.pillar])
-    pl.position = v3(r.cx, TIER_Y[clap.tier] + LOCAL.CLAP_DIVE_ABOVE, r.cz)
-    pl.scale = v3(0.5, LOCAL.CLAP_DIVE_ABOVE * 2, 0.5)
+    pl.position = v3(r.cx, TIER_Y[clap.tier] + T.CLAP_DIVE_ABOVE, r.cz)
+    pl.scale = v3(0.5, T.CLAP_DIVE_ABOVE * 2, 0.5)
   }
   glintBurst(v3(r.cx, TIER_Y[clap.tier] + 0.3, r.cz), 10, 4)
   sfx('slam')
@@ -175,7 +175,7 @@ export function updateRings(dt: number, clock: number) {
     const s = 0.8 + 0.25 * Math.sin(clock * 10)
     for (let i = 0; i < clap.pillarsUsed; i++) {
       const t = Transform.getMutable(pillars[i])
-      t.scale = v3(s, LOCAL.CLAP_DIVE_ABOVE * 2, s)
+      t.scale = v3(s, T.CLAP_DIVE_ABOVE * 2, s)
     }
     if (clap.t < clap.len) return
     clap.state = 'on'
@@ -208,7 +208,7 @@ export function updateRings(dt: number, clock: number) {
     if (res === 'none' || padUnderPlayer()?.tier !== ft) continue
     r.passed = true
     if (res === 'hit') {
-      stormHooks.hurt(T.CLAP_DAMAGE, v3(r.cx, TIER_Y[ft], r.cz), LOCAL.CLAP_KNOCK, r.tall ? 'The tall thunderclap needed a double jump.' : 'A thunderclap bowled you over.')
+      stormHooks.hurt(T.CLAP_DAMAGE, v3(r.cx, TIER_Y[ft], r.cz), T.CLAP_KNOCK, r.tall ? 'The tall thunderclap needed a double jump.' : 'A thunderclap bowled you over.')
     } else {
       run.stats.ringsJumped++
       floatText(v3(f.x, f.y + 2.4, f.z), 'JUMPED!', NUM.heal, 3.5)

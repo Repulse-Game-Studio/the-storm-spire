@@ -4,7 +4,7 @@
 // maps local +X to (cos a, -sin a), so the SDK angle is -yaw (see `rot`).
 import { engine, EnvironmentFog, Entity, Physics, SkyboxTime, Transform } from '@dcl/sdk/ecs'
 import { Quaternion } from '@dcl/sdk/math'
-import { shardBurst, waxBurst } from './fx'
+import { glassBurst, shardBurst } from './fx'
 import {
   BLOCKERS, CENTER, GATE, MIRRORS, PADS, RUNE_SPOTS, SHELTERS, SPIRE, TIER_Y, VENTS
 } from './layout'
@@ -236,7 +236,7 @@ export function onGateEnter(fn: () => void) {
   gateListeners.push(fn)
 }
 
-// ---------------- Runes (stomp weak points; Tallow's seals) ----------------
+// ---------------- Runes (stomp weak points) ----------------
 
 export type Rune = { pad: Entity; core: Entity; active: boolean; x: number; y: number; z: number; left: number }
 export const runes: Rune[] = []
@@ -280,7 +280,7 @@ export function spawnRunes(tier: number, n: number, seconds: number) {
     const b = Transform.getMutable(beacons[i])
     b.position = v3(s.x, y + 4, s.z)
     b.scale = v3(0.25, 8, 0.25)
-    waxBurst(v3(s.x, y + 0.3, s.z), 5)
+    glassBurst(v3(s.x, y + 0.3, s.z), 5)
     made++
   })
 }
@@ -291,7 +291,7 @@ export function clearRune(r: Rune, cracked: boolean) {
   if (cracked) {
     shardBurst(v3(r.x, r.y + 0.4, r.z), 12, 4)
     sfx('stomp')
-  } else waxBurst(v3(r.x, r.y + 0.2, r.z), 3, 1)
+  } else glassBurst(v3(r.x, r.y + 0.2, r.z), 3, 1)
   hide(r.pad)
   hide(r.core)
   hide(beacons[runes.indexOf(r)])

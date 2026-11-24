@@ -1,16 +1,16 @@
-// HUD: timer, Matriarch HP bar with phase ticks, attack warnings, phase / level banners, player HP,
+// HUD: timer, Sentinel HP bar with phase ticks, attack warnings, phase / level banners, player HP,
 // level + XP bar, the ability bar with cooldowns, a stats panel, the talent picker, hurt/heal flash,
 // restart fade, the debug panel, and the win/death screens with run stats and a grade.
 import ReactEcs, { Button, Label, ReactEcsRenderer, UiEntity } from '@dcl/sdk/react-ecs'
 import { Color4 } from '@dcl/sdk/math'
-import { bossColor } from './boss'
+import { sentinelColor } from './sentinel'
 import {
   debugAttack,
   debugBossHit,
-  debugGutter,
   debugKill,
   debugLevel,
-  debugSeals,
+  debugOverload,
+  debugRunes,
   debugStage,
   debugXp,
   fightDebug,
@@ -27,7 +27,7 @@ import { airState, debugStomp, getAim } from './player'
 import { cdMul, cdTotal, critChance, dmgMul, pickTalent, roman, talentSummary, tonicCap, unlocked } from './progression'
 import { bossFrac, maxLevel, run, screen, warning, xpToNext } from './state'
 import { sfxState } from './sfx'
-import { AbilityId, AttackKind, T } from './tuning'
+import { AbilityId, StormAttack, T } from './tuning'
 
 const fmt = (s: number) => {
   const t = Math.max(0, Math.ceil(s))
@@ -70,14 +70,14 @@ function Bar(props: { f: number; color: Color4; width: number; height: number; t
   )
 }
 
-// ---------------- Top: timer + the Matriarch ----------------
+// ---------------- Top: timer + the Sentinel ----------------
 
 function BossPanel() {
-  const P = T.PHASES[run.stage]
+  const P = T.STORM_PHASES[run.stage]
   const inFight = run.flow !== 'lobby'
   const low = run.timeLeft <= 30 && run.flow === 'fight'
-  const ticks = T.PHASES.slice(1).map((p) => p.hpFrom)
-  const gutter = run.gutter > 0
+  const ticks = T.STORM_PHASES.slice(1).map((p) => p.hpFrom)
+  const overload = run.overload > 0
   return (
     <UiEntity
       uiTransform={{ positionType: 'absolute', position: { top: 10 }, width: '100%', flexDirection: 'column', alignItems: 'center' }}
@@ -92,21 +92,21 @@ function BossPanel() {
           />
           <UiEntity uiTransform={{ flexDirection: 'column', alignItems: 'flex-start', width: 480 }}>
             <Label
-              value={inFight ? `THE TALLOW MATRIARCH · Phase ${run.stage + 1}/${T.PHASES.length} ${P.name}` : 'THE TALLOW MATRIARCH'}
+              value={inFight ? `THE TALLOW MATRIARCH · Phase ${run.stage + 1}/${T.STORM_PHASES.length} ${P.name}` : 'THE TALLOW MATRIARCH'}
               fontSize={16}
               color={C.gold}
               textAlign="middle-left"
               uiTransform={{ width: 480, height: 20 }}
             />
-            <Bar f={bossFrac()} color={gutter ? C.gold : bossColor()} width={480} height={14} ticks={ticks} />
+            <Bar f={bossFrac()} color={overload ? C.gold : sentinelColor()} width={480} height={14} ticks={ticks} />
             <Label
               value={
-                gutter
-                  ? `GUTTERING ${run.gutter.toFixed(1)} s · x${T.GUTTER_DAMAGE_MUL} damage · stomp the seals!`
+                overload
+                  ? `OVERLOAD ${run.overload.toFixed(1)} s · x${T.OVERLOAD_DAMAGE_MUL} damage · stomp the runes!`
                   : `${Math.ceil(run.bossHp)} / ${T.BOSS_HP}${run.stagger > 0 ? '   STAGGERED' : ''}`
               }
               fontSize={12}
-              color={gutter ? C.gold : C.dim}
+              color={overload ? C.gold : C.dim}
               textAlign="middle-left"
               uiTransform={{ width: 480, height: 16 }}
             />
@@ -209,7 +209,7 @@ function PlayerPanel() {
           <UiEntity uiTransform={{ flexDirection: 'column', width: 520 }}>
             <UiEntity uiTransform={{ flexDirection: 'row', alignItems: 'center', height: 18 }}>
               <Label value={`HP ${Math.ceil(run.hp)}/${run.maxHp}`} fontSize={13} textAlign="middle-left" uiTransform={{ width: 150, height: 18 }} />
-              {run.inTide ? <Label value="WADING IN TALLOW: slowed" fontSize={13} color={C.orange} uiTransform={{ width: 220, height: 18 }} /> : null}
+              {run.onCharged ? <Label value="CHARGED STONE: slowed" fontSize={13} color={C.orange} uiTransform={{ width: 220, height: 18 }} /> : null}
               {run.wardLeft > 0 ? <Label value="WARD UP" fontSize={13} color={C.cyan} uiTransform={{ width: 120, height: 18 }} /> : null}
             </UiEntity>
             <Bar f={hpF} color={hurt ? Color4.White() : hpF < 0.3 ? C.hpLow : C.hp} width={520} height={14} />
@@ -343,7 +343,7 @@ function Knob(props: { label: string; dec: () => void; inc: () => void }) {
   )
 }
 
-const ATTACKS: AttackKind[] = ['drip', 'glob', 'sweep', 'brood', 'tide', 'slam']
+const ATTACKS: StormAttack[] = ['bolts', 'orb', 'clap', 'sweep', 'shards', 'skyfall']
 const AIMS: (typeof run.aim)[] = ['assist', 'lock', 'free']
 
 function Debug() {
@@ -376,16 +376,16 @@ function Debug() {
       </UiEntity>
       <UiEntity uiTransform={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center' }}>
         <Label value="Phase" fontSize={12} uiTransform={{ width: 42, height: 24 }} />
-        {T.PHASES.map((_P, i) => (
+        {T.STORM_PHASES.map((_P, i) => (
           <Btn key={i} value={`P${i + 1}`} width={40} primary={run.stage === i && run.flow === 'fight'} onClick={() => debugStage(i)} />
         ))}
-        <Btn value="Gutter" width={56} onClick={debugGutter} />
+        <Btn value="Overload" width={66} onClick={debugOverload} />
       </UiEntity>
       <UiEntity uiTransform={{ flexDirection: 'row', flexWrap: 'wrap' }}>
         {ATTACKS.map((k) => (
           <Btn key={k} value={k[0].toUpperCase() + k.slice(1)} width={58} onClick={() => debugAttack(k)} />
         ))}
-        <Btn value="Seals" width={58} onClick={debugSeals} />
+        <Btn value="Runes" width={58} onClick={debugRunes} />
         <Btn value="Stomp" width={58} onClick={debugStomp} />
       </UiEntity>
       <UiEntity uiTransform={{ flexDirection: 'row', flexWrap: 'wrap' }}>
@@ -439,7 +439,7 @@ function Debug() {
         uiTransform={{ height: 15, width: 254 }}
       />
       <Label
-        value={`now ${fightDebug.attack()}  wicklings ${fightDebug.wicks()}  iframes ${run.iframes.toFixed(1)}`}
+        value={`now ${fightDebug.attack()}  shardlings ${fightDebug.shards()}  iframes ${run.iframes.toFixed(1)}`}
         fontSize={11}
         textAlign="middle-left"
         uiTransform={{ height: 15, width: 254 }}
@@ -461,9 +461,9 @@ function StatRow(props: { k: string; v: string }) {
 
 function deathTip(): string {
   const s = run.stats
-  if (run.timeLeft <= 0) return 'Tip: pick damage talents early and save Sunflare for the guttering windows.'
+  if (run.timeLeft <= 0) return 'Tip: pick damage talents early and save Dawnbreak for the Overload windows.'
   if (s.parries === 0 && run.level >= 2) return 'Tip: press F just as a glob reaches you. A parry hits her for 90+ and refunds the ward.'
-  if (s.sweepsJumped === 0 && run.stage >= 1) return 'Tip: jump the flame sweep as the beam reaches you, or stand on a candle.'
+  if (s.sweepsJumped === 0 && run.stage >= 1) return 'Tip: jump the prism sweep as the beam reaches you, or get out of the eye\'s sight.'
   if (s.tonics === 0) return 'Tip: press 4 to drink a Wick Tonic (heals 35 %).'
   return 'Tip: keep moving. Drips land where you stand, globs home in slowly.'
 }
@@ -492,8 +492,8 @@ function EndScreen() {
           <UiEntity uiTransform={{ flexDirection: 'column' }}>
             <StatRow k="Score" v={`${score} / 100${run.bestGrade ? `   best grade ${run.bestGrade}` : ''}`} />
             <StatRow k="Time in the chapel" v={fmt(s.elapsed)} />
-            <StatRow k="Phase reached" v={`${s.phaseReached + 1}/${T.PHASES.length} · ${T.PHASES[s.phaseReached].name}`} />
-            <StatRow k="Matriarch HP left" v={`${Math.ceil(run.bossHp)} / ${T.BOSS_HP}`} />
+            <StatRow k="Phase reached" v={`${s.phaseReached + 1}/${T.STORM_PHASES.length} · ${T.STORM_PHASES[s.phaseReached].name}`} />
+            <StatRow k="Sentinel HP left" v={`${Math.ceil(run.bossHp)} / ${T.BOSS_HP}`} />
             <StatRow k="Level reached" v={`${run.level}   (${s.xp} XP)`} />
           </UiEntity>
         </UiEntity>
@@ -503,7 +503,7 @@ function EndScreen() {
           <StatRow k="Crits · weak-spot hits" v={`${s.crits} · ${s.weakSpots}`} />
           <StatRow k="Parries · stomps" v={`${s.parries} · ${s.stomps}`} />
           <StatRow k="Novas · lances · dashes · sunflares" v={`${s.novas} · ${s.lances} · ${s.dashes} · ${s.sunflares}`} />
-          <StatRow k="Wicklings burned" v={`${s.wicklings}`} />
+          <StatRow k="Shardlings shattered" v={`${s.shardlings}`} />
           <StatRow k="Sweeps · rings jumped" v={`${s.sweepsJumped} · ${s.ringsJumped}`} />
           <StatRow k="Hits taken · damage taken" v={`${s.hitsTaken} · ${Math.round(s.damageTaken)}`} />
           <StatRow k="Tonics drunk" v={`${s.tonics}`} />

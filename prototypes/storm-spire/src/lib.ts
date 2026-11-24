@@ -19,6 +19,7 @@ import {
   triggerAreaEventsSystem
 } from '@dcl/sdk/ecs'
 import { Color3, Color4, Quaternion, Vector3 } from '@dcl/sdk/math'
+import { CENTER, SPAWN } from './layout'
 import { T } from './tuning'
 
 export type V3 = { x: number; y: number; z: number }
@@ -111,7 +112,7 @@ export const isMe = (who: number) => who === (engine.PlayerEntity as number)
 
 /** Player chest position (raw PlayerEntity transform). */
 export function playerChest(): V3 {
-  return Transform.getOrNull(engine.PlayerEntity)?.position ?? v3(T.START_POS.x, 1, T.START_POS.z)
+  return Transform.getOrNull(engine.PlayerEntity)?.position ?? v3(SPAWN.x, SPAWN.y + 1, SPAWN.z)
 }
 
 /** Player feet, using the live chest → feet offset (a guess until checked in the client). */
@@ -124,7 +125,7 @@ export function playerFeet(): V3 {
 export function hide(e: Entity) {
   const t = Transform.getMutable(e)
   t.scale = v3(0, 0, 0)
-  t.position = v3(T.ARENA_SIZE / 2, -20, T.ARENA_SIZE / 2)
+  t.position = v3(CENTER.x, -20, CENTER.z)
 }
 
 /** fromLookAt (+Z towards the target), nudged so a straight up/down look isn't degenerate. */
@@ -156,15 +157,10 @@ export function wrapDeg(d: number) {
   return a
 }
 
-/** Point on a circle around the Matriarch: angle in degrees (0 = east, 90 = north). */
-export function ringPoint(deg: number, r: number, y = 0): V3 {
-  const a = (deg * Math.PI) / 180
-  return v3(T.BOSS_POS.x + Math.cos(a) * r, y, T.BOSS_POS.z + Math.sin(a) * r)
-}
-/** Angle (degrees, 0 = east, 90 = north) and radius of a point around the Matriarch. */
+/** Angle (degrees, 0 = east, 90 = north) and radius of a point around the spire centre. */
 export function polar(p: V3) {
-  const dx = p.x - T.BOSS_POS.x
-  const dz = p.z - T.BOSS_POS.z
+  const dx = p.x - CENTER.x
+  const dz = p.z - CENTER.z
   return { deg: (Math.atan2(dz, dx) * 180) / Math.PI, r: Math.hypot(dx, dz) }
 }
 

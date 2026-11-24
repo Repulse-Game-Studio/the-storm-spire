@@ -1,17 +1,28 @@
-// Fight flow: lobby → fight (4 phases by the Matriarch's HP, phase breaks where she gutters) →
-// finale at 0:00 → dead | won. Owns the attack scheduler, boss damage, the 5:00 clock, the
-// time freeze for the talent picker, run stats, grades, restart and every debug hook.
+// Fight flow: lobby → fight (4 phases by the Sentinel's HP, each on the next tier up, an Overload before each
+// phase change) → 0:00 (an unblockable Skyfall) → dead | won. Owns the attack scheduler, damage to the Sentinel,
+// the 5:00 clock, the time freeze for the talent picker, wash-backs, run stats, grades, restart and every debug hook.
+// Every per-frame update of the fight runs from here (the storm, climb, sentinel and adds modules add no systems).
 import { engine, InputModifier } from '@dcl/sdk/ecs'
 import { Color4 } from '@dcl/sdk/math'
 import { movePlayerTo, triggerEmote } from '~system/RestrictedActions'
-import { aliveWicks, resetAdds, updateAdds } from './adds'
-import { clearSeals, closeDoor, finaleTide, openDoor, paintTide, setCandleFlames, spawnSeals, updateSeals } from './arena'
-import { atkHooks, attackBusy, attackNames, resetAttacks, startAttack, updateAttacks } from './attacks'
-import { bossHitFx, headPos, meltBoss, resetBoss, setBossStage, setGutter, setPose, updateBoss } from './boss'
-import { emberBurst, floatText, NUM, resetFx, shardBurst, waxBurst } from './fx'
-import { after, clearTimers, playerChest, playerFeet, polar, rand, shuffle, v3, V3 } from './lib'
-import { applyLocomotion, closePicker, computeMaxHp, dmgMul, grantXp, parryMul, resetProgression, updatePicker } from './progression'
-import { playerHooks, resetPlayer, updatePlayer } from './player'
+import { aliveShards, resetAdds, updateAdds } from './adds'
+import { advanceTo, climb, climbHooks, nearestEntry, readyForAttacks, resetClimb, setTierImmediate, updateClimb } from './climb'
+import { emberBurst, floatText, glassBurst, NUM, resetFx, shardBurst } from './fx'
+import { CENTER, SPAWN, TERRACE_START, TIER_NAMES, TIER_Y } from './layout'
+import { clearRunes, onGateEnter, resetLevel, spawnRunes, updateRunes } from './level'
+import { after, clearTimers, playerChest, playerFeet, shuffle, v3, V3 } from './lib'
+import { applyLocomotion, closePicker, computeMaxHp, dmgMul, grantXp, parryMul, prismMul, resetProgression, updatePicker } from './progression'
+import { heal, hurtPlayer, playerHooks, resetPlayer, updatePlayer } from './player'
+import {
+  eyePos,
+  maybeReposition,
+  resetSentinel,
+  sentinelHitFx,
+  setOverload,
+  setSentinelStage,
+  shatterSentinel,
+  updateSentinel
+} from './sentinel'
 import {
   banner,
   bossFrac,
@@ -27,59 +38,60 @@ import {
   warning
 } from './state'
 import { sfx, stopAllSfx } from './sfx'
-import { AttackKind, GRADES, T } from './tuning'
+import { attackBusy, attackNames, debugClap, debugGust, finalSkyfall, resetStorm, startAttack, stormHooks, updateStorm } from './storm'
+import { ClapPattern, GRADES, StormAttack, T } from './tuning'
+
+const PHASES = T.STORM_PHASES
 
 let clock = 0
 let nextIn = 0 // seconds until the next attack may start
-let grace = 0
-let bag: AttackKind[][] = []
-let nextStage = -1 // phase that begins when the current gutter ends
-let finaleT = 0
+let grace = 0 // counts down only once you've reached the fight tier (readyForAttacks)
+let bag: StormAttack[][] = []
+let nextStage = -1 // phase that begins when the current Overload ends
 let lastTick = 0
-let lastMove: AttackKind[] = []
-let lobbyArmed = false // the walk-in start only arms once you've been seen outside (restart teleports are async)
+let lastMove: StormAttack[] = []
+let wasBusy = false // an attack was running last frame (its end is "between moves": the eye may glide)
 
 export const fightDebug = {
   nextIn: () => nextIn,
   attack: () => attackNames(),
-  wicks: () => aliveWicks().length,
-  lastMove: () => lastMove.join('+') || '-'
+  shards: () => aliveShards().length,
+  lastMove: () => lastMove.join('+') || '-',
+  grace: () => grace,
+  ready: () => readyForAttacks()
 }
 
 // ---------------- Flow ----------------
 
 export function startFight() {
   if (run.flow !== 'lobby') return
-  // Started from the debug panel while outside: step inside first.
-  if (polar(playerFeet()).r > T.ENTER_RADIUS) teleport(T.ARENA_ENTRY)
+  // Started from the debug panel below the Terrace: step onto it first.
+  if (playerFeet().y < TIER_Y[0] - 0.5) teleport(TERRACE_START)
   run.flow = 'fight'
   run.timeLeft = T.FIGHT_SECONDS
   run.stats = freshStats() // lobby aim practice doesn't count
   run.runs++
   nextIn = T.FIRST_ATTACK_DELAY
   bag = []
-  closeDoor()
   sfx('phase')
   setStage(0)
 }
 
-function teleport(p: V3) {
-  void movePlayerTo({ newRelativePosition: v3(p.x, p.y, p.z), cameraTarget: v3(T.BOSS_POS.x, 8, T.BOSS_POS.z) })
+function teleport(p: { x: number; y: number; z: number }) {
+  void movePlayerTo({ newRelativePosition: v3(p.x, p.y + 0.5, p.z), cameraTarget: v3(CENTER.x, p.y + 4, CENTER.z) })
 }
 
 export function restart() {
   clearTimers()
   stopAllSfx()
-  resetAttacks()
+  resetStorm()
   resetAdds()
   resetFx()
   resetPlayer()
-  resetBoss()
-  clearSeals()
+  resetSentinel()
+  resetLevel()
   closePicker()
   resetProgression()
-  paintTide('off')
-  setCandleFlames(true)
   InputModifier.deleteFrom(engine.PlayerEntity)
   Object.assign(run, {
     flow: 'lobby',
@@ -90,7 +102,7 @@ export function restart() {
     endDelay: 0,
     bossHp: T.BOSS_HP,
     bossMinHp: 0,
-    gutter: 0,
+    overload: 0,
     stagger: 0,
     hp: T.PLAYER_HP,
     maxHp: T.PLAYER_HP,
@@ -104,39 +116,38 @@ export function restart() {
     iframes: 0,
     wardLeft: 0,
     lanceCharge: -1,
-    inTide: false,
+    onCharged: false,
     stats: freshStats()
   })
+  resetClimb() // after the run reset: it re-applies locomotion with the fresh talents
   run.maxHp = computeMaxHp()
   run.hp = run.maxHp
   applyLocomotion()
   nextStage = -1
-  finaleT = 0
-  lobbyArmed = false
+  grace = 0
+  wasBusy = false
   warning.t = 0
   screen.bannerT = 0
   screen.fade = T.FADE_SECONDS
-  openDoor()
-  teleport(T.START_POS)
-  say('Walk through the door (or press Start) to begin.', 4)
+  teleport(SPAWN)
+  say('Climb to the gate (or press Start) to begin.', 4)
 }
 
-/** Restart and immediately start again inside the chapel (end screen "Retry"). */
+/** Restart and immediately start again on the Terrace (end screen "Retry"). */
 export function retry() {
   restart()
   after(0.6, () => {
-    teleport(T.ARENA_ENTRY)
+    teleport(TERRACE_START)
     startFight()
   })
 }
 
 function endRun() {
   run.endDelay = T.END_SCREEN_DELAY
-  resetAttacks()
+  resetStorm()
   closePicker()
-  clearSeals()
-  run.inTide = false
-  applyLocomotion()
+  clearRunes()
+  run.overload = 0
 }
 
 function die(reason: string) {
@@ -146,7 +157,6 @@ function die(reason: string) {
   endRun()
   sfx('lose')
   flash(Color4.create(0.6, 0, 0, 0.6))
-  setPose('idle')
   InputModifier.createOrReplace(engine.PlayerEntity, { mode: InputModifier.Mode.Standard({ disableAll: true }) })
   recordGrade(false)
 }
@@ -154,16 +164,16 @@ function die(reason: string) {
 function win() {
   run.flow = 'won'
   run.bossHp = 0
-  endRun()
+  endRun() // resetStorm: no telegraph, force or eye hold survives the win
   run.bestWinLeft = Math.max(run.bestWinLeft, run.timeLeft)
   sfx('win')
-  meltBoss()
-  const h = headPos()
+  const h = eyePos()
+  shatterSentinel()
   shardBurst(h, 14, 8)
-  waxBurst(v3(T.BOSS_POS.x, 2, T.BOSS_POS.z), 14, 6)
+  glassBurst(h, 14, 6)
   after(0.5, () => emberBurst(h, 12, 6))
-  after(1.0, () => waxBurst(v3(T.BOSS_POS.x, 1, T.BOSS_POS.z), 12, 7))
-  banner('THE MATRIARCH MELTS', 'The chandlery falls quiet.', Color4.create(1, 0.85, 0.4, 1), 3)
+  after(1.0, () => glassBurst(v3(h.x, h.y - 2, h.z), 12, 7))
+  banner('THE SENTINEL SHATTERS', 'The storm breaks apart over the spire.', Color4.create(0.6, 0.95, 1, 1), 3)
   void triggerEmote({ predefinedEmote: 'fistpump' }).catch(() => undefined)
   recordGrade(true)
 }
@@ -173,63 +183,64 @@ function win() {
 function setStage(i: number) {
   run.stage = i
   run.stats.phaseReached = Math.max(run.stats.phaseReached, i)
-  const P = T.PHASES[i]
-  banner(`PHASE ${i + 1} · ${P.name.toUpperCase()}`, P.blurb, i >= 2 ? Color4.create(1, 0.45, 0.2, 1) : Color4.create(1, 0.8, 0.35, 1))
-  setBossStage(i)
+  const P = PHASES[i]
+  banner(`PHASE ${i + 1} · ${P.name.toUpperCase()}`, P.blurb, i >= 2 ? Color4.create(0.75, 0.5, 1, 1) : Color4.create(0.5, 0.85, 1, 1))
+  setSentinelStage(i)
   bag = []
   if (i > 0) {
-    grace = T.PHASE_GRACE
+    grace = T.PHASE_GRACE // starts counting once you arrive (updateScheduler)
     sfx('phase')
-    emberBurst(headPos(), 12, 5)
+    glassBurst(eyePos(), 12, 5)
+    if (!readyForAttacks()) say(`The storm climbs: ride the updrafts to the ${TIER_NAMES[P.tier]}`, T.ARRIVE_LIMIT)
   }
 }
 
 /** HP threshold (absolute) where phase `i` begins. */
-const threshold = (i: number) => (T.PHASES[i] ? T.PHASES[i].hpFrom * T.BOSS_HP : 0)
+const threshold = (i: number) => (PHASES[i] ? PHASES[i].hpFrom * T.BOSS_HP : 0)
 
 /**
- * Lowest HP a hit may leave her at: no hit can skip a phase (or her final relight). Outside a
- * gutter she can drop past the next threshold (that starts the gutter) but not the one after.
+ * Lowest HP a hit may leave it at: no hit can skip a phase. Outside an Overload it can drop past the next
+ * threshold (that starts the Overload) but not the one after.
  */
 function floorHp() {
-  if (run.gutter > 0) return run.bossMinHp
-  return T.PHASES[run.stage + 1] ? Math.max(1, threshold(run.stage + 2) + 1) : 0
+  if (run.overload > 0) return run.bossMinHp
+  return PHASES[run.stage + 1] ? Math.max(1, threshold(run.stage + 2) + 1) : 0
 }
 
-function startGutter(toStage: number) {
+function startOverload(toStage: number) {
   nextStage = toStage
-  run.gutter = T.GUTTER_SECONDS
+  run.overload = T.OVERLOAD_SECONDS
   run.bossMinHp = Math.max(1, threshold(toStage + 1) + 1) // no skipping the next phase during this break
-  resetAttacks()
-  setPose('gutter')
-  setGutter(true)
-  setCandleFlames(false)
-  sfx('gutter')
-  waxBurst(headPos(), 10, 4)
-  spawnSeals(T.GUTTER_SEALS, T.GUTTER_SECONDS)
-  banner('SHE GUTTERS!', `Stomp the glowing wax seals: jump and land on them. She takes x${T.GUTTER_DAMAGE_MUL} damage.`, Color4.create(1, 0.85, 0.4, 1), 3)
-  setWarning('GUTTERING', 'Free hits! Stomp the seals.', T.GUTTER_SECONDS, 'gold')
-  grantXp(T.GUTTER_XP, playerChest())
+  resetStorm() // also clears the HUD warning
+  setOverload(true)
+  sfx('overload')
+  glassBurst(eyePos(), 10, 4)
+  spawnRunes(climb.fightTier, T.OVERLOAD_RUNES, T.OVERLOAD_SECONDS)
+  banner('THE SENTINEL OVERLOADS!', `Stomp the glowing runes: jump and land on them. It takes x${T.OVERLOAD_DAMAGE_MUL} damage.`, Color4.create(0.6, 0.95, 1, 1), 3)
+  setWarning('OVERLOAD', 'Free hits! Stomp the runes.', T.OVERLOAD_SECONDS, 'gold')
+  grantXp(T.OVERLOAD_XP, playerChest())
 }
 
-function endGutter() {
-  run.gutter = 0
+function endOverload() {
+  run.overload = 0
   run.bossMinHp = 0
-  setGutter(false)
-  setCandleFlames(true)
-  setPose('idle')
-  if (nextStage >= 0) setStage(nextStage)
+  setOverload(false)
+  if (nextStage >= 0) {
+    const next = nextStage
+    advanceTo(PHASES[next].tier) // vents on, the eye rises, the tier left behind starts to crackle
+    setStage(next)
+  }
   nextStage = -1
 }
 
-// ---------------- Damage to the Matriarch ----------------
+// ---------------- Damage to the Sentinel ----------------
 
-export type DamageKind = 'spark' | 'nova' | 'lance' | 'parry' | 'stomp' | 'sunflare' | 'debug'
+export type DamageKind = 'spark' | 'nova' | 'lance' | 'parry' | 'reflect' | 'stomp' | 'sunflare' | 'debug'
 
 export function damageBoss(amount: number, kind: DamageKind, at: V3, crit = false, weak = false) {
   if (run.flow !== 'fight') return
   let dmg = amount
-  if (run.gutter > 0) dmg *= T.GUTTER_DAMAGE_MUL
+  if (run.overload > 0) dmg *= T.OVERLOAD_DAMAGE_MUL
   dmg = Math.max(1, Math.round(dmg))
   const before = run.bossHp
   run.bossHp = Math.max(floorHp(), run.bossHp - dmg)
@@ -237,29 +248,43 @@ export function damageBoss(amount: number, kind: DamageKind, at: V3, crit = fals
   run.stats.damageDealt += dealt
   grantXp(dealt * T.XP_PER_DAMAGE)
 
-  const big = crit || kind === 'parry' || kind === 'stomp' || kind === 'lance' || kind === 'sunflare'
-  bossHitFx(big)
-  const color = kind === 'parry' ? NUM.parry : weak ? NUM.weak : crit ? NUM.crit : NUM.normal
+  const sentBack = kind === 'parry' || kind === 'reflect'
+  const big = crit || sentBack || kind === 'stomp' || kind === 'lance' || kind === 'sunflare'
+  sentinelHitFx(big)
+  const color = sentBack ? NUM.parry : weak ? NUM.weak : crit ? NUM.crit : NUM.normal
   const text = weak ? `${dmg} WEAK SPOT` : crit ? `${dmg}!` : `${dmg}`
   floatText(v3(at.x, at.y + 0.5, at.z), text, color, big ? 5.5 : 4)
   sfx(crit || big ? 'crit' : 'hit')
-  if (kind === 'parry') {
-    run.stagger = T.PARRY_STAGGER
-    nextIn = Math.max(nextIn, T.PARRY_STAGGER)
+  if (sentBack) {
+    const st = kind === 'parry' ? T.PARRY_STAGGER : T.REFLECT_STAGGER
+    run.stagger = Math.max(run.stagger, st)
+    nextIn = Math.max(nextIn, st)
   }
 
   if (run.bossHp <= 0) return win()
-  // Phase break when her HP crosses the next phase's threshold.
+  // Phase break when its HP crosses the next phase's threshold.
   const next = run.stage + 1
-  if (run.gutter <= 0 && T.PHASES[next] && bossFrac() <= T.PHASES[next].hpFrom) startGutter(next)
+  if (run.overload <= 0 && PHASES[next] && bossFrac() <= PHASES[next].hpFrom) startOverload(next)
+}
+
+/** A mirror reflection or a parried orb reaching the eye: Prismheart adds damage and heals. */
+function sendBack(kind: 'reflect' | 'parry', base: number, at: V3) {
+  if (run.flow !== 'fight') return
+  damageBoss(base * dmgMul() * prismMul(), kind, at, false, false)
+  if (run.talents.prismheart > 0) heal(T.PRISMHEART_HEAL * run.talents.prismheart, true)
 }
 
 // ---------------- Attack scheduler ----------------
 
 function updateScheduler(dt: number) {
-  if (grace > 0) grace -= dt
   if (run.stagger > 0) run.stagger -= dt
-  if (run.gutter > 0 || attackBusy() || run.bossIdle) return
+  // Nothing starts until you reach the fight tier (or the arrival limit runs out); grace starts on arrival.
+  if (!readyForAttacks()) return
+  if (grace > 0) grace -= dt
+  const busy = attackBusy()
+  if (wasBusy && !busy && run.overload <= 0) maybeReposition() // between moves: the eye sometimes glides to a new bearing
+  wasBusy = busy
+  if (run.overload > 0 || busy || run.bossIdle) return
   nextIn -= dt
   if (nextIn > 0 || grace > 0) return
   if (!bag.length) bag = shuffle(phaseDef().bag)
@@ -269,29 +294,26 @@ function updateScheduler(dt: number) {
   nextIn = phaseDef().gap
 }
 
-// ---------------- Finale (timer ran out) ----------------
+// ---------------- 0:00: the storm breaks ----------------
 
-function startFinale() {
-  run.flow = 'finale'
+function stormBreaks() {
   run.timeLeft = 0
-  finaleT = 0
-  resetAttacks()
-  closePicker()
-  clearSeals()
-  setCandleFlames(false)
-  setPose('raise')
-  banner('THE LAST CANDLE', 'Time is up. The tallow rises.', Color4.Red(), T.FINALE_SECONDS)
-  sfx('tide')
+  // die() resets the storm first, so the final strike's visuals (drawn after) survive.
+  die('The storm broke.')
+  finalSkyfall()
 }
 
-function updateFinale(dt: number) {
-  finaleT += dt
-  const k = Math.min(1, finaleT / T.FINALE_SECONDS)
-  finaleTide(k)
-  if (Math.random() < 0.5) waxBurst(v3(T.BOSS_POS.x + rand(-15, 15), 0.5 + k * 4, T.BOSS_POS.z + rand(-15, 15)), 2, 1.5)
-  if (finaleT >= T.FINALE_SECONDS) {
-    die('The last candle went out. The chapel drowned in tallow.')
-  }
+// ---------------- Wash-back (fell off the mountain) ----------------
+
+function washBack() {
+  if (run.flow !== 'fight') return
+  screen.fade = 1
+  const p = nearestEntry(climb.fightTier, playerFeet())
+  teleport(p)
+  run.iframes = 0 // the fall always costs WASH_DAMAGE (a dash or an earlier hit can't swallow it)
+  hurtPlayer(T.WASH_DAMAGE, null, 0, 'The storm threw you off the mountain.')
+  run.stats.washBacks++
+  say(`Washed back to the ${TIER_NAMES[climb.fightTier]} (−${T.WASH_DAMAGE} HP)`, 2)
 }
 
 // ---------------- Grades ----------------
@@ -303,7 +325,7 @@ export function runScore(won: boolean) {
   const dealtFrac = Math.min(1, s.damageDealt / T.BOSS_HP)
   const base = won ? 55 + 20 * (run.timeLeft / T.FIGHT_SECONDS) : 40 * dealtFrac
   const defence = 15 * Math.max(0, 1 - s.hitsTaken / 15)
-  const skill = 10 * Math.min(1, acc * 0.6 + Math.min(1, (s.parries + s.stomps) / 10) * 0.4)
+  const skill = 10 * Math.min(1, acc * 0.6 + Math.min(1, (s.reflections + s.parries + s.stomps) / 10) * 0.4)
   return Math.round(Math.min(100, base + defence + skill))
 }
 export const gradeFor = (score: number) => (GRADES.find(([, min]) => score >= min) ?? GRADES[GRADES.length - 1])[0]
@@ -318,7 +340,7 @@ function recordGrade(won: boolean) {
 
 function update(dt: number) {
   clock += dt
-  const fdt = run.frozen ? 0 : dt
+  const fdt = run.frozen ? 0 : dt // fight time: stops while the talent picker is open
   if (screen.flash > 0) screen.flash = Math.max(0, screen.flash - dt)
   if (screen.bannerT > 0) screen.bannerT = Math.max(0, screen.bannerT - dt)
   if (screen.fade > 0) screen.fade = Math.max(0, screen.fade - dt / T.FADE_SECONDS)
@@ -327,20 +349,10 @@ function update(dt: number) {
   if (run.endDelay > 0) run.endDelay = Math.max(0, run.endDelay - dt)
 
   updatePicker(dt)
+  updateSentinel(fdt, playerChest())
+  updateClimb(fdt) // charges, arrival, wash-back (it checks the flow itself)
   updatePlayer(dt, fdt)
-  const feet = playerFeet()
-  updateBoss(dt, run.frozen, clock, run.flow === 'fight' || run.flow === 'finale' ? feet : null)
 
-  if (run.flow === 'lobby') {
-    const r = polar(feet).r
-    if (r > T.ENTER_RADIUS + 1) lobbyArmed = true
-    if (lobbyArmed && r < T.ENTER_RADIUS) startFight()
-    return
-  }
-  if (run.flow === 'finale') {
-    updateFinale(dt)
-    return
-  }
   if (run.flow !== 'fight') return
 
   run.timeLeft -= fdt
@@ -350,27 +362,32 @@ function update(dt: number) {
     sfx('tick')
   }
   if (run.timeLeft <= 0) {
-    startFinale()
+    stormBreaks()
     return
   }
-  if (run.gutter > 0) {
-    run.gutter -= fdt
-    if (run.gutter <= 0) endGutter()
+  if (run.overload > 0) {
+    run.overload -= fdt
+    if (run.overload <= 0) endOverload()
   }
   updateScheduler(fdt)
-  updateAttacks(fdt, clock)
+  updateStorm(fdt, clock)
+  updateRunes(fdt, clock)
   updateAdds(fdt, clock)
-  updateSeals(fdt, clock)
 }
 
 export function setupFight() {
   playerHooks.damageBoss = (amount, kind, at, crit, weak) => damageBoss(amount, kind as DamageKind, at, crit, weak)
   playerHooks.die = (reason) => die(reason)
   playerHooks.canAct = () => run.flow === 'fight' && !run.frozen
-  atkHooks.damageBoss = (amount, kind, at) => damageBoss(amount * dmgMul() * parryMul(), kind, at, false, false)
-  atkHooks.slamSeals = () => {
-    if (run.flow === 'fight') spawnSeals(T.SLAM_SEALS, T.SEAL_SECONDS)
+  stormHooks.reflect = (at) => {
+    if (run.flow !== 'fight') return
+    run.stats.reflections++
+    grantXp(T.REFLECT_XP, playerChest())
+    sendBack('reflect', T.REFLECT_DAMAGE, at)
   }
+  stormHooks.parry = (at) => sendBack('parry', T.PARRY_DAMAGE * parryMul(), at)
+  climbHooks.washBack = washBack
+  onGateEnter(() => startFight())
   run.maxHp = computeMaxHp()
   run.hp = run.maxHp
   applyLocomotion()
@@ -388,36 +405,48 @@ export function skipTimer() {
   if (ensureFight()) run.timeLeft = Math.min(run.timeLeft, T.DEBUG_SKIP_TO)
 }
 
-/** Jump straight to phase i (sets her HP to that phase's start, no gutter). */
+/** Jump straight to phase i (sets its HP to that phase's start, no Overload) and onto its tier. */
 export function debugStage(i: number) {
   if (!ensureFight() || i <= run.stage) {
     if (run.flow === 'fight' && i <= run.stage) say('Phases only go forward. Restart to go back.')
     return
   }
-  if (run.gutter > 0) endGutter()
+  if (run.overload > 0) {
+    nextStage = -1 // don't advance twice
+    endOverload()
+  }
   run.bossHp = Math.min(run.bossHp, Math.floor(threshold(i)))
-  resetAttacks()
+  resetStorm()
+  setTierImmediate(PHASES[i].tier) // lower tiers charged, vents on, eye there, you teleported there
   setStage(i)
 }
 
 export function debugBossHit() {
-  if (ensureFight()) damageBoss(T.BOSS_HP * 0.1, 'debug', headPos())
+  if (ensureFight()) damageBoss(T.BOSS_HP * 0.1, 'debug', eyePos())
 }
 
-export function debugAttack(kind: AttackKind) {
+export function debugAttack(kind: StormAttack) {
   if (ensureFight()) startAttack(kind)
 }
 
-export function debugSeals() {
-  if (ensureFight()) spawnSeals(3, T.SEAL_SECONDS)
+export function debugClapPattern(pattern: ClapPattern) {
+  if (ensureFight()) debugClap(pattern)
 }
 
-export function debugGutter() {
-  if (!ensureFight() || run.gutter > 0) return
+export function debugGustNow() {
+  if (ensureFight()) debugGust()
+}
+
+export function debugRunes() {
+  if (ensureFight()) spawnRunes(climb.fightTier, 3, T.RUNE_SECONDS)
+}
+
+export function debugOverload() {
+  if (!ensureFight() || run.overload > 0) return
   const next = run.stage + 1
-  if (T.PHASES[next]) {
+  if (PHASES[next]) {
     run.bossHp = Math.min(run.bossHp, Math.floor(threshold(next)))
-    startGutter(next)
+    startOverload(next)
   } else say('Already in the final phase.')
 }
 

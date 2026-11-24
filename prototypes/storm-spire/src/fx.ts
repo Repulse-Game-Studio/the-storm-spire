@@ -1,4 +1,4 @@
-// Pooled primitive effects: embers, wax splatter, seal shards, heal motes, parry glints, pulse discs
+// Pooled primitive effects: embers, glass splinters, light shards, heal motes, parry glints, pulse discs
 // and floating damage numbers. Every pool is created once at startup and reused round-robin, so
 // nothing is spawned per frame. Particles fly with Tween.setMove and are hidden again by a frame
 // timer (with a generation check so a stale timer never hides a particle that has been reused).
@@ -9,7 +9,7 @@ import { T } from './tuning'
 
 export const FX_COLORS = {
   ember: rgb(1, 0.65, 0.15),
-  wax: rgb(0.98, 0.92, 0.78),
+  glass: rgb(0.45, 0.9, 1),
   shard: rgb(1, 0.82, 0.35),
   heal: rgb(0.35, 1, 0.5),
   glint: rgb(0.45, 0.95, 1),
@@ -52,7 +52,7 @@ function release(p: Pool, i: number, gen: number, delay: number) {
 }
 
 let embers: Pool
-let wax: Pool
+let glass: Pool
 let shards: Pool
 let heal: Pool
 let glint: Pool
@@ -63,7 +63,7 @@ let jitter = 0
 
 export function setupFx() {
   embers = makePool(T.FX_EMBERS, FX_COLORS.ember)
-  wax = makePool(T.FX_WAX, FX_COLORS.wax)
+  glass = makePool(T.FX_GLASS, FX_COLORS.glass)
   shards = makePool(T.FX_SHARDS, FX_COLORS.shard)
   heal = makePool(10, FX_COLORS.heal)
   glint = makePool(10, FX_COLORS.glint)
@@ -89,7 +89,7 @@ export function setupFx() {
 
 /** Hide every pooled effect (restart). */
 export function resetFx() {
-  for (const p of [embers, wax, shards, heal, glint, pulses, pulseSun, numbers]) {
+  for (const p of [embers, glass, shards, heal, glint, pulses, pulseSun, numbers]) {
     p.list.forEach((e, i) => {
       p.gen[i]++
       Tween.deleteFrom(e)
@@ -122,7 +122,7 @@ function burst(p: Pool, at: V3, count: number, dist: number, up: number, size: n
 }
 
 export const emberBurst = (at: V3, count = 6, dist = 2.5) => burst(embers, at, count, dist, 2, 0.2, 0.5)
-export const waxBurst = (at: V3, count = 6, dist = 2.2) => burst(wax, at, count, dist, 1.2, 0.28, 0.6)
+export const glassBurst = (at: V3, count = 6, dist = 2.2) => burst(glass, at, count, dist, 1.2, 0.28, 0.6)
 export const shardBurst = (at: V3, count = 8, dist = 3.5) => burst(shards, at, count, dist, 3, 0.3, 0.8)
 export const glintBurst = (at: V3, count = 6, dist = 2.5) => burst(glint, at, count, dist, 2, 0.22, 0.5)
 

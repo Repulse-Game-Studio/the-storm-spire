@@ -1,21 +1,24 @@
-// The player's side of the fight: input (free keys only), aim, the seven abilities, pooled spark
-// projectiles, damage taken (i-frames, ward block, Second Wind), healing and the stomp check.
+// The player's side of the fight (the Beacon-keeper): input (free keys only), aim, the seven abilities,
+// pooled Sunspark projectiles, damage taken (i-frames, ward block, Second Wind), healing and the rune stomp check.
+// The Sentinel is a sphere (eyePos, EYE_RADIUS × eye.scale); its pupil (sentinelHit 'core') is the weak spot.
 //
 // Free inputs (Decentraland reserves WASD, Shift, Space and right mouse):
-//   LMB  IA_POINTER   Spark Bolt (hold to keep firing)
-//   E    IA_PRIMARY   Kindle Nova
-//   F    IA_SECONDARY Snuff Ward (parry)
-//   1    IA_ACTION_3  Flame Lance (hold to charge, release)     also: talent card 1
-//   2    IA_ACTION_4  Ember Dash                                also: talent card 2
-//   3    IA_ACTION_5  Sunflare                                  also: talent card 3
-//   4    IA_ACTION_6  Wick Tonic
+//   LMB  IA_POINTER   Sunspark (hold to keep firing)
+//   E    IA_PRIMARY   Flare Nova
+//   F    IA_SECONDARY Grounding Ward (parry)
+//   1    IA_ACTION_3  Beacon Lance (hold to charge, release)    also: talent card 1
+//   2    IA_ACTION_4  Gale Dash                                 also: talent card 2
+//   3    IA_ACTION_5  Dawnbreak                                 also: talent card 3
+//   4    IA_ACTION_6  Storm Tonic
 import { engine, Entity, InputAction, inputSystem, Physics, PointerEventType, Transform } from '@dcl/sdk/ecs'
 import { Color4, Quaternion, Vector3 } from '@dcl/sdk/math'
-import { addHooks, aliveWicks, damageWick, shoveWick, Wick, wickCenter, wicks } from './adds'
-import { clearSeal, seals, surfaceAt } from './arena'
-import { atkHooks } from './attacks'
-import { boss, flamePos } from './boss'
+import { addHooks, aliveShards, damageShard, shardCenter, Shardling, shardlings, shoveShard } from './adds'
+import { climb, climbHooks } from './climb'
 import { emberBurst, floatText, glintBurst, NUM, pulse, rise, shardBurst } from './fx'
+import { TIER_Y } from './layout'
+import { clearRune, Rune, runes, solidAt, surfaceAt } from './level'
+import { eye, eyePos, sentinelHit } from './sentinel'
+import { stormHooks } from './storm'
 import { box, clamp, dist2d, dist3, hide, lookAt, norm, playerChest, playerFeet, rgb, sphere, tuning, v3, V3 } from './lib'
 import {
   cdTotal,
@@ -51,7 +54,7 @@ export const playerHooks = {
 // ---------------- Aim ----------------
 
 export type Aim = { origin: V3; dir: V3 }
-type Target = { kind: 'boss' | 'wick'; point: V3; wick?: Wick } | null
+type Target = { kind: 'boss' | 'shard'; point: V3; shard?: Shardling } | null
 
 /**
  * Where a shot goes. Camera mode: from the muzzle (chest, a bit up and forward) towards the point
@@ -81,54 +84,58 @@ export function getAim(): Aim {
 
 const angleBetween = (a: V3, b: V3) => (Math.acos(clamp(a.x * b.x + a.y * b.y + a.z * b.z, -1, 1)) * 180) / Math.PI
 
-/** Point on the Matriarch's axis closest to the aim ray (clamped to her body). */
+/**
+ * Point inside the eye closest to the aim ray (kept within 0.9 × its radius). Aim at the middle and the shot
+ * homes into the pupil (it always faces you: a weak-spot crit); aim at the rim and it lands on the glass.
+ */
 function bossAimPoint(aim: Aim): V3 {
-  const C = T.BOSS_POS
-  // Height where the ray passes closest to the vertical axis through C.
-  const dx = C.x - aim.origin.x
-  const dz = C.z - aim.origin.z
-  const h2 = aim.dir.x * aim.dir.x + aim.dir.z * aim.dir.z
-  const s = h2 > 1e-4 ? Math.max(0, (dx * aim.dir.x + dz * aim.dir.z) / h2) : 0
-  const y = clamp(aim.origin.y + aim.dir.y * s, T.BOSS_HIT_Y[0] + 1, 13.6 * boss.scale)
-  return v3(C.x, y, C.z)
+  const C = eyePos()
+  const R = T.EYE_RADIUS * eye.scale * 0.9
+  const s = Math.max(0, (C.x - aim.origin.x) * aim.dir.x + (C.y - aim.origin.y) * aim.dir.y + (C.z - aim.origin.z) * aim.dir.z)
+  const p = v3(aim.origin.x + aim.dir.x * s, aim.origin.y + aim.dir.y * s, aim.origin.z + aim.dir.z * s)
+  const d = dist3(p, C)
+  if (d <= R) return p
+  const k = R / d
+  return v3(C.x + (p.x - C.x) * k, C.y + (p.y - C.y) * k, C.z + (p.z - C.z) * k)
 }
 
 /**
  * The assisted target for a shot, by the current aim mode.
- *  assist: the wickling nearest the crosshair (within AIM_ASSIST_DEG) wins if it is within
- *          WICK_PRIORITY_DEG of the boss's angle, so adds standing in front of her get shot first;
- *          otherwise the boss if she's within the cone (measured to the edge of her body).
- *  lock:   same preference, but the boss is always the fallback, wherever you look.
+ *  assist: the Shardling nearest the crosshair (within AIM_ASSIST_DEG) wins if it is within
+ *          SHARD_PRIORITY_DEG of the eye's angle, so adds in the way get shot first;
+ *          otherwise the eye if it's within the cone (measured to the edge of its sphere).
+ *  lock:   same preference, but the eye is always the fallback, wherever you look.
  *  free:   no homing at all.
  */
 function pickTarget(aim: Aim): Target {
   if (run.aim === 'free') return null
-  let wick: Target = null
-  let wickAng = T.AIM_ASSIST_DEG
-  for (const w of aliveWicks()) {
+  let shard: Target = null
+  let shardAng = T.AIM_ASSIST_DEG
+  for (const w of aliveShards()) {
     if (w.state === 'emerge') continue
-    const c = wickCenter(w)
+    const c = shardCenter(w)
     const to = norm(c.x - aim.origin.x, c.y - aim.origin.y, c.z - aim.origin.z)
-    // Close wicklings sit far below a third-person crosshair: judge them by yaw only.
-    const near = Math.hypot(c.x - aim.origin.x, c.z - aim.origin.z) < T.WICK_YAW_ONLY_RANGE
+    // Close Shardlings sit far below a third-person crosshair: judge them by yaw only.
+    const near = Math.hypot(c.x - aim.origin.x, c.z - aim.origin.z) < T.SHARD_YAW_ONLY_RANGE
     const a = near ? angleBetween(norm(aim.dir.x, 0, aim.dir.z), norm(to.x, 0, to.z)) : angleBetween(aim.dir, to)
-    if (a < wickAng && dist3(c, aim.origin) < T.SPARK_RANGE) {
-      wickAng = a
-      wick = { kind: 'wick', point: c, wick: w }
+    if (a < shardAng && dist3(c, aim.origin) < T.SPARK_RANGE) {
+      shardAng = a
+      shard = { kind: 'shard', point: c, shard: w }
     }
   }
   let bossT: Target = null
   let bossAng = 999
-  if (!boss.dead) {
+  if (!eye.dead) {
     const bp = bossAimPoint(aim)
-    const to = norm(bp.x - aim.origin.x, bp.y - aim.origin.y, bp.z - aim.origin.z)
-    // Her body is wide: measure against the nearest edge of the hit cylinder, not the axis.
-    const d = dist3(bp, aim.origin)
-    const slack = (Math.atan2(T.BOSS_HIT_RADIUS * boss.scale, d) * 180) / Math.PI
+    const C = eyePos()
+    const to = norm(C.x - aim.origin.x, C.y - aim.origin.y, C.z - aim.origin.z)
+    // Measure against the edge of the eye's sphere, not its centre.
+    const d = dist3(C, aim.origin)
+    const slack = (Math.atan2(T.EYE_RADIUS * eye.scale, d) * 180) / Math.PI
     bossAng = Math.max(0, angleBetween(aim.dir, to) - slack)
     if (bossAng < T.AIM_ASSIST_DEG || run.aim === 'lock') bossT = { kind: 'boss', point: bp }
   }
-  if (wick && (!bossT || wickAng <= bossAng + T.WICK_PRIORITY_DEG)) return wick
+  if (shard && (!bossT || shardAng <= bossAng + T.SHARD_PRIORITY_DEG)) return shard
   return bossT
 }
 
@@ -161,8 +168,9 @@ export function setupPlayer() {
   sunOrb = sphere(v3(0, -20, 0), v3(0, 0, 0), COL.sun, { glow: true, intensity: 3 })
 
   addHooks.hurt = (amount, from, knock, reason) => hurtPlayer(amount, from, knock, reason)
-  atkHooks.hurt = (amount, from, knock, reason, dot) => hurtPlayer(amount, from, knock, reason, dot)
-  atkHooks.onParry = onParry
+  stormHooks.hurt = (amount, from, knock, reason, dot) => hurtPlayer(amount, from, knock, reason, dot)
+  stormHooks.parried = onParry
+  climbHooks.hurt = (amount, from, knock, reason, dot) => hurtPlayer(amount, from, knock, reason, dot)
 }
 
 export function resetPlayer() {
@@ -196,33 +204,29 @@ function fireBolt(aim: Aim, dir: V3, dmg: number, target: Target) {
   run.stats.casts++
 }
 
-function inBoss(p: V3) {
-  return !boss.dead && dist2d(p, v3(T.BOSS_POS.x, 0, T.BOSS_POS.z)) <= T.BOSS_HIT_RADIUS * boss.scale && p.y >= T.BOSS_HIT_Y[0] && p.y <= T.BOSS_HIT_Y[1] * boss.scale
-}
-
 function updateBolts(dt: number) {
   for (const b of bolts) {
     if (!b.active) continue
-    if (b.target && b.target.kind === 'wick' && (!b.target.wick || b.target.wick.state === 'off')) b.target = null
+    if (b.target && b.target.kind === 'shard' && (!b.target.shard || b.target.shard.state === 'off')) b.target = null
     const step = T.SPARK_SPEED * dt
-    // Sub-step so fast bolts don't tunnel through a wickling.
+    // Sub-step so fast bolts don't tunnel through a Shardling.
     const n = Math.max(1, Math.ceil(step / 0.6))
     let done = false
     for (let k = 0; k < n && !done; k++) {
       const s = step / n
       // Home in on the assisted target (if it still exists).
       if (b.target) {
-        const tp = b.target.kind === 'wick' && b.target.wick ? wickCenter(b.target.wick) : b.target.point
+        const tp = b.target.kind === 'shard' && b.target.shard ? shardCenter(b.target.shard) : b.target.point
         const want = norm(tp.x - b.pos.x, tp.y - b.pos.y, tp.z - b.pos.z)
         b.dir = turn(b.dir, want, (T.SPARK_TURN_DEG * Math.PI * (dt / n)) / 180)
       }
       b.pos = v3(b.pos.x + b.dir.x * s, b.pos.y + b.dir.y * s, b.pos.z + b.dir.z * s)
       b.travel += s
-      for (const w of wicks) {
+      for (const w of shardlings) {
         if (w.state === 'off' || w.state === 'emerge') continue
-        if (dist3(b.pos, wickCenter(w)) <= T.WICK_HIT_RADIUS) {
+        if (dist3(b.pos, shardCenter(w)) <= T.SHARD_HIT_RADIUS) {
           const crit = rollCrit()
-          damageWick(w, b.dmg * (crit ? T.CRIT_MUL : 1), crit)
+          damageShard(w, b.dmg * (crit ? T.CRIT_MUL : 1), crit)
           if (crit) run.stats.crits++
           run.stats.castHits++
           emberBurst(b.pos, 3, 1)
@@ -232,19 +236,20 @@ function updateBolts(dt: number) {
         }
       }
       if (done) break
-      if (inBoss(b.pos)) {
-        const weak = b.pos.y >= T.BOSS_HEAD_Y * boss.scale
+      const hit = sentinelHit(b.pos)
+      if (hit !== 'none') {
+        const weak = hit === 'core'
         const crit = weak || rollCrit()
         run.stats.castHits++
         if (weak) run.stats.weakSpots++
         if (crit) run.stats.crits++
         playerHooks.damageBoss(b.dmg * (crit ? T.CRIT_MUL : 1), 'spark', b.pos, crit, weak)
-        if (run.talents.leech > 0) heal(T.LEECH_HEAL * run.talents.leech, false)
         emberBurst(b.pos, crit ? 5 : 3, 1.5)
         done = true
         break
       }
-      if (b.pos.y <= surfaceAt(b.pos.x, b.pos.z) + 0.05 || b.travel >= T.SPARK_RANGE) {
+      // Stops inside a pad's slab only, so a shot fired up from a lower tier passes under the pads it doesn't hit.
+      if (solidAt(b.pos) || b.travel >= T.SPARK_RANGE) {
         emberBurst(b.pos, 2, 0.8)
         done = true
       }
@@ -288,7 +293,7 @@ function castSpark() {
   const first = target ? norm(target.point.x - aim.origin.x, target.point.y - aim.origin.y, target.point.z - aim.origin.z) : aim.dir
   // Straight at the assisted target (or along the crosshair), then keep homing.
   fireBolt(aim, first, dmg, target)
-  // Splitspark: I adds a bolt on the right, II one on the left too. They home onto the same target.
+  // Forkspark: I adds a bolt on the right, II one on the left too. They home onto the same target.
   for (const sgn of [1, -1].slice(0, run.talents.splitspark)) {
     fireBolt(aim, yawDir(first, sgn * T.SPLIT_SPREAD_DEG), dmg * T.SPLIT_DAMAGE, target)
   }
@@ -306,18 +311,19 @@ function castNova() {
     emberBurst(v3(f.x + Math.cos(a) * R * 0.6, f.y + 0.4, f.z + Math.sin(a) * R * 0.6), 1, R * 0.5)
   }
   sfx('nova')
-  for (const w of aliveWicks()) {
-    if (dist2d(wickCenter(w), f) <= R && Math.abs(f.y - 0.7) < 4) {
+  for (const w of aliveShards()) {
+    if (dist2d(shardCenter(w), f) <= R && Math.abs(f.y - w.y) < 2) {
       const crit = rollCrit()
       if (crit) run.stats.crits++
-      if (!damageWick(w, dmg * (crit ? T.CRIT_MUL : 1), crit)) shoveWick(w, f, T.NOVA_PUSH)
+      if (!damageShard(w, dmg * (crit ? T.CRIT_MUL : 1), crit)) shoveShard(w, f, T.NOVA_PUSH)
     }
   }
-  const C = v3(T.BOSS_POS.x, 0, T.BOSS_POS.z)
-  if (dist2d(f, C) <= R + T.BOSS_HIT_RADIUS * boss.scale && f.y < 9) {
+  // The eye: reachable when it hovers low (an Overload) or dives for a Thunderclap.
+  const C = eyePos()
+  if (!eye.dead && dist3(f, C) <= R + T.EYE_RADIUS) {
     const crit = rollCrit()
     if (crit) run.stats.crits++
-    playerHooks.damageBoss(dmg * (crit ? T.CRIT_MUL : 1), 'nova', v3(C.x, Math.max(2, f.y + 1.5), C.z), crit, false)
+    playerHooks.damageBoss(dmg * (crit ? T.CRIT_MUL : 1), 'nova', C, crit, false)
   }
   run.stats.novas++
   spend('nova')
@@ -345,7 +351,7 @@ function releaseLance() {
   run.lanceCharge = -1
   hide(orb)
   if (held < T.LANCE_MIN_CHARGE) {
-    say('Flame Lance fizzled: hold 1 a little longer.')
+    say('Beacon Lance fizzled: hold 1 a little longer.')
     return
   }
   const k = clamp((held - T.LANCE_MIN_CHARGE) / (T.LANCE_MAX_CHARGE - T.LANCE_MIN_CHARGE), 0, 1)
@@ -354,29 +360,30 @@ function releaseLance() {
   const target = pickTarget(aim)
   let dir = aim.dir
   if (target && target.kind === 'boss') dir = norm(target.point.x - aim.origin.x, target.point.y - aim.origin.y, target.point.z - aim.origin.z)
-  // March along the ray: pierce wicklings, stop at the Matriarch.
+  // March along the ray: pierce Shardlings, stop at the eye or inside a pad's slab.
   let end = v3(aim.origin.x + dir.x * T.LANCE_RANGE, aim.origin.y + dir.y * T.LANCE_RANGE, aim.origin.z + dir.z * T.LANCE_RANGE)
-  const hitWicks = new Set<Wick>()
+  const hitShards = new Set<Shardling>()
   for (let s = 0; s <= T.LANCE_RANGE; s += 0.5) {
     const p = v3(aim.origin.x + dir.x * s, aim.origin.y + dir.y * s, aim.origin.z + dir.z * s)
-    for (const w of aliveWicks()) if (!hitWicks.has(w) && dist3(p, wickCenter(w)) <= T.LANCE_WIDTH) hitWicks.add(w)
-    if (inBoss(p)) {
+    for (const w of aliveShards()) if (!hitShards.has(w) && dist3(p, shardCenter(w)) <= T.LANCE_WIDTH) hitShards.add(w)
+    const hit = sentinelHit(p)
+    if (hit !== 'none') {
       end = p
-      const weak = p.y >= T.BOSS_HEAD_Y * boss.scale
+      const weak = hit === 'core'
       const crit = weak || rollCrit()
       if (crit) run.stats.crits++
       if (weak) run.stats.weakSpots++
       playerHooks.damageBoss(dmg * (crit ? T.CRIT_MUL : 1), 'lance', p, crit, weak)
       break
     }
-    if (p.y < surfaceAt(p.x, p.z)) {
+    if (solidAt(p)) {
       end = p
       break
     }
   }
-  for (const w of hitWicks) {
+  for (const w of hitShards) {
     const crit = rollCrit()
-    damageWick(w, dmg * 0.6 * (crit ? T.CRIT_MUL : 1), crit)
+    damageShard(w, dmg * 0.6 * (crit ? T.CRIT_MUL : 1), crit)
   }
   // Beam visual.
   const len = dist3(aim.origin, end)
@@ -417,25 +424,25 @@ function updateSun(dt: number) {
   if (sun.t < 0) return
   sun.t += dt
   const k = Math.min(1, sun.t / T.SUNFLARE_WINDUP)
-  const top = flamePos()
+  const top = eyePos() // the sun falls on the eye (it doesn't move while you wait, so it lands where it is)
   const s = 1 + 3 * (1 - k)
   const t = Transform.getMutable(sunOrb)
-  t.position = v3(top.x, top.y + 14 * (1 - k * k), top.z)
+  t.position = v3(top.x, top.y + T.SUNFLARE_FROM * (1 - k * k), top.z)
   t.scale = v3(s, s, s)
   if (sun.t >= T.SUNFLARE_WINDUP) {
     sun.t = -1
     hide(sunOrb)
-    pulse(v3(T.BOSS_POS.x, 0.1, T.BOSS_POS.z), 30, 0.6, 'sun')
+    pulse(v3(top.x, TIER_Y[climb.fightTier] + 0.1, top.z), 30, 0.6, 'sun')
     shardBurst(top, 14, 7)
     emberBurst(top, 12, 6)
     playerHooks.damageBoss(T.SUNFLARE_DAMAGE * dmgMul(), 'sunflare', top, true, false)
-    for (const w of aliveWicks()) damageWick(w, T.SUNFLARE_ADD_DAMAGE * dmgMul(), false)
+    for (const w of aliveShards()) damageShard(w, T.SUNFLARE_ADD_DAMAGE * dmgMul(), false)
   }
 }
 
 function drinkTonic() {
   if (run.tonics <= 0) {
-    say('No tonics left. Wicklings sometimes drop them.')
+    say('No tonics left. Shardlings sometimes drop them.')
     return
   }
   if (run.hp >= run.maxHp) {
@@ -504,48 +511,50 @@ export const airState = air
 
 function updateStomp() {
   const f = playerFeet()
-  const g = surfaceAt(f.x, f.z)
+  const g = surfaceAt(f.x, f.z, f.y)
   air.groundY = g
   const grounded = f.y - g < T.GROUND_EPS
   if (!grounded) {
     if (air.grounded) air.peak = f.y
     air.peak = Math.max(air.peak, f.y)
   } else if (!air.grounded) {
-    // Landed. A seal under you + enough drop = stomp.
+    // Landed. A rune under you (on the surface you landed on) + enough drop = stomp.
     const drop = air.peak - g
     if (drop >= T.STOMP_MIN_DROP) {
-      for (const s of seals) {
-        if (s.active && dist2d(f, v3(s.x, 0, s.z)) <= T.SEAL_RADIUS + 0.35 && g < 0.2) stomp(s.x, s.z, s)
+      for (const r of runes) {
+        if (r.active && dist2d(f, v3(r.x, 0, r.z)) <= T.RUNE_RADIUS + 0.35 && Math.abs(g - r.y) < 0.2) stomp(r)
       }
     }
   }
   air.grounded = grounded
 }
 
-function stomp(x: number, z: number, s: (typeof seals)[number]) {
-  clearSeal(s, true)
+function stomp(r: Rune) {
+  const { x, y, z } = r
+  clearRune(r, true)
   run.stats.stomps++
-  const at = v3(x, 1.5, z)
   const crit = rollCrit()
-  const dmg = T.SEAL_DAMAGE * dmgMul() * stompMul() * (crit ? T.CRIT_MUL : 1)
-  // The seal is wired to her: the hit lands on the Matriarch.
-  playerHooks.damageBoss(dmg, 'stomp', flamePos(), crit, false)
-  floatText(v3(x, 2.2, z), 'STOMP!', NUM.crit, 5)
-  grantXp(T.SEAL_XP, v3(x, 2.8, z))
+  const dmg = T.RUNE_DAMAGE * dmgMul() * stompMul() * (crit ? T.CRIT_MUL : 1)
+  // The rune is wired to the eye: the hit lands on the Sentinel.
+  playerHooks.damageBoss(dmg, 'stomp', eyePos(), crit, false)
+  floatText(v3(x, y + 2.2, z), 'STOMP!', NUM.crit, 5)
+  grantXp(T.RUNE_XP, v3(x, y + 2.8, z))
   flash(Color4.create(1, 0.8, 0.3, 0.25))
-  if (run.talents.heavyheel > 0) {
-    pulse(v3(x, 0.1, z), T.HEAVYHEEL_RADIUS * 2, 0.4)
-    for (const w of aliveWicks()) {
-      if (dist2d(wickCenter(w), at) <= T.HEAVYHEEL_RADIUS) damageWick(w, T.HEAVYHEEL_ADD_DAMAGE * dmgMul() * run.talents.heavyheel, false)
+  if (run.talents.thunderstep > 0) {
+    // Thunderstep: a small ring from the rune that burns Shardlings nearby.
+    pulse(v3(x, y + 0.1, z), T.THUNDERSTEP_RADIUS * 2, 0.4)
+    for (const w of aliveShards()) {
+      if (dist2d(shardCenter(w), v3(x, y, z)) <= T.THUNDERSTEP_RADIUS && Math.abs(w.y - y) < 2)
+        damageShard(w, T.THUNDERSTEP_ADD_DAMAGE * dmgMul() * run.talents.thunderstep, false)
     }
   }
 }
 
-/** Debug: stomp the nearest active seal (or report none). */
+/** Debug: stomp the first active rune (or report none). */
 export function debugStomp() {
-  const s = seals.find((k) => k.active)
-  if (s) stomp(s.x, s.z, s)
-  else say('No seals up. Use "Seals" first.')
+  const r = runes.find((k) => k.active)
+  if (r) stomp(r)
+  else say('No runes up. Use "Runes" first.')
 }
 
 // ---------------- Per frame ----------------

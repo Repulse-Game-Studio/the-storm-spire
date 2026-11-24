@@ -1,8 +1,8 @@
-// Shared run state: read by the HUD, written by fight.ts / player.ts / attacks.ts / progression.ts.
+// Shared run state: read by the HUD, written by fight.ts / player.ts / the storm modules / climb.ts / progression.ts.
 import { Color4 } from '@dcl/sdk/math'
 import { AbilityId, T, TalentId } from './tuning'
 
-export type Flow = 'lobby' | 'fight' | 'finale' | 'dead' | 'won'
+export type Flow = 'lobby' | 'fight' | 'dead' | 'won'
 
 export function freshStats() {
   return {
@@ -14,7 +14,7 @@ export function freshStats() {
     weakSpots: 0,
     parries: 0,
     stomps: 0,
-    wicklings: 0,
+    shardlings: 0,
     hitsTaken: 0,
     damageTaken: 0,
     tonics: 0,
@@ -26,6 +26,7 @@ export function freshStats() {
     ringsJumped: 0,
     reflections: 0, // mirror reflections (counted by the reflect hook's owner, fight.ts)
     skyfallsSheltered: 0,
+    washBacks: 0,
     phaseReached: 0,
     xp: 0
   }
@@ -44,27 +45,27 @@ export function freshTalents(): Record<TalentId, number> {
     splitspark: 0,
     wildfire: 0,
     perfectward: 0,
-    leech: 0,
+    prismheart: 0,
     featherflame: 0,
     keen: 0,
     secondwind: 0,
-    heavyheel: 0,
+    thunderstep: 0,
     satchel: 0
   }
 }
 
 export const run = {
   flow: 'lobby' as Flow,
-  stage: 0, // index into T.PHASES
+  stage: 0, // index into T.STORM_PHASES
   timeLeft: T.FIGHT_SECONDS,
   frozen: false, // talent picker open: fight time stops
   deathReason: '',
   endDelay: 0,
 
-  // The Matriarch
+  // The Sentinel
   bossHp: T.BOSS_HP,
-  bossMinHp: 0, // HP can't drop below this (no skipping a phase during a gutter)
-  gutter: 0, // seconds of phase-break stun left
+  bossMinHp: 0, // HP can't drop below this (no skipping a phase during an Overload)
+  overload: 0, // seconds of phase-break Overload left
   attack: '', // current attack names for the readout
   stagger: 0,
 
@@ -81,7 +82,6 @@ export const run = {
   iframes: 0,
   wardLeft: 0,
   lanceCharge: -1, // -1 = not charging, else seconds held
-  inTide: false,
   onCharged: false, // standing on a charged tier (slowed; set by climb.ts)
   pendingPicks: 0,
   picks: [] as TalentId[], // the current offer (empty = picker closed)
@@ -101,7 +101,7 @@ export const run = {
 }
 
 export const fighting = () => run.flow === 'fight'
-export const phaseDef = () => T.PHASES[run.stage]
+export const phaseDef = () => T.STORM_PHASES[Math.max(0, Math.min(run.stage, T.STORM_PHASES.length - 1))]
 export const bossFrac = () => run.bossHp / T.BOSS_HP
 
 /** XP needed for the next level, or 0 at max level. */
@@ -110,7 +110,7 @@ export const maxLevel = () => T.XP_TO_NEXT.length + 1
 
 // ---------------- HUD feedback ----------------
 
-/** The big attack warning line (set by attacks, counted down by fight.ts). */
+/** The big attack warning line (set by the storm modules and climb.ts, counted down by fight.ts). */
 export const warning = { text: '', sub: '', t: 0, countdown: true, color: 'red' as 'red' | 'orange' | 'cyan' | 'gold' }
 export function setWarning(text: string, sub: string, seconds: number, color: typeof warning.color = 'red', countdown = true) {
   warning.text = text

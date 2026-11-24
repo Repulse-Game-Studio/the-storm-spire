@@ -1,13 +1,14 @@
 // Storm gusts (ported from stormglass-sentinel/src/hazards.ts): every phase.gustEvery seconds (± jitter) a
 // telegraphed sideways wind: a HUD line with the bearing it comes from, wind streaks, then
 // Physics.applyForceToPlayerForDuration × tuning.push. Can push you off a narrow bridge, or carry a glide.
-// Gusts are a timer, not a bag move, so attackBusy() ignores them. None during an Overload or a Skyfall.
+// Gusts are a timer, not a bag move, so attackBusy() ignores them. None during an Overload or a Skyfall, and none
+// start before you reach the fight tier. The talent picker's freeze lifts the force and puts it back afterwards.
 import { engine, Entity, Physics } from '@dcl/sdk/ecs'
 import { place, playerFeet, rand, tuning, v3 } from './lib'
 import { eye } from './sentinel'
 import { run, say, setWarning, warning } from './state'
 import { sfx } from './sfx'
-import { LOCAL, phase, streakFx } from './stormkit'
+import { phase, streakFx } from './stormkit'
 import { gustBearing } from './stormrules'
 import { T } from './tuning'
 
@@ -21,6 +22,7 @@ const gust = {
   streakT: 0
 }
 let src: Entity
+let paused = false // the picker froze time mid-blow: the force is lifted until time runs again
 
 export function setupGusts() {
   src = engine.addEntity()
@@ -31,6 +33,7 @@ export const gustName = () => (gust.state === 'idle' ? '' : `gust:${gust.state}(
 
 export function resetGusts() {
   if (src) Physics.removeForceFromPlayer(src)
+  paused = false
   gust.state = 'idle'
   gust.t = 0
   gust.clock = -1
@@ -56,16 +59,28 @@ function startGust() {
   else setWarning(text, 'Brace or move inward, away from the edge', T.GUST_WARN, 'cyan')
 }
 
-const jitter = (s: number) => s * rand(1 - LOCAL.GUST_JITTER, 1 + LOCAL.GUST_JITTER)
+const jitter = (s: number) => s * rand(1 - T.GUST_JITTER, 1 + T.GUST_JITTER)
 
-/** Fight time. `skyfall` = a Skyfall is charging (no gust starts then). */
-export function updateGusts(dt: number, skyfall: boolean) {
+/** Time is frozen (talent picker): lift a blowing gust's force. updateGusts puts the rest of it back. */
+export function pauseGusts() {
+  if (gust.state !== 'blow' || paused) return
+  paused = true
+  Physics.removeForceFromPlayer(src)
+}
+
+/** Fight time. `skyfall` = a Skyfall is charging, `ready` = you reached the fight tier (no gust starts otherwise). */
+export function updateGusts(dt: number, skyfall: boolean, ready: boolean) {
+  if (paused) {
+    paused = false
+    const left = T.GUST_SECONDS - gust.t
+    if (gust.state === 'blow' && left > 0) Physics.applyForceToPlayerForDuration(src, left, v3(gust.dir.x, 0, gust.dir.z), T.GUST_FORCE * tuning.push)
+  }
   const every = phase().gustEvery
   if (gust.stage !== run.stage) {
     gust.stage = run.stage
     gust.clock = -1 // a new phase: first gust half a period after it starts
   }
-  if (every > 0 && gust.state === 'idle' && run.flow === 'fight' && !eye.overload && !eye.dead) {
+  if (every > 0 && gust.state === 'idle' && ready && run.flow === 'fight' && !eye.overload && !eye.dead) {
     if (gust.clock < 0) gust.clock = every * 0.5
     gust.clock -= dt
     if (gust.clock <= 0) {

@@ -38,3 +38,13 @@ test('reflection, climb and telegraph constants', () => {
   assert.equal(T.WASH_DAMAGE, 15)
   assert.equal(T.TELEGRAPH_MIN, 0.8)
 })
+
+test('storm talents replace the Tallow ones; legacy phase and candle keys are gone', () => {
+  const ids = Object.keys(T.TALENTS)
+  assert.ok(ids.includes('thunderstep'))
+  assert.ok(ids.includes('prismheart'))
+  assert.ok(!ids.includes('heavyheel'))
+  assert.ok(!ids.includes('leech'))
+  assert.ok(!('PHASES' in T))
+  assert.ok(!('CANDLES' in T))
+})

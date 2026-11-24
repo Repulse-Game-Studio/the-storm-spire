@@ -1,4 +1,4 @@
-// Storm Orb (ported from Tallow's wax glob in attacks.ts): the eye's glow gathers into an orb, which homes
+// Storm Orb (ported from Tallow's glob): the eye's glow gathers into an orb, which homes
 // on your chest with a limited turn rate. A pulsing ring under you marks the target. Press F (Grounding Ward;
 // `run.wardLeft > 0`, driven by player.ts exactly as for Tallow's glob) as it reaches you to send it back
 // into the eye (stormHooks.parry), or sidestep. The eye holds still for the wind-up.
@@ -17,7 +17,6 @@ const COL = {
   orbBack: rgb(1, 0.9, 0.45),
   target: rgb(0.45, 0.85, 1, 0.4)
 }
-const FOLLOW_WINDUP = 0.35 // Tallow: wind-up of the 2nd+ orb of a throw (the first carries the telegraph)
 
 type Orb = {
   e: Entity
@@ -69,7 +68,7 @@ export function startOrb() {
     o.state = 'wait'
     o.t = 0
     o.wait = k * T.ORB_STAGGER
-    o.windup = k === 0 ? teleT(T.ORB_WINDUP) : FOLLOW_WINDUP
+    o.windup = k === 0 ? teleT(T.ORB_WINDUP) : T.ORB_FOLLOW_WINDUP
     k++
   }
   if (!k) return
@@ -137,6 +136,7 @@ export function updateOrb(dt: number, clock: number) {
         glintBurst(o.pos, 8, 2.5)
         sfx('parry')
         floatText(v3(chest.x, chest.y + 1.2, chest.z), 'PARRY!', NUM.parry, 5)
+        stormHooks.parried()
         continue
       }
       if (d <= T.ORB_HIT_RADIUS) {
@@ -182,7 +182,7 @@ function burst(o: Orb, direct: boolean) {
   sfx('pop')
   const f = playerFeet()
   const chest = playerChest()
-  const floorSplash = dist2d(o.pos, f) <= T.ORB_SPLASH_RADIUS * 0.7 && Math.abs(o.pos.y - f.y) < 1.5 // not through a pad above you
+  const floorSplash = dist2d(o.pos, f) <= T.ORB_SPLASH_RADIUS * 0.7 && Math.abs(o.pos.y - f.y) < T.ORB_SPLASH_HEIGHT // not through a pad above you
   if (direct || dist3(o.pos, chest) <= T.ORB_SPLASH_RADIUS || floorSplash)
     stormHooks.hurt(T.ORB_DAMAGE, o.pos, T.ORB_KNOCK, 'A storm orb blew you off your feet.')
 }

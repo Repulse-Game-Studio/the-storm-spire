@@ -23,6 +23,7 @@ export type Shelter = { tier: number; shape: Blocker; look: 'arch' | 'slab' | 'p
 export type Mirror = { tier: number; x: number; z: number; r: number; y: number }
 export type Vent = { tier: number; to: number; x: number; z: number; r: number; y: number } // tier -1 = approach
 
+export const SCENE_SIZE = 64 // 4 x 4 parcels
 export const CENTER = { x: 32, z: 32 } as const
 export const TIER_Y: number[] = [4, 12, 20, 28]
 export const TIER_NAMES: string[] = ['Terrace', 'Gallery', 'Ramparts', 'Crown']

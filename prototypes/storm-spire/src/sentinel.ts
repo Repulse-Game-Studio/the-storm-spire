@@ -9,7 +9,7 @@
 // Crown shards read HP from `run.bossHp / T.BOSS_HP` (state.ts) each frame, so no call order matters.
 import { EasingFunction, engine, Entity, Transform, Tween } from '@dcl/sdk/ecs'
 import { Color4, Quaternion } from '@dcl/sdk/math'
-import { TIER_Y } from './layout'
+import { CENTER, TIER_Y } from './layout'
 import { box, lerp, lookAt, paint, place, rgb, sphere, v3, V3 } from './lib'
 import { eyeStep, orbitPoint } from './rules'
 import { bossFrac } from './state'
@@ -65,7 +65,6 @@ let repoT = 1
 let spin = 0
 let colourKey = ''
 // Thunderclap dive (Task 6): while set the eye glides to `diveAt`, released it glides back to its bearing.
-const DIVE_SECONDS = 0.6 // visual
 let diveAt: V3 | null = null
 let diveLast: V3 = v3(0, 0, 0)
 let diveK = 0
@@ -125,7 +124,11 @@ export function resetSentinel() {
   const t = Transform.getMutable(root)
   t.position = v3(p.x, p.y, p.z)
   t.scale = v3(1, 1, 1)
-  t.rotation = lookAt(eye.pos, v3(32, p.y, 32))
+  t.rotation = lookAt(eye.pos, v3(CENTER.x, p.y, CENTER.z))
+  // Face the spire like the root does, so corePos() / sentinelHit() are right before the first update.
+  const fx = CENTER.x - p.x, fz = CENTER.z - p.z
+  const fl = Math.hypot(fx, fz) || 1
+  facing = v3(fx / fl, 0, fz / fl)
   applyColour()
 }
 
@@ -270,7 +273,7 @@ export function updateSentinel(dt: number, target: V3 | null) {
     }
   }
   const p = orbitPoint(eye.bearing, radius, yCur)
-  diveK = Math.min(1, Math.max(0, diveK + (diveAt ? dt : -dt) / DIVE_SECONDS))
+  diveK = Math.min(1, Math.max(0, diveK + (diveAt ? dt : -dt) / T.EYE_DIVE_SECONDS))
   if (diveK > 0) {
     const k = smooth(diveK)
     p.x = lerp(p.x, diveLast.x, k)

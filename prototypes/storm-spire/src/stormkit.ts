@@ -6,40 +6,26 @@ import { EasingFunction, Entity, Transform, Tween } from '@dcl/sdk/ecs'
 import { Color4, Quaternion, Vector3 } from '@dcl/sdk/math'
 import { BLOCKERS, CENTER, TIER_Y } from './layout'
 import { after, box, hide, lookAt, playerChest, rand, rgb, v3, V3 } from './lib'
+import { climb } from './climb'
 import { segmentBlocked } from './rules'
-import { eye, eyePos, holdStill } from './sentinel'
+import { eyePos, holdStill } from './sentinel'
 import { run } from './state'
 import { tele } from './stormrules'
 import { StormPhase, T } from './tuning'
 
-/** Callbacks into fight.ts / player.ts / adds.ts (set at startup by Task 8; avoids import cycles). */
+/** Callbacks into fight.ts / player.ts / adds.ts (set at startup; avoids import cycles). */
 export const stormHooks = {
   hurt: (_amount: number, _from: V3 | null, _knock: number, _reason: string, _dot?: boolean) => {},
   reflect: (_at: V3) => {}, // mirror reflection → fight.damageBoss(REFLECT_DAMAGE…, 'reflect')
-  parry: (_at: V3) => {}, // parried orb reached the eye → damageBoss(PARRY_DAMAGE…, 'parry')
+  parried: () => {}, // the ward caught an orb (parry moment): stats, ward refund, XP (player.ts)
+  parry: (_at: V3) => {}, // the parried orb reached the eye → damageBoss(PARRY_DAMAGE…, 'parry'), damage only
   spawnShards: (_n: number, _hp: number, _speed: number) => {}
 }
 
-// Local tuning for the attack modules (not yet in tuning.ts; move there in Task 8).
-export const LOCAL = {
-  VELOCITY_WINDOW: 0.3, // Stormglass: seconds of feet history for the bolt lead estimate
-  BOLT_KNOCK: 6, // knockback impulse of a bolt strike (× Push via hurtPlayer)
-  BOLT_JAG: 1.2, // Stormglass: metres a bolt's joints wander
-  BOLT_SHOW_SECONDS: 0.3,
-  CLAP_KNOCK: 8, // knockback impulse of a ring hit
-  CASCADE_STEP: 0.6, // seconds between cascade rings (brief)
-  CLAP_DIVE_ABOVE: 4, // the eye dives to this far above the clap centre (brief)
-  REVERSE_WARN: 0.9, // Lighthouse REVERSE_WARN_SECONDS: brake to a stop before reversing
-  REVERSE_RAMP: 0.6, // Lighthouse REVERSE_RAMP_SECONDS: back to full speed after
-  REVERSE_EVERY: [1.6, 3.2] as [number, number], // random seconds between sweep reversals
-  GUST_JITTER: 0.25, // Stormglass: ± fraction of randomness on the gap between gusts
-  SHARD_FALLBACK: 1 // phase index whose shard numbers the debug button uses in phase 1 (which has none)
-}
-
-/** The current phase (T.STORM_PHASES; state.phaseDef() still points at Tallow's PHASES until Task 8). */
+/** The current phase (T.STORM_PHASES[run.stage], clamped). */
 export const phase = (): StormPhase => T.STORM_PHASES[Math.max(0, Math.min(run.stage, T.STORM_PHASES.length - 1))]
-/** The tier the fight is on (Ruling C: eye.tier; Task 8 may swap in climb.fightTier). */
-export const fightTier = () => Math.max(0, Math.min(eye.tier, TIER_Y.length - 1))
+/** The tier the fight is on: climb.fightTier (advanceTo / setTierImmediate also move the eye there). */
+export const fightTier = () => Math.max(0, Math.min(climb.fightTier, TIER_Y.length - 1))
 /** A telegraph time for this phase: base × chargeMul, never below TELEGRAPH_MIN. */
 export const teleT = (base: number) => tele(base, phase().chargeMul, T.TELEGRAPH_MIN)
 
@@ -130,12 +116,12 @@ export function resetStormFx() {
 }
 
 /** A jagged lightning bolt from `from` to `to` (`segments` boxes). `hot` = the pale-blue reflection pool. */
-export function boltFx(from: V3, to: V3, thickness: number, seconds = LOCAL.BOLT_SHOW_SECONDS, segments = 3, hot = false) {
+export function boltFx(from: V3, to: V3, thickness: number, seconds = T.BOLT_SHOW_SECONDS, segments = 3, hot = false) {
   const pool = hot ? boltsHot : bolts
   const pts: V3[] = [from]
   for (let k = 1; k < segments; k++) {
     const m = Vector3.lerp(v3(from.x, from.y, from.z), v3(to.x, to.y, to.z), k / segments)
-    pts.push(v3(m.x + rand(-1, 1) * LOCAL.BOLT_JAG, m.y + rand(-0.5, 0.5) * LOCAL.BOLT_JAG, m.z + rand(-1, 1) * LOCAL.BOLT_JAG))
+    pts.push(v3(m.x + rand(-1, 1) * T.BOLT_JAG, m.y + rand(-0.5, 0.5) * T.BOLT_JAG, m.z + rand(-1, 1) * T.BOLT_JAG))
   }
   pts.push(to)
   for (let k = 0; k < pts.length - 1; k++) {

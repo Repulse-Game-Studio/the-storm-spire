@@ -19,7 +19,9 @@ export const wardWindow = () => T.WARD_WINDOW + T.PERFECTWARD_WINDOW * run.talen
 export const parryMul = () => 1 + T.PERFECTWARD_DMG * run.talents.perfectward
 export const novaRadius = () => T.NOVA_RADIUS * (1 + T.WILDFIRE_RADIUS * run.talents.wildfire)
 export const novaDmg = () => T.NOVA_DAMAGE * (1 + T.WILDFIRE_DMG * run.talents.wildfire) * dmgMul()
-export const stompMul = () => 1 + T.HEAVYHEEL_DMG * run.talents.heavyheel
+export const stompMul = () => 1 + T.THUNDERSTEP_DMG * run.talents.thunderstep
+/** Prismheart: reflections and parries deal more. */
+export const prismMul = () => 1 + T.PRISMHEART_DMG * run.talents.prismheart
 export const tonicDrop = () => T.TONIC_DROP_CHANCE + T.SATCHEL_DROP * run.talents.satchel
 
 export const unlocked = (id: AbilityId) => run.level >= T.ABILITIES[id].unlock
@@ -28,7 +30,7 @@ export const cdTotal = (id: AbilityId) => T.ABILITIES[id].cd * (id === 'tonic' ?
 /** Roll a crit. */
 export const rollCrit = () => Math.random() < critChance()
 
-// ---------------- Locomotion (Featherflame + tide slow) ----------------
+// ---------------- Locomotion (Featherlight + charged-stone slow) ----------------
 
 let lastLoco = ''
 export function applyLocomotion() {
@@ -41,10 +43,10 @@ export function applyLocomotion() {
     glidingSpeed: L.glidingSpeed,
     glidingFallingSpeed: L.glidingFallingSpeed * (feather ? T.FEATHER_GLIDE_FALL : 1)
   }
-  if (run.inTide || run.onCharged) {
-    s.walkSpeed = T.TIDE_SLOW.walkSpeed
-    s.jogSpeed = T.TIDE_SLOW.jogSpeed
-    s.runSpeed = T.TIDE_SLOW.runSpeed
+  if (run.onCharged) {
+    s.walkSpeed = T.CHARGE_SLOW.walkSpeed
+    s.jogSpeed = T.CHARGE_SLOW.jogSpeed
+    s.runSpeed = T.CHARGE_SLOW.runSpeed
   }
   const key = JSON.stringify(s)
   if (key === lastLoco) return // only write the component when something changed

@@ -1,5 +1,5 @@
 // Synthesises every sound effect into assets/sfx/*.wav (22.05 kHz mono 16-bit). No downloads.
-// Run: npm --prefix prototypes/tallow-matriarch run sfx
+// Run: npm --prefix prototypes/storm-spire run sfx
 // Clip lengths must match (or stay under) the `seconds` in src/sfx.ts.
 import { mkdirSync, writeFileSync } from 'node:fs'
 
@@ -213,14 +213,14 @@ const sounds = {
       return (tone + rumble[i] * 0.6) * Math.min(1, t / 0.2) * Math.exp(-t * 0.9)
     })
   },
-  // Gutter: a flame snuffed out (falling whoosh + sizzle).
-  gutter: () => {
+  // Overload: the eye stalls (falling whoosh + sizzle).
+  overload: () => {
     const n = lowpass(noiseBuf(1.38), 0.12)
     normalize(n, 1)
     const h = highpass(noiseBuf(1.38))
     return render(1.38, (t, i) => n[i] * Math.exp(-t * 3) + h[i] * 0.4 * Math.exp(-t * 1.5) * Math.min(1, t / 0.2) + Math.sin(TAU * (300 - 200 * t) * t) * 0.3 * Math.exp(-t * 3))
   },
-  // Stomp on a seal: heavy thud and a crack.
+  // Stomp on a rune: heavy thud and a crack.
   stomp: () => {
     const n = lowpass(noiseBuf(0.78), 0.08)
     normalize(n, 1)
@@ -257,7 +257,9 @@ const sounds = {
     render(1.78, (t) => {
       const f = 330 * Math.pow(0.35, t / 1.78)
       return (Math.sin(TAU * f * t) * 0.6 + Math.sin(TAU * f * 1.5 * t) * 0.25 + noise() * 0.08) * Math.exp(-t * 1.2)
-    })
+    }),
+  // Shardling: a cluster of glassy chimes (spawn, fuse).
+  chime: () => render(0.58, (t) => chime(t, 1568, 7) * 0.4 + (t > 0.06 ? chime(t - 0.06, 2093, 8) * 0.3 : 0) + (t > 0.13 ? chime(t - 0.13, 2637, 9) * 0.25 : 0))
 }
 
 function wav(samples) {
