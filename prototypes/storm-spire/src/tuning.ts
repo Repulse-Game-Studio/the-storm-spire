@@ -3,6 +3,31 @@
 // Impulse/force units are client units we haven't measured yet. The debug "Push" knob scales all
 // of them live (lib.ts `tuning.push`). Difficulty comes from patterns and timing, not force.
 
+// ---- Storm Spire types (added beside Tallow's; Tallow's go in Task 8) ----
+export type StormAttack = 'bolts' | 'orb' | 'clap' | 'sweep' | 'shards' | 'skyfall'
+export type ClapPattern = 'single' | 'double' | 'cascade' | 'tall'
+export type StormPhase = {
+  name: string
+  hpFrom: number // phase starts when the Sentinel's HP falls to this fraction (1 = full)
+  tier: number // the tier (0..3) this phase is fought on
+  gap: number // seconds between the end of one attack and the start of the next
+  bag: StormAttack[][] // shuffled bag of moves; a move with 2 kinds starts both at once
+  forks: 0 | 1 | 2 // extra side bolts per bolt volley
+  trailing: boolean // a trailing bolt follows the aimed one
+  orbs: number // orbs per throw
+  claps: ClapPattern[] // clap patterns this phase may use
+  shards: number // Shardlings per spawn
+  shardHp: number
+  shardSpeed: number // m/s
+  sweepSpeed: number // degrees per second
+  sweepBeams: 1 | 2
+  gustEvery: number // seconds between gusts (0 = no gusts)
+  orbit: boolean // the eye orbits the spire
+  chargeMul: number // multiplies every telegraph time (never below TELEGRAPH_MIN)
+  blurb: string
+}
+
+// legacy: removed in Task 8
 export type AttackKind = 'drip' | 'glob' | 'sweep' | 'brood' | 'tide' | 'slam'
 
 export type PhaseDef = {
@@ -57,6 +82,7 @@ export const T = {
 
   // ---- The Matriarch ----
   BOSS_HP: 3400,
+  // legacy block (removed in Task 8): BOSS_POS, DAIS_*
   BOSS_POS: { x: 24, z: 26 }, // centre of the chapel, she stands on a dais here
   DAIS_RADIUS: 4.5,
   DAIS_HEIGHT: 0.8,
@@ -135,17 +161,154 @@ export const T = {
       blurb: 'Everything at once. Burn her down before the last candle goes out!'
     }
   ] as PhaseDef[],
+  // ---- Storm Spire phases (Task 3). Tallow's PHASES above is legacy until Task 8. ----
+  STORM_PHASES: [
+    {
+      name: 'Overcast', hpFrom: 1, tier: 0, gap: 2.6,
+      bag: [['bolts'], ['orb'], ['clap'], ['bolts'], ['orb']],
+      forks: 0, trailing: false, orbs: 1, claps: ['single'],
+      shards: 0, shardHp: 0, shardSpeed: 0, sweepSpeed: 80, sweepBeams: 1, gustEvery: 0, orbit: false, chargeMul: 1,
+      blurb: 'Climb. Sidestep the bolts, reflect an orb with the Ward, jump the clap.'
+    },
+    {
+      name: 'Squall', hpFrom: 0.75, tier: 1, gap: 2.2,
+      bag: [['bolts'], ['orb'], ['clap'], ['bolts'], ['orb'], ['sweep'], ['shards']],
+      forks: 1, trailing: false, orbs: 2, claps: ['single', 'double'],
+      shards: 3, shardHp: 30, shardSpeed: 3.2, sweepSpeed: 80, sweepBeams: 1, gustEvery: 17, orbit: false, chargeMul: 0.95,
+      blurb: 'Beams sweep the ring: jump them. Burn the Shardlings. Gusts push you.'
+    },
+    {
+      name: 'Tempest', hpFrom: 0.5, tier: 2, gap: 1.9,
+      bag: [['skyfall'], ['clap'], ['bolts'], ['sweep'], ['shards'], ['orb', 'clap'], ['skyfall']],
+      forks: 2, trailing: false, orbs: 2, claps: ['double', 'cascade', 'tall'],
+      shards: 4, shardHp: 36, shardSpeed: 3.4, sweepSpeed: 90, sweepBeams: 1, gustEvery: 14, orbit: false, chargeMul: 0.9,
+      blurb: 'Skyfall: get under an arch. Claps cascade; the tall one needs a high jump.'
+    },
+    {
+      name: 'Eye of the Storm', hpFrom: 0.25, tier: 3, gap: 1.6,
+      bag: [['skyfall'], ['sweep', 'clap'], ['bolts'], ['orb', 'shards'], ['clap'], ['sweep']],
+      forks: 2, trailing: true, orbs: 2, claps: ['double', 'cascade', 'tall'],
+      shards: 5, shardHp: 42, shardSpeed: 3.8, sweepSpeed: 105, sweepBeams: 2, gustEvery: 12, orbit: true, chargeMul: 0.85,
+      blurb: 'The eye circles the spire. Everything at once. Finish it!'
+    }
+  ] as StormPhase[],
+
+  // ---- The eye (the Sentinel) ----
+  EYE_RADIUS: 2,
+  EYE_CORE_RADIUS: 0.7,
+  EYE_ABOVE: 10, // hovers this far above the fight tier's surface
+  EYE_BEARING_R: 5, // repositions to a bearing at this radius from the spire centre
+  EYE_REPOSITION_CHANCE: 0.35, // per attack
+  EYE_REPOSITION_SECONDS: 2,
+  EYE_ORBIT_R: 8,
+  EYE_ORBIT_SECONDS: 26, // one full orbit (phase 4)
+  EYE_RISE_SECONDS: 2.5, // rise to the next tier after an Overload
+  OVERLOAD_HOVER: 3.5, // during an Overload the eye sinks to tier y + this, so Flare Nova can reach it
+
+  // ---- Phase break: Overload (Task 3; GUTTER_* above is legacy) ----
+  OVERLOAD_SECONDS: 6.5,
+  OVERLOAD_DAMAGE_MUL: 1.5,
+  OVERLOAD_RUNES: 3,
+  OVERLOAD_XP: 40,
+
+  // ---- Attack: bolts (ported from Stormglass) ----
+  CHARGE_START: 2.6,
+  CHARGE_END: 1.1,
+  CHARGE_MIN: 0.9,
+  LEAD_FACTOR: 1.0,
+  MAX_LEAD_SPEED: 12,
+  FORK_SPREAD: 5,
+  FORK_STAGGER: 0.45,
+  TRAIL_DELAY: 0.9,
+  TRAIL_MIN_GAP: 4.5,
+  STRIKE_RADIUS: 2.2,
+  DODGE_HEIGHT: 1,
+  MIRROR_GRACE: 0.35,
+  TELEGRAPH_FLASH: 0.4,
+  BOLT_DAMAGE: 18,
+
+  // ---- Reflection (mirror / parry sends the bolt or orb back) ----
+  REFLECT_DAMAGE: 250,
+  REFLECT_STAGGER: 2,
+  REFLECT_XP: 30,
+
+  // ---- Attack: orb (Tallow's GLOB_* renamed; GLOB_* above is legacy) ----
+  ORB_WINDUP: 0.9,
+  ORB_SPEED: 11,
+  ORB_TURN_DEG: 12,
+  ORB_STAGGER: 0.55,
+  ORB_HIT_RADIUS: 1.1,
+  ORB_SPLASH_RADIUS: 1.6,
+  ORB_DAMAGE: 22,
+  ORB_KNOCK: 8,
+  ORB_MAX_TRAVEL: 45,
+  ORB_SIZE: 0.9,
+
+  // ---- Attack: clap (shockwave rings; SLAM_* above is legacy) ----
+  CLAP_WARN: 1.5,
+  CLAP_SPEED: 8,
+  CLAP_MAX_R: 22,
+  CLAP_HALF_WIDTH: 0.6,
+  CLAP_CLEAR: 0.8, // feet this far above the surface = jumped it
+  CLAP_TALL_CLEAR: 1.7, // the tall clap needs this much
+  CLAP_GAP: 1.0, // second ring follows this much later
+  CLAP_CASCADE: 3, // rings in a cascade
+  CLAP_DAMAGE: 22,
+  CLAP_RUNES: 2, // runes that appear after a clap
+
+  // ---- Attack: sweep (uses SWEEP_* above; the beam runs from SPIRE.r to the tier's outer radius) ----
+
+  // ---- Attack: skyfall ----
+  SKYFALL_WARN: 3,
+  SKYFALL_DAMAGE: 45,
+  SKYFALL_KNOCK: 10,
+
+  // ---- Gust (ported from Stormglass) ----
+  GUST_WARN: 2.2,
+  GUST_SECONDS: 3,
+  GUST_FORCE: 14,
+
+  // ---- Climb ----
+  CHARGE_DELAY: 8, // seconds after a tier is charged before it starts to burn
+  ARRIVE_LIMIT: 8, // seconds you have to reach the fight tier
+  CHARGE_TICK: 0.5,
+  CHARGE_TICK_DAMAGE: 5,
+  CHARGE_SLOW: { walkSpeed: 1.2, jogSpeed: 2.2, runSpeed: 3.2 }, // Tallow's TIDE_SLOW
+  WASH_Y: 1, // falling below this above a lower tier triggers a wash-back
+  WASH_DAMAGE: 15,
+  VENT_IMPULSE: 12, // from Stormglass; scaled by Push
+  VENT_FORCE: 30, // from Stormglass; scaled by Push
+  VENT_HEIGHT: 10,
+
+  // ---- Runes (Tallow's SEAL_* renamed; SEAL_* below is legacy) ----
+  RUNE_RADIUS: 1.5,
+  RUNE_RING: [7, 13] as [number, number],
+  RUNE_SECONDS: 7,
+  RUNE_DAMAGE: 80,
+  RUNE_XP: 20,
+
+  // ---- Talent copy / constants for the Task 8 renames ----
+  STORM_TALENT_COPY: {
+    thunderstep: { name: 'Thunderstep', max: 2, desc: 'Rune stomps deal +75 % and send a ring that burns Shardlings within 6 m.' },
+    prismheart: { name: 'Prismheart', max: 2, desc: 'Reflections and parries deal +40 % and heal 10 HP.' }
+  } as Record<'thunderstep' | 'prismheart', TalentDef>,
+  PRISMHEART_DMG: 0.4,
+  PRISMHEART_HEAL: 10,
+  THUNDERSTEP_DMG: 0.75, // = HEAVYHEEL_DMG
+  THUNDERSTEP_RADIUS: 6,
+  THUNDERSTEP_ADD_DAMAGE: 40,
+
   PHASE_GRACE: 2.5, // no new attacks this long after a phase starts (banner time)
   PHASE_BANNER_SECONDS: 3,
   TELEGRAPH_MIN: 0.8, // no telegraph is ever shorter than this, whatever chargeMul says
 
-  // ---- Phase break: "she gutters" ----
+  // ---- Phase break: "she gutters" (legacy: removed in Task 8) ----
   GUTTER_SECONDS: 6.5, // stunned, flame out, no attacks; she takes GUTTER_DAMAGE_MUL damage
   GUTTER_DAMAGE_MUL: 1.5,
   GUTTER_SEALS: 3, // wax seals that appear for stomping
   GUTTER_XP: 40,
 
-  // ---- Attack: wax drips ----
+  // ---- Attack: wax drips (legacy: removed in Task 8) ----
   DRIP_WARN: 1.5, // seconds from marker to impact (× chargeMul)
   DRIP_STAGGER: 0.18, // each drip of a volley lands this much after the one before
   DRIP_RADIUS: 1.8,
@@ -154,7 +317,7 @@ export const T = {
   DRIP_KNOCK: 6, // knockback impulse (× Push)
   DRIP_FALL_FROM: 16, // the wax drop falls from this height
 
-  // ---- Attack: wax glob (the parry target) ----
+  // ---- Attack: wax glob (legacy: removed in Task 8) ----
   GLOB_WINDUP: 0.9, // her hand swells and glows (× chargeMul)
   GLOB_SPEED: 11, // m/s
   GLOB_TURN_DEG: 12, // homing, degrees per second. Running sideways beats it; a small step does not.
@@ -186,7 +349,7 @@ export const T = {
   SWEEP_DAMAGE: 25,
   SWEEP_KNOCK: 10,
 
-  // ---- Attack: wickling brood (adds) ----
+  // ---- Attack: wickling brood (adds; Tallow-only, reworked in Task 8) ----
   BROOD_WARN: 1.2, // floor markers before they climb out
   BROOD_RING: [9, 17] as [number, number], // they spawn between these radii from the Matriarch
   WICK_POOL: 8, // at most this many alive
@@ -210,7 +373,7 @@ export const T = {
   TONIC_LIFETIME: 20,
   TONIC_POOL: 4,
 
-  // ---- Attack: tallow tide (floor flood) ----
+  // ---- Attack: tallow tide (legacy: removed in Task 8) ----
   TIDE_WARN: 3.0, // floor bubbles, edges glow (× chargeMul)
   TIDE_SECONDS: 5, // molten wax on the floor
   TIDE_SAFE_FEET: 0.5, // feet this far above the floor = out of it (pillars and the dais are safe)
@@ -218,7 +381,7 @@ export const T = {
   TIDE_TICK_DAMAGE: 5, // … of this much
   TIDE_SLOW: { walkSpeed: 1.2, jogSpeed: 2.2, runSpeed: 3.2 }, // AvatarLocomotionSettings while wading
 
-  // ---- Attack: slam (shockwave rings) ----
+  // ---- Attack: slam (legacy: removed in Task 8) ----
   SLAM_WARN: 1.5, // arms rise, red pulse at the dais (× chargeMul)
   SLAM_SPEED: 8, // ring speed, m/s
   SLAM_FROM: 4.6, // ring starts at this radius …
@@ -231,7 +394,7 @@ export const T = {
   SLAM_SEALS: 2, // seals that appear after a slam
   RING_SEGMENTS: 28,
 
-  // ---- Wax seals (stomp weak points) ----
+  // ---- Wax seals (legacy: removed in Task 8) ----
   SEAL_RADIUS: 1.5,
   SEAL_RING: [7, 13] as [number, number], // seals appear between these radii from the Matriarch
   SEAL_SECONDS: 7, // they melt away after this long
@@ -258,13 +421,13 @@ export const T = {
 
   // ---- Abilities ----
   ABILITIES: {
-    spark: { name: 'Spark Bolt', key: 'LMB', unlock: 1, cd: 0.45, desc: 'Hold to fire. Aim with the camera.' },
-    nova: { name: 'Kindle Nova', key: 'E', unlock: 1, cd: 8, desc: 'Burst of fire around you.' },
-    tonic: { name: 'Wick Tonic', key: '4', unlock: 1, cd: 1.5, desc: 'Drink: heal 35 %.' },
-    ward: { name: 'Snuff Ward', key: 'F', unlock: 2, cd: 5, desc: 'Parry a glob back at her.' },
-    lance: { name: 'Flame Lance', key: '1', unlock: 3, cd: 10, desc: 'Hold to charge, release to pierce.' },
-    dash: { name: 'Ember Dash', key: '2', unlock: 4, cd: 6, desc: 'Dash where you look, untouchable.' },
-    sunflare: { name: 'Sunflare', key: '3', unlock: 6, cd: 45, desc: 'Drop a sun on her. Burns all wicklings.' }
+    spark: { name: 'Sunspark', key: 'LMB', unlock: 1, cd: 0.45, desc: 'Hold to fire. Aim with the camera.' },
+    nova: { name: 'Flare Nova', key: 'E', unlock: 1, cd: 8, desc: 'Burst of fire around you.' },
+    tonic: { name: 'Storm Tonic', key: '4', unlock: 1, cd: 1.5, desc: 'Drink: heal 35 %.' },
+    ward: { name: 'Grounding Ward', key: 'F', unlock: 2, cd: 5, desc: 'Parry a glob back at her.' },
+    lance: { name: 'Beacon Lance', key: '1', unlock: 3, cd: 10, desc: 'Hold to charge, release to pierce.' },
+    dash: { name: 'Gale Dash', key: '2', unlock: 4, cd: 6, desc: 'Dash where you look, untouchable.' },
+    sunflare: { name: 'Dawnbreak', key: '3', unlock: 6, cd: 45, desc: 'Drop a sun on her. Burns all wicklings.' }
   } as Record<AbilityId, AbilityDef>,
   ABILITY_ORDER: ['spark', 'nova', 'ward', 'lance', 'dash', 'sunflare', 'tonic'] as AbilityId[],
 
@@ -306,15 +469,15 @@ export const T = {
 
   // ---- Talents (one pick of 3 on every level-up) ----
   TALENTS: {
-    kindled: { name: 'Kindled Core', max: 3, desc: '+20 % damage with every spell.' },
-    quickwick: { name: 'Quickwick', max: 3, desc: '−12 % to all cooldowns.' },
-    tallowskin: { name: 'Tallow Skin', max: 3, desc: '+25 max HP and a full heal.' },
-    splitspark: { name: 'Splitspark', max: 2, desc: 'Spark Bolt fires +1 side bolt (60 % damage).' },
-    wildfire: { name: 'Wildfire', max: 2, desc: 'Kindle Nova: +35 % radius, +40 % damage.' },
-    perfectward: { name: 'Perfect Ward', max: 2, desc: 'Ward lasts +0.15 s, parries deal +50 %.' },
+    kindled: { name: 'Sunforged', max: 3, desc: '+20 % damage with every spell.' },
+    quickwick: { name: 'Quickflash', max: 3, desc: '−12 % to all cooldowns.' },
+    tallowskin: { name: 'Stormhide', max: 3, desc: '+25 max HP and a full heal.' },
+    splitspark: { name: 'Forkspark', max: 2, desc: 'Spark Bolt fires +1 side bolt (60 % damage).' },
+    wildfire: { name: 'Flareburst', max: 2, desc: 'Kindle Nova: +35 % radius, +40 % damage.' },
+    perfectward: { name: 'Perfect Ground', max: 2, desc: 'Ward lasts +0.15 s, parries deal +50 %.' },
     leech: { name: 'Ember Leech', max: 2, desc: 'Each Spark hit on her heals 1 HP.' },
-    featherflame: { name: 'Featherflame', max: 1, desc: 'Jump +0.6 m higher, glide falls 40 % slower.' },
-    keen: { name: 'Keen Flame', max: 3, desc: '+12 % critical chance (crits deal ×2).' },
+    featherflame: { name: 'Featherlight', max: 1, desc: 'Jump +0.6 m higher, glide falls 40 % slower.' },
+    keen: { name: 'Keen Light', max: 3, desc: '+12 % critical chance (crits deal ×2).' },
     secondwind: { name: 'Second Wind', max: 1, desc: 'Once per run, a lethal hit leaves you at 1 HP.' },
     heavyheel: { name: 'Heavy Heel', max: 2, desc: 'Stomps deal +75 % and burn wicklings nearby.' },
     satchel: { name: "Tinker's Satchel", max: 2, desc: '+1 tonic now, +1 tonic capacity, more drops.' }
@@ -341,6 +504,7 @@ export const T = {
 
   // ---- Arena ----
   ARENA_SIZE: 48,
+  // legacy: removed in Task 8 (CHAPEL_*, WALL_*, DOOR_SEGMENT)
   CHAPEL_RADIUS: 20.5, // floor disc (and tide) radius around BOSS_POS
   WALL_RADIUS: 21.5,
   WALL_SEGMENTS: 28,
@@ -351,7 +515,7 @@ export const T = {
   ARENA_ENTRY: { x: 24, y: 0.5, z: 9 }, // Start / Retry teleports here (just inside the door)
   // Candle pillars: angle (degrees, 0 = east, 90 = north) from BOSS_POS at CANDLE_RING, height h.
   CANDLE_RING: 13,
-  CANDLE_RADIUS: 1.5,
+  CANDLE_RADIUS: 1.5, // legacy: removed in Task 8 (CANDLES too)
   CANDLES: [
     { a: 22.5, h: 2.0 },
     { a: 67.5, h: 3.2 },
