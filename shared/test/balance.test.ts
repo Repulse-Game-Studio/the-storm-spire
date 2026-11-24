@@ -1,0 +1,129 @@
+// Balance curve for change set 3 (wisp-only damage). src/balance.ts is a coarse model, not the game; these tests
+// keep the tuning in the intended shape while numbers change. Run alone with: node --test test/balance.test.ts
+//
+// "Typical run" assumptions (RunPlan below):
+//  - the wisp (and the Lance) has a clear line to the eye 70 % of fight time (cover, climbing, dodging);
+//  - 25 % of the wisp's hits on the eye land on the exposed pupil (charge and Overload windows) and always crit;
+//  - 5 moves a minute dodged cleanly (DODGE_XP each; about 2 in 3 of the eye's moves) and 3 parries (1:10, 2:30,
+//    3:50; only once the ward unlocks);
+//  - 2 rune stomps per Overload (3 Overloads → 6 stomps), and the Overload XP;
+//  - the player burns half of every Shardling wave (one wave per 35 s in phases with Shardlings), the wisp paying
+//    their HP out of its eye damage (Piercing Light refunds half of it);
+//  - Beacon Lance released at 75 % charge on cooldown from its unlock, Dawnbreak on cooldown from its unlock;
+//  - every level-up shows a real offer (offerTalents, seeded) and the player takes the wisp talent that adds the
+//    most wisp DPS (any wisp card beats any other card).
+// "No-wisp-talent run": the same, but it never takes a wisp talent: it takes Quickflash, Prismheart, Thunderstep or
+// Perfect Ground when offered (the ones that add damage), else any other non-wisp card, else nothing.
+// Results are averaged over SEEDS offer seeds.
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { T, type TalentId } from '../src/spire/tuning.ts'
+import * as B from '../src/spire/balance.ts'
+
+const SEEDS = 40
+const WEAK = 0.25
+const seeded = (s: number) => () => ((s = (s * 1664525 + 1013904223) % 4294967296) / 4294967296)
+const P = T as unknown as B.SimParams
+const isWisp = (id: TalentId) => T.TALENTS[id].wisp
+
+const bestWisp = (offer: TalentId[], r: B.Ranks, level: number): TalentId | null => {
+  const w = offer.filter(isWisp)
+  if (!w.length) return offer[0] ?? null
+  let best = w[0], gain = -1
+  for (const id of w) {
+    const d = B.wispDps(level, { ...r, [id]: (r[id] ?? 0) + 1 }, T, WEAK)
+    if (d > gain + 1e-9) { gain = d; best = id }
+  }
+  return best
+}
+const DAMAGE_PREF: TalentId[] = ['quickwick', 'prismheart', 'thunderstep', 'perfectward']
+const rank = (id: TalentId) => (DAMAGE_PREF.indexOf(id) < 0 ? 9 : DAMAGE_PREF.indexOf(id))
+const noWisp = (offer: TalentId[]): TalentId | null => offer.filter((id) => !isWisp(id)).sort((a, b) => rank(a) - rank(b))[0] ?? null
+
+const plan = (pick: B.RunPlan['pick'], seed: number): B.RunPlan => ({
+  uptime: 0.7,
+  weakShare: WEAK,
+  parryAt: [70, 150, 230],
+  stompsPerOverload: 2,
+  dodgesPerMinute: 5,
+  shardKillShare: 0.5,
+  shardWaveEvery: 35,
+  lanceCharge: 0.75,
+  pick,
+  rnd: seeded(seed)
+})
+const avg = (a: number[]) => a.reduce((x, y) => x + y, 0) / a.length
+const runs = (pick: B.RunPlan['pick']) => [...Array(SEEDS)].map((_, i) => B.simulateRun(P, plan(pick, i + 1)))
+const typical = runs(bestWisp)
+const bare = runs(noWisp)
+const levelAt = (rs: B.SimResult[], L: number) => avg(rs.map((r) => (Number.isNaN(r.levelAt[L]) ? T.FIGHT_SECONDS : r.levelAt[L])))
+
+test('base wisp: at most 25 % of the old manual Sunspark (9 dmg / 0.45 s = 20 dps)', () => {
+  const base = B.wispDps(1, {}, T, 0) // base crit only, no pupil hits
+  assert.ok(base <= 5, `base wisp ${base.toFixed(2)} dps`)
+  assert.equal(B.wispDamage(1, {}, T), T.WISP_DAMAGE)
+  assert.equal(B.wispInterval(1, {}, T), T.WISP_INTERVAL)
+})
+
+test('wisp formulas: growth per level, Wisp Edge, Wisp Haste, Forkspark, Twin Wisp, the interval floor', () => {
+  const near = (a: number, b: number) => Math.abs(a - b) < 1e-9
+  assert.ok(near(B.wispDamage(3, {}, T), T.WISP_DAMAGE * (1 + 2 * T.WISP_DMG_PER_LEVEL)))
+  assert.ok(near(B.wispDamage(1, { wispedge: 2 }, T), T.WISP_DAMAGE * (1 + 2 * T.WISP_EDGE_DMG)))
+  assert.ok(near(B.wispInterval(3, {}, T), T.WISP_INTERVAL * (1 - T.WISP_INTERVAL_PER_LEVEL) ** 2))
+  assert.ok(near(B.wispInterval(1, { wisphaste: 1 }, T), T.WISP_INTERVAL * (1 - T.WISP_HASTE)))
+  assert.ok(B.wispInterval(8, { wisphaste: 3 }, T) >= T.WISP_MIN_INTERVAL)
+  const base = B.wispDps(1, {}, T)
+  assert.ok(near(B.wispDps(1, { splitspark: 2 }, T), base * (1 + 2 * T.SPLIT_DAMAGE)))
+  assert.ok(near(B.wispDps(1, { twinwisp: 1 }, T), base * (1 + T.TWIN_WISP_DAMAGE)))
+  // Every wisp talent that adds damage adds DPS; levels alone add DPS.
+  for (const id of ['wisphaste', 'wispedge', 'splitspark', 'keen', 'twinwisp'] as TalentId[]) assert.ok(B.wispDps(3, { [id]: 1 }, T) > B.wispDps(3, {}, T), id)
+  assert.ok(B.wispDps(5, {}, T) > B.wispDps(4, {}, T))
+})
+
+test('the picker always offers a wisp talent while one is open', () => {
+  const all = Object.keys(T.TALENTS) as TalentId[]
+  const other = all.filter((id) => !isWisp(id))
+  for (let s = 1; s <= 200; s++) {
+    const rnd = seeded(s)
+    assert.ok(B.offerTalents(all, isWisp, rnd).some(isWisp))
+    const one = [...other, 'siphon' as TalentId] // only one wisp talent left
+    const o = B.offerTalents(one, isWisp, rnd)
+    assert.equal(o.length, 3)
+    assert.ok(o.includes('siphon'))
+    assert.equal(new Set(o).size, 3)
+  }
+  assert.deepEqual(B.offerTalents(other.slice(0, 2), isWisp, seeded(1)).length, 2) // no wisp talent left: no swap
+})
+
+test('typical run: level 2 by ~0:40, level 4 by ~2:00, level 6 by ~3:30', () => {
+  const l2 = levelAt(typical, 2), l4 = levelAt(typical, 4), l6 = levelAt(typical, 6)
+  assert.ok(l2 <= 50, `level 2 at ${l2.toFixed(0)} s`)
+  assert.ok(l4 >= 100 && l4 <= 140, `level 4 at ${l4.toFixed(0)} s`)
+  assert.ok(l6 >= 190 && l6 <= 240, `level 6 at ${l6.toFixed(0)} s`)
+})
+
+test('typical run: the eye dies around 4:00-4:45', () => {
+  const kills = typical.map((r) => r.killAt)
+  const killed = kills.filter((k): k is number => k !== null)
+  assert.ok(killed.length >= SEEDS * 0.85, `only ${killed.length}/${SEEDS} typical runs kill it`)
+  const mean = avg(killed)
+  assert.ok(mean >= 235 && mean <= 285, `mean kill at ${mean.toFixed(0)} s`)
+  assert.ok(Math.min(...killed) >= 180, `a typical run killed it at ${Math.min(...killed).toFixed(0)} s`)
+})
+
+test('a run that never takes a wisp talent can NOT kill it before 5:00 (it lands at 60-80 % of its HP)', () => {
+  assert.ok(bare.every((r) => r.killAt === null), 'a no-wisp-talent run killed the eye')
+  assert.ok(bare.every((r) => r.picks.every((id) => !isWisp(id))))
+  const dealt = avg(bare.map((r) => 1 - r.bossHp / T.BOSS_HP))
+  assert.ok(dealt >= 0.6 && dealt <= 0.8, `no-wisp-talent runs dealt ${(dealt * 100).toFixed(0)} %`)
+})
+
+test('the base wisp clears a phase\'s Shardling wave in reasonable time (≤ 15 s, no talents)', () => {
+  // Phase 2 is fought at about level 3, phase 3 at 4, phase 4 at 5 (no-wisp-talent run, the slowest).
+  const levels = [0, 3, 4, 5]
+  T.STORM_PHASES.forEach((ph, i) => {
+    if (ph.shards <= 0) return
+    const s = B.waveSeconds(levels[i], {}, T, ph.shards, ph.shardHp)
+    assert.ok(s <= 15, `phase ${i + 1}: ${ph.shards} × ${ph.shardHp} HP takes ${s.toFixed(1)} s`)
+  })
+})

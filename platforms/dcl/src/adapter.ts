@@ -1,5 +1,6 @@
 import {
   Animator,
+  AvatarMask,
   ColliderLayer,
   engine,
   EnvironmentFog,
@@ -20,12 +21,14 @@ import {
   type Entity
 } from '@dcl/sdk/ecs'
 import { Color3, Color4 } from '@dcl/sdk/math'
-import { movePlayerTo } from '~system/RestrictedActions'
+import { movePlayerTo, stopEmote, triggerSceneEmote } from '~system/RestrictedActions'
+import { ASSET_ROOT } from './paths'
 import { forwardFromYawDeg, resolveAnimationOptions, yawDegFromQuat } from '@shared'
 import type {
   Action,
   AnimationOptions,
   ClickOptions,
+  PlayerEmoteOptions,
   EntityId,
   EnvironmentSpec,
   HexColor,
@@ -39,7 +42,6 @@ import type {
 } from '@shared'
 
 /** Shared assets are copied here by tools/sync-dcl.mjs. */
-const ASSET_ROOT = 'assets/shared/'
 const asset = (path: string) => ASSET_ROOT + path
 
 // EntityId is just the Decentraland entity number, typed so shared code can't misuse it.
@@ -148,24 +150,27 @@ export const dclPlatform: Platform = {
 
   spawnPrimitive(shape: PrimitiveShape, t: TransformSpec, mat: MaterialSpec, opts?: SpawnOptions) {
     const e = create(t)
+    const visible = opts?.visible !== false
+    const collider = opts?.collider !== false
     switch (shape) {
       case 'box':
-        MeshRenderer.setBox(e)
-        if (opts?.collider !== false) MeshCollider.setBox(e)
+        if (visible) MeshRenderer.setBox(e)
+        if (collider) MeshCollider.setBox(e)
         break
       case 'sphere':
-        MeshRenderer.setSphere(e)
-        if (opts?.collider !== false) MeshCollider.setSphere(e)
+        if (visible) MeshRenderer.setSphere(e)
+        if (collider) MeshCollider.setSphere(e)
         break
       case 'cylinder':
-        MeshRenderer.setCylinder(e)
-        if (opts?.collider !== false) MeshCollider.setCylinder(e)
+        if (visible) MeshRenderer.setCylinder(e)
+        if (collider) MeshCollider.setCylinder(e)
         break
       case 'plane':
-        MeshRenderer.setPlane(e)
-        if (opts?.collider !== false) MeshCollider.setPlane(e)
+        if (visible) MeshRenderer.setPlane(e)
+        if (collider) MeshCollider.setPlane(e)
         break
     }
+    if (!visible) return toId(e)
     Material.setPbrMaterial(e, {
       albedoColor: mat.color ? rgba(mat.color) : Color4.White(),
       texture: mat.texture ? Material.Texture.Common({ src: asset(mat.texture) }) : undefined,
@@ -316,7 +321,7 @@ export const dclPlatform: Platform = {
   },
 
   movePlayerTo(to: Vec3, durationSec: number) {
-    // Keep the avatar facing the way it faces now (a back-dodge shouldn't turn it around).
+    // Keep the avatar facing the way it faces now (moving backwards shouldn't turn it around).
     const t = Transform.getOrNull(engine.PlayerEntity)
     const f = forwardFromYawDeg(t ? yawDegFromQuat(t.rotation) : 0)
     void movePlayerTo({
@@ -332,6 +337,18 @@ export const dclPlatform: Platform = {
       y: velocity.y * IMPULSE_PER_MPS,
       z: velocity.z * IMPULSE_PER_MPS
     })
+  },
+
+  playPlayerEmote(path: string, opts?: PlayerEmoteOptions) {
+    void triggerSceneEmote({
+      src: asset(path),
+      loop: opts?.loop ?? false,
+      mask: opts?.upperBody ? AvatarMask.AM_UPPER_BODY : undefined
+    })
+  },
+
+  stopPlayerEmote() {
+    void stopEmote({})
   },
 
   setMovementLocked(locked: boolean) {

@@ -123,7 +123,7 @@ export function createWebPlatform(scene: Scene, dom: HTMLElement, getPlayer: () 
     if (a) held.delete(a)
   })
   addEventListener('blur', () => held.clear())
-  // Left mouse only counts while playing, so the click that captures the mouse isn't an attack.
+  // Left mouse only counts while playing, so the click that captures the mouse doesn't count as an action.
   dom.addEventListener('mousedown', (e) => {
     if (e.button === 0 && getPlayer()?.locked) press('pointer')
   })
@@ -234,7 +234,9 @@ export function createWebPlatform(scene: Scene, dom: HTMLElement, getPlayer: () 
         side: shape === 'plane' ? DoubleSide : undefined
       })
       const mesh = new Mesh(GEOMETRY[shape], material)
-      mesh.castShadow = true
+      // Invisible meshes still raycast, so they work as hidden colliders.
+      mesh.visible = opts?.visible !== false
+      mesh.castShadow = mesh.visible
       mesh.receiveShadow = true
       if (opts?.collider !== false) colliders.push(mesh)
       return register(mesh, t)
@@ -254,7 +256,7 @@ export function createWebPlatform(scene: Scene, dom: HTMLElement, getPlayer: () 
           const model = cloneSkinned(gltf.scene)
           applyYawFix(model)
           model.traverse((o) => {
-            // See-through materials (e.g. telegraph markers) shouldn't throw solid shadows.
+            // See-through materials (e.g. ground markers) shouldn't throw solid shadows.
             const m = (o as Mesh).material as MeshStandardMaterial | undefined
             o.castShadow = !m?.transparent
             o.receiveShadow = true
@@ -383,6 +385,10 @@ export function createWebPlatform(scene: Scene, dom: HTMLElement, getPlayer: () 
     pushPlayer(velocity: Vec3) {
       getPlayer()?.push(toThreeVec(velocity))
     },
+
+    // No-op until the web stand-in avatar (T2.5) can play the same clips.
+    playPlayerEmote() {},
+    stopPlayerEmote() {},
 
     setMovementLocked(locked: boolean) {
       const player = getPlayer()

@@ -1,0 +1,425 @@
+// EVERY tuning number for The Storm Spire lives here (level positions live in layout.ts). Shared by both builds.
+// Scene: 6×6 parcels (96 m × 96 m), height limit log2(37) × 20 ≈ 104 m. Nothing goes above 81 m.
+// Impulse/force units are client units we haven't measured yet. The debug "Push" knob scales all
+// of them live (lib.ts `tuning.push`). Difficulty comes from patterns and timing, not force.
+// No runtime imports: `node --test` loads this file directly.
+
+export type StormAttack = 'bolts' | 'orb' | 'clap' | 'sweep' | 'shards' | 'skyfall'
+export type ClapPattern = 'single' | 'double' | 'cascade' | 'tall'
+export type StormPhase = {
+  name: string
+  hpFrom: number // phase starts when the Sentinel's HP falls to this fraction (1 = full)
+  tier: number // the tier (0..3) this phase is fought on
+  gap: number // seconds between the end of one attack and the start of the next cast
+  bag: StormAttack[][] // shuffled bag of moves; a move with 2 kinds starts both at once
+  forks: 0 | 1 | 2 // extra side bolts per bolt volley
+  trailing: boolean // a trailing bolt follows the aimed one
+  orbs: number // orbs per throw
+  claps: ClapPattern[] // clap patterns this phase may use
+  shards: number // Shardlings per spawn
+  shardHp: number
+  shardSpeed: number // m/s
+  sweepSpeed: number // degrees per second
+  sweepBeams: 1 | 2
+  gustEvery: number // seconds between gusts (0 = no gusts)
+  chargeMul: number // multiplies every telegraph and cast time (never below TELEGRAPH_MIN)
+  blurb: string
+}
+
+/** The player's active abilities. Sunspark isn't one: the wisp fires it on its own (see WISP_*). */
+export type AbilityId = 'ward' | 'lance' | 'dash' | 'sunflare' | 'tonic'
+
+export type AbilityDef = {
+  name: string
+  key: string // shown on the HUD slot
+  unlock: number // player level that unlocks it
+  cd: number // base cooldown in seconds (× the player's cooldown multiplier)
+  desc: string
+}
+
+export type TalentId =
+  // wisp talents
+  | 'wisphaste'
+  | 'wispedge'
+  | 'splitspark'
+  | 'keen'
+  | 'piercing'
+  | 'twinwisp'
+  | 'siphon'
+  // the rest
+  | 'quickwick'
+  | 'tallowskin'
+  | 'perfectward'
+  | 'prismheart'
+  | 'featherflame'
+  | 'secondwind'
+  | 'thunderstep'
+  | 'satchel'
+
+/** `wisp`: powers the wisp (every level-up offers at least one while any is still pickable). */
+export type TalentDef = { name: string; max: number; desc: string; wisp: boolean }
+
+export const T = {
+  // ---- Fight timer ----
+  FIGHT_SECONDS: 300, // 5:00. At 0:00 the storm breaks: an unblockable Skyfall kills you.
+  DEBUG_SKIP_TO: 30,
+  FIRST_ATTACK_DELAY: 5, // a beat to look around before the first move
+  OPENING_MOVES: [['bolts'], ['orb']] as StormAttack[][], // phase 1 always opens with these (dodge the disc, then the orb), the rest shuffled
+  LAST_TICKS: 10, // a tick sound every second for the last 10 s
+
+  // ---- The Sentinel ----
+  BOSS_HP: 3400,
+  BOSS_FLASH_SECONDS: 0.09,
+
+  // ---- Phases (by Sentinel HP). The phase index never goes back down. ----
+  STORM_PHASES: [
+    {
+      name: 'Overcast', hpFrom: 1, tier: 0, gap: 3.6,
+      bag: [['bolts'], ['orb'], ['bolts'], ['clap'], ['bolts'], ['orb']],
+      forks: 0, trailing: false, orbs: 1, claps: ['single'],
+      shards: 0, shardHp: 0, shardSpeed: 0, sweepSpeed: 80, sweepBeams: 1, gustEvery: 0, chargeMul: 1,
+      blurb: 'Read the cast bar. Step off the red discs, sidestep the orb, jump the clap.'
+    },
+    {
+      name: 'Squall', hpFrom: 0.75, tier: 1, gap: 3.2,
+      bag: [['bolts'], ['orb'], ['clap'], ['bolts'], ['orb'], ['sweep'], ['bolts'], ['shards'], ['bolts', 'shards']],
+      forks: 1, trailing: false, orbs: 2, claps: ['single', 'double'],
+      shards: 3, shardHp: 12, shardSpeed: 3.2, sweepSpeed: 80, sweepBeams: 1, gustEvery: 17, chargeMul: 0.95,
+      blurb: 'Beams sweep the ring: jump them. Your wisp burns the Shardlings near you. Gusts push you.'
+    },
+    {
+      name: 'Tempest', hpFrom: 0.5, tier: 2, gap: 2.8,
+      bag: [['skyfall'], ['bolts'], ['clap'], ['bolts'], ['sweep'], ['shards'], ['orb', 'clap'], ['skyfall'], ['bolts', 'orb']],
+      forks: 2, trailing: false, orbs: 2, claps: ['double', 'cascade', 'tall'],
+      shards: 4, shardHp: 15, shardSpeed: 3.4, sweepSpeed: 90, sweepBeams: 1, gustEvery: 14, chargeMul: 0.9,
+      blurb: 'Skyfall: get under an arch. Claps cascade; the tall one needs a high jump.'
+    },
+    {
+      name: 'Eye of the Storm', hpFrom: 0.25, tier: 3, gap: 2.4,
+      bag: [['skyfall'], ['bolts'], ['sweep', 'clap'], ['bolts', 'orb'], ['orb', 'shards'], ['bolts', 'clap'], ['sweep']],
+      forks: 2, trailing: true, orbs: 2, claps: ['double', 'cascade', 'tall'],
+      shards: 5, shardHp: 16, shardSpeed: 3.8, sweepSpeed: 105, sweepBeams: 2, gustEvery: 12, chargeMul: 0.85,
+      blurb: 'The Crown, face to face with the eye. Everything at once. Finish it!'
+    }
+  ] as StormPhase[],
+  PHASE_GRACE: 2.5, // no new attacks this long after you arrive on a new phase's tier (banner time)
+
+  // ---- Cast bar: every move is announced first. The HUD shows its name, what to do and a bar that fills; each
+  // attack's own telegraph (disc, pillar, ghost beam, white sky) starts so that it fires the moment the bar is full.
+  // Seconds at phase 1, × the phase's chargeMul, never shorter than the attack's own telegraph. A move with two
+  // attacks casts as long as the longer one, and both fire together.
+  CAST_SECONDS: { bolts: 2.4, orb: 2.8, clap: 2.8, sweep: 3.0, shards: 2.4, skyfall: 3.8 } as Record<StormAttack, number>,
+  DODGE_XP: 12, // a move you come through without being hit (Shardlings and gusts don't count)
+  CAST_LIVE_MIN: 1.2, // after it fires, the bar stays up ("NOW") at least this long, and while the attack is still running
+  PHASE_BANNER_SECONDS: 3,
+  TELEGRAPH_MIN: 0.8, // no telegraph is ever shorter than this, whatever chargeMul says
+
+  // ---- The eye (the Sentinel): always over the arena centre, it only moves up and down ----
+  EYE_RADIUS: 2,
+  EYE_CORE_RADIUS: 0.7,
+  EYE_ABOVE: 10, // hovers this far above the fight tier's surface (Crown 40 + 10 = 50 m, under the 81 m ceiling)
+  EYE_RISE_SECONDS: 2.5, // rise to the next tier when a new phase starts (after an Overload)
+  OVERLOAD_HOVER: 3.5, // during an Overload the eye sinks to tier y + this (closer for the wisp and the Lance)
+
+  // ---- Phase break: Overload ----
+  OVERLOAD_SECONDS: 6.5, // stalled, dim, no attacks; it takes OVERLOAD_DAMAGE_MUL damage
+  OVERLOAD_DAMAGE_MUL: 1.5,
+  OVERLOAD_RUNES: 3, // storm runes that light up for stomping
+  OVERLOAD_XP: 50,
+
+  // ---- Attack: bolts (ported from Stormglass) ----
+  CHARGE_START: 1.8, // the red disc fills this long at 5:00 …
+  CHARGE_END: 1.1, // … down to this at 0:00 (× the phase's chargeMul)
+  CHARGE_MIN: 0.9,
+  LEAD_FACTOR: 1.0,
+  MAX_LEAD_SPEED: 12,
+  FORK_SPREAD: 5,
+  FORK_STAGGER: 0.45,
+  TRAIL_DELAY: 0.9,
+  TRAIL_MIN_GAP: 4.5,
+  STRIKE_RADIUS: 2.2,
+  STRIKE_SCENE_MARGIN: 1, // strike discs stay this far inside the scene edge (out-of-bounds entities are culled)
+  DODGE_HEIGHT: 1,
+  TELEGRAPH_FLASH: 0.4,
+  BOLT_DAMAGE: 18,
+  BOLT_KNOCK: 6, // knockback impulse of a bolt strike (× Push via hurtPlayer)
+  VELOCITY_WINDOW: 0.3, // Stormglass: seconds of feet history for the bolt lead estimate
+  BOLT_JAG: 1.2, // Stormglass: metres a bolt's joints wander
+  BOLT_SHOW_SECONDS: 0.3,
+
+  // ---- Attack: Storm Orb ----
+  ORB_WINDUP: 0.9,
+  ORB_FOLLOW_WINDUP: 0.35, // wind-up of the 2nd+ orb of a throw (the first carries the telegraph)
+  ORB_SPEED: 11,
+  ORB_TURN_DEG: 12, // homing, degrees per second. Running sideways beats it; a small step does not.
+  ORB_STAGGER: 0.55,
+  ORB_HIT_RADIUS: 1.1,
+  ORB_SPLASH_RADIUS: 1.6,
+  ORB_SPLASH_HEIGHT: 1.5, // a floor splash only hurts within this height (not through the pad above you)
+  ORB_DAMAGE: 22,
+  ORB_KNOCK: 8,
+  ORB_MAX_TRAVEL: 65,
+  ORB_SIZE: 0.9,
+
+  // ---- Parry (Grounding Ward, F) ----
+  WARD_WINDOW: 0.45, // seconds the ward is up after pressing F
+  PARRY_RADIUS: 2.4, // an orb this close while the ward is up is sent back
+  PARRY_DAMAGE: 25, // parried orb damage (× spell damage multiplier)
+  PARRY_SPEED: 24,
+  PARRY_STAGGER: 1.2, // the Sentinel's next attack is delayed this long
+  PARRY_XP: 15,
+  WARD_BLOCK: 0.5, // any other hit taken while the ward is up deals this fraction
+
+  // ---- Attack: Thunderclap (shockwave rings) ----
+  CLAP_WARN: 1.5,
+  CLAP_SPEED: 8,
+  CLAP_MAX_R: 33,
+  CLAP_START_R: 0.3, // a ring starts at this radius
+  CLAP_HALF_WIDTH: 0.6,
+  CLAP_CLEAR: 0.8, // feet this far above the surface = jumped it
+  CLAP_TALL_CLEAR: 1.7, // the tall clap needs this much
+  CLAP_GAP: 1.0, // second ring follows this much later
+  CLAP_CASCADE: 3, // rings in a cascade
+  CLAP_CASCADE_STEP: 0.6, // seconds between cascade rings
+  CLAP_CENTRE_DIST: 3, // single/double/tall rings start this far from you, towards the arena centre
+  CLAP_PILLAR_HEIGHT: 8, // the pillar of light that marks where a ring starts
+  CLAP_DAMAGE: 22,
+  CLAP_KNOCK: 8, // knockback impulse of a ring hit
+  CLAP_RUNES: 2, // runes that appear after a clap
+  RING_SEGMENTS: 40,
+
+  // ---- Attack: Prism Sweep (the beam runs from the tier's inner edge to its outer edge) ----
+  SWEEP_WARN: 1.7, // ghost beam on the start angle + arrow (× chargeMul)
+  SWEEP_ARC: 360, // degrees each beam travels
+  SWEEP_HEIGHT: 0.55, // beam centre height above the tier
+  SWEEP_THICK: 0.7,
+  SWEEP_CLEAR: 0.9, // feet this far above the surface = jumped it
+  SWEEP_DAMAGE: 25,
+  SWEEP_KNOCK: 10,
+  SWEEP_LEAD_SECONDS: 1.3, // the beam starts this much travel behind you …
+  SWEEP_LEAD_DEG: [70, 150] as [number, number], // … clamped to this many degrees
+  SWEEP_RANGE_SLACK: 0.3, // radial slack on the beam's reach (m)
+  SWEEP_TIER_EPS: 0.3, // the surface under you must be within this of the fight tier
+  SWEEP_REVERSE_WARN: 0.9, // Lighthouse: brake to a stop before reversing
+  SWEEP_REVERSE_RAMP: 0.6, // Lighthouse: back to full speed after
+  SWEEP_REVERSE_EVERY: [1.6, 3.2] as [number, number], // random seconds between reversals
+
+  // ---- Attack: Skyfall ----
+  SKYFALL_WARN: 3,
+  SKYFALL_DAMAGE: 45,
+  SKYFALL_KNOCK: 10,
+  SKYFALL_SKY_Y: 70, // the white sky plate (below the 81 m ceiling)
+
+  // ---- Gust (ported from Stormglass) ----
+  GUST_WARN: 2.2,
+  GUST_SECONDS: 3,
+  GUST_FORCE: 14,
+  GUST_JITTER: 0.25, // ± fraction of randomness on the gap between gusts
+
+  // ---- Shardlings (adds) ----
+  SHARD_FALLBACK: 1, // phase whose shard numbers the debug button uses in phase 1 (which has none)
+  SHARD_POOL: 8, // at most this many alive
+  SHARD_FUSE_RANGE: 1.9, // horizontal distance at which a Shardling starts to burst …
+  SHARD_FUSE_HEIGHT: 2.5, // … if you're within this height of it
+  SHARD_FUSE: 1.0, // seconds of fuse (it stops, glows red, chimes)
+  SHARD_BLAST_RADIUS: 2.4,
+  SHARD_BLAST_MAX_FEET: 1.6, // feet this far above the Shardling's surface are out of reach
+  SHARD_DAMAGE: 15,
+  SHARD_KNOCK: 7,
+  SHARD_HIT_RADIUS: 0.85, // projectile radius against a Shardling
+  SHARD_XP: 14,
+  SHARD_EMERGE: 0.7, // seconds to rise out of the stone
+  SHARD_SPAWN_CLEAR: 4, // they don't rise closer than this to you (a few re-rolls)
+  SHARD_STEP_EPS: 0.5, // a step may change the surface height by at most this, so they can't leave the pads
+
+  // ---- Loot: storm tonic vials (dropped by Shardlings) ----
+  TONIC_DROP_CHANCE: 0.3,
+  TONIC_START: 1,
+  TONIC_MAX: 3,
+  TONIC_HEAL: 0.35, // fraction of max HP
+  TONIC_OVERFLOW_HEAL: 15, // picking one up when full heals this instead
+  TONIC_PICKUP_RADIUS: 1.4,
+  TONIC_LIFETIME: 20,
+  TONIC_POOL: 4,
+
+  // ---- Climb ----
+  CHARGE_DELAY: 8, // seconds after a tier is charged before it starts to burn
+  ARRIVE_LIMIT: 8, // seconds you have to reach the fight tier
+  CHARGE_TICK: 0.5,
+  CHARGE_TICK_DAMAGE: 5,
+  CHARGE_SLOW: { walkSpeed: 1.2, jogSpeed: 2.2, runSpeed: 3.2 }, // AvatarLocomotionSettings on charged stone
+  WASH_Y: 1, // falling below this above a lower tier triggers a wash-back
+  WASH_DAMAGE: 15,
+  WASH_COOLDOWN: 3, // seconds between wash-backs (the teleport is async)
+  // Tier vents: Stormglass had 12 / 30 for 8 m lifts; tiers are now 12 m apart (14 m columns), so ×1.5 as a first guess.
+  VENT_IMPULSE: 18, // scaled by Push
+  VENT_FORCE: 45, // scaled by Push
+  // The base-camp vent (1.3 m up to the Terrace at 4 m) keeps the old strength.
+  APPROACH_VENT_IMPULSE: 12, // scaled by Push
+  APPROACH_VENT_FORCE: 30, // scaled by Push
+
+  // ---- Runes (stomp weak points) ----
+  RUNE_RADIUS: 1.5,
+  RUNE_SECONDS: 7, // they fade after this long
+  RUNE_DAMAGE: 20, // per stomp (× spell damage multiplier × Thunderstep)
+  RUNE_XP: 25,
+  STOMP_MIN_DROP: 0.9, // you must land from at least this high above the rune
+  GROUND_EPS: 0.25, // feet within this of a surface = grounded
+
+  // ---- Player ----
+  PLAYER_HP: 100,
+  HP_PER_LEVEL: 12,
+  DMG_PER_LEVEL: 0.03, // +3 % spell damage per level (Lance, Dawnbreak, parries, stomps; NOT the wisp)
+  CD_PER_LEVEL: 0.02, // −2 % cooldowns per level
+  LEVEL_HEAL: 0.25, // heal this fraction of max HP on level-up
+  CRIT_BASE: 0.05,
+  CRIT_MUL: 2,
+  HIT_IFRAMES: 0.6,
+  HURT_FLASH_SECONDS: 0.4,
+
+  // ---- XP curve: XP needed to go from level i+1 to i+2. Max level = length + 1. ----
+  // Levels 2-4 as before; 5+ stretched (change set 3) so the wisp's late snowball doesn't max you out by 3:00.
+  // Checked by test/balance.test.ts: level 2 by ~0:40, 4 by ~2:00, 6 by ~3:30 in a typical run.
+  XP_TO_NEXT: [60, 90, 120, 290, 350, 420, 500],
+  XP_PER_DAMAGE: 0.15, // XP per damage dealt to the Sentinel
+  PICK_SECONDS: 12, // the talent picker auto-picks the first card after this (time is frozen)
+
+  // ---- Abilities ----
+  ABILITIES: {
+    tonic: { name: 'Storm Tonic', key: '4', unlock: 1, cd: 1.5, desc: 'Drink: heal 35 %.' },
+    ward: { name: 'Grounding Ward', key: 'F', unlock: 2, cd: 5, desc: 'Parry a Storm Orb back into the eye.' },
+    lance: { name: 'Beacon Lance', key: '1', unlock: 3, cd: 16, desc: 'Hold to charge, release to pierce.' },
+    dash: { name: 'Gale Dash', key: '2', unlock: 4, cd: 6, desc: 'Dash where you look, untouchable.' },
+    sunflare: { name: 'Dawnbreak', key: '3', unlock: 6, cd: 45, desc: 'Drop a sun on the eye. Burns every Shardling.' }
+  } as Record<AbilityId, AbilityDef>,
+  ABILITY_ORDER: ['ward', 'lance', 'dash', 'sunflare', 'tonic'] as AbilityId[],
+
+  // Sunspark bolts (fired only by the wisp; its damage and rate are WISP_* below)
+  SPARK_SPEED: 34,
+  SPARK_RANGE: 60,
+  SPARK_SIZE: 0.32,
+  SPARK_TURN_DEG: 720, // homing toward the wisp's target
+  SPLIT_SPREAD_DEG: 7, // Forkspark side bolts leave at ± this angle
+  SPLIT_DAMAGE: 0.5, // … and deal this fraction
+
+  LANCE_MIN_CHARGE: 0.25, // releasing earlier than this fizzles (no cooldown spent)
+  LANCE_MAX_CHARGE: 1.4,
+  LANCE_DAMAGE: [10, 40] as [number, number], // at min … max charge (× spell damage multiplier)
+  LANCE_RANGE: 58,
+  LANCE_WIDTH: 1.2, // Shardlings within this of the beam are pierced
+  LANCE_AUTO_RELEASE: 3, // holding longer than this fires anyway
+
+  DASH_IMPULSE: 14, // horizontal impulse along the camera (× Push)
+  DASH_UP: 3, // plus a small lift (× Push)
+  DASH_IFRAMES: 0.45,
+
+  SUNFLARE_WINDUP: 0.8,
+  SUNFLARE_DAMAGE: 120,
+  SUNFLARE_ADD_DAMAGE: 80,
+  SUNFLARE_FROM: 14, // the sun falls from this far above the eye
+
+  // ---- Aim (Beacon Lance and Gale Dash) ----
+  AIM_ASSIST_DEG: 14, // the Lance snaps onto the eye within this angle of the crosshair
+  AIM_DISTANCE: 32, // shots leave the muzzle towards the point this far along the camera ray (fixes 3rd-person parallax)
+  AIM_FALLBACK: 'camera' as 'camera' | 'avatar', // initial aim source; avatar is used if the camera has no Transform
+  MUZZLE_UP: 0.25, // projectiles leave from the chest, this much higher …
+  MUZZLE_FORWARD: 0.8, // … and this far forward
+
+  // ---- The wisp (companion turret): your ONLY Sunspark. Weak at first; levels and wisp talents make it strong ----
+  // It fires on its own every WISP_INTERVAL during the fight (debug "Wisp: off" stops it). The generic per-level
+  // spell damage (DMG_PER_LEVEL) does NOT apply to it: it grows only by WISP_DMG_PER_LEVEL / WISP_INTERVAL_PER_LEVEL
+  // and its talents. Formulas: src/balance.ts (wispDamage, wispInterval, wispDps).
+  WISP_DAMAGE: 4, // per main bolt at level 1
+  WISP_INTERVAL: 1.0, // seconds between shots at level 1
+  WISP_MIN_INTERVAL: 0.25,
+  WISP_DMG_PER_LEVEL: 0.1, // +10 % damage per level above 1
+  WISP_INTERVAL_PER_LEVEL: 0.03, // −3 % interval per level above 1 (compounding)
+  WISP_EDGE_DMG: 0.35, // Wisp Edge: +35 % damage per rank
+  WISP_HASTE: 0.15, // Wisp Haste: −15 % interval per rank
+  TWIN_WISP_DAMAGE: 0.5, // Twin Wisp: the second wisp deals this fraction
+  SIPHON_HEAL: 1, // Soul Siphon: HP per wisp hit on the eye, per rank
+  TWIN_OFFSET: { right: -0.9, up: 1.5, back: 0.3 }, // the twin floats on your left shoulder
+  COMPANION_OFFSET: { right: 0.9, up: 1.5, back: 0.3 }, // from the avatar's feet, relative to its facing (shoulder height)
+  COMPANION_FOLLOW: 6, // follow sharpness (1/s): higher = tighter, lower = trails further behind
+  COMPANION_BOB: { amp: 0.12, hz: 0.6 }, // gentle up-down bob (m, cycles per second)
+  COMPANION_SNAP: 8, // further than this from where it wants to be (a teleport) it jumps there
+  COMPANION_ADD_RANGE: 10, // a Shardling within this of you (horizontal) is shot before the eye
+
+  // ---- Talents (one pick of 3 on every level-up) ----
+  TALENTS: {
+    wisphaste: { name: 'Wisp Haste', max: 3, desc: 'The wisp fires 15 % faster.', wisp: true },
+    wispedge: { name: 'Wisp Edge', max: 3, desc: '+35 % wisp damage.', wisp: true },
+    splitspark: { name: 'Forkspark', max: 2, desc: 'The wisp fires +1 side bolt (50 % damage).', wisp: true },
+    keen: { name: 'Keen Light', max: 3, desc: '+12 % critical chance (crits deal ×2).', wisp: true },
+    piercing: { name: 'Piercing Light', max: 1, desc: 'Wisp bolts pierce Shardlings and fly on to the eye.', wisp: true },
+    twinwisp: { name: 'Twin Wisp', max: 1, desc: 'A second wisp on your left shoulder (50 % damage).', wisp: true },
+    siphon: { name: 'Soul Siphon', max: 2, desc: 'Every wisp hit on the eye heals 1 HP.', wisp: true },
+    quickwick: { name: 'Quickflash', max: 3, desc: '−12 % to all cooldowns.', wisp: false },
+    tallowskin: { name: 'Stormhide', max: 3, desc: '+25 max HP and a full heal.', wisp: false },
+    perfectward: { name: 'Perfect Ground', max: 2, desc: 'Ward lasts +0.15 s, parries deal +50 %.', wisp: false },
+    prismheart: { name: 'Prismheart', max: 2, desc: 'Parries deal +40 % and heal 10 HP.', wisp: false },
+    featherflame: { name: 'Featherlight', max: 1, desc: 'Jump +0.6 m higher, glide falls 40 % slower.', wisp: false },
+    secondwind: { name: 'Second Wind', max: 1, desc: 'Once per run, a lethal hit leaves you at 1 HP.', wisp: false },
+    thunderstep: { name: 'Thunderstep', max: 2, desc: 'Rune stomps deal +75 % and send a ring that burns Shardlings within 6 m.', wisp: false },
+    satchel: { name: "Tinker's Satchel", max: 2, desc: '+1 tonic now, +1 tonic capacity, more drops.', wisp: false }
+  } as Record<TalentId, TalentDef>,
+  QUICKWICK_CD: 0.12,
+  TALLOWSKIN_HP: 25,
+  PERFECTWARD_WINDOW: 0.15,
+  PERFECTWARD_DMG: 0.5,
+  PRISMHEART_DMG: 0.4,
+  PRISMHEART_HEAL: 10,
+  KEEN_CRIT: 0.12,
+  SECONDWIND_IFRAMES: 1.5,
+  THUNDERSTEP_DMG: 0.75,
+  THUNDERSTEP_RADIUS: 6,
+  THUNDERSTEP_ADD_DAMAGE: 40,
+  SATCHEL_DROP: 0.15,
+
+  // ---- Movement (AvatarLocomotionSettings for the whole scene) ----
+  LOCOMOTION: { jumpHeight: 1.8, runJumpHeight: 2.2, doubleJumpHeight: 2.0, glidingSpeed: 9, glidingFallingSpeed: 1.8 },
+  FEATHER_JUMP: 0.6,
+  FEATHER_GLIDE_FALL: 0.6, // × glidingFallingSpeed
+
+  // ---- Effects (pooled primitive particles) ----
+  FX_EMBERS: 28, // pool sizes
+  FX_GLASS: 16,
+  FX_SHARDS: 14,
+  FX_NUMBERS: 14, // floating damage numbers
+  NUMBER_RISE: 1.6,
+  NUMBER_SECONDS: 0.85,
+  FADE_SECONDS: 0.9,
+  END_SCREEN_DELAY: 1.8,
+
+  // ---- Onboarding / HUD timing (strings live in onboarding.ts) ----
+  TITLE_CARD_SECONDS: 6, // the arrival card (fades; dismissed early when you walk up the trail)
+  TITLE_DISMISS_Z: 2.5, // … i.e. once your feet are this far north of the spawn point
+  HINT_ROTATE_SECONDS: 6, // the objective line's secondary hint rotates this often
+  WISP_BLOCKED_HINT: 2, // the wisp has had nothing in the clear for this long → "Out of sight?" hint
+  LOW_HP_HINT: 0.35, // below this HP fraction (with a tonic left) → the tonic hint
+  NEW_ABILITY_SECONDS: 4, // a newly unlocked ability's slot pulses "NEW" this long
+  TOAST_SECONDS: 5, // the unlock toast
+
+  // ---- Player height ----
+  // Every height check (grounded, on a tier, jumped a ring, charged stone) needs the feet: the PlayerEntity
+  // transform minus this offset. The repo adapter guesses 0.88 m (chest); if that's wrong the tier under you isn't
+  // found and the clap and the charged stone never hit. So the scene measures it (FEET_CAL_*).
+  FEET_OFFSET: 0.88, // the starting guess; the scene measures the real one (below)
+  // Self-calibration (level.ts updateFeetCalibration): standing still on a pad for FEET_CAL_SECONDS, the chest's
+  // height above it is the offset. Two readings in a row must agree within FEET_CAL_AGREE; after that it only takes
+  // small corrections (within FEET_CAL_DRIFT), so a shelter roof can't throw it off. The debug Feet −/+ turns it off.
+  FEET_CAL_SECONDS: 0.5,
+  FEET_CAL_STILL: 0.01, // m: the chest moved less than this = standing still
+  FEET_CAL_RANGE: [-0.2, 1.9] as [number, number],
+  FEET_CAL_AGREE: 0.05,
+  FEET_CAL_DRIFT: 0.3
+}
+
+/** Grade thresholds on the end screen (score out of 100). */
+export const GRADES: [string, number][] = [
+  ['S', 90],
+  ['A', 75],
+  ['B', 60],
+  ['C', 45],
+  ['D', 0]
+]

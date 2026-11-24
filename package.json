@@ -2,9 +2,9 @@
   "name": "dcl-threejs-game",
   "private": true,
   "type": "module",
-  "description": "One game, two targets: a Decentraland SDK7 scene and a standalone three.js web game, sharing mechanics and assets.",
+  "description": "The Storm Spire: a boss-fight game for a Decentraland game jam, built as a Decentraland SDK7 scene with a standalone three.js web build sharing its rules, layout and assets.",
   "engines": {
-    "node": ">=20"
+    "node": ">=22.18"
   },
   "scripts": {
     "setup": "npm install && npm --prefix platforms/dcl install && npm --prefix platforms/web install",
@@ -16,17 +16,15 @@
     "build:dcl": "npm --prefix platforms/dcl run build",
     "build:web": "npm --prefix platforms/web run build",
     "typecheck": "tsc -p shared && npm --prefix platforms/web run typecheck && npm run build:dcl",
+    "test": "node --test shared/test/*.test.ts",
     "sync:dcl": "node tools/sync-dcl.mjs",
     "assets:placeholders": "node tools/generate-placeholder-assets.mjs",
-    "assets:harbinger": "node tools/build-harbinger.mjs",
-    "assets:emotes": "node tools/build-emotes.mjs"
+    "models": "node tools/make-models.mjs",
+    "sfx": "node tools/make-sfx.mjs",
+    "preview:art": "node tools/preview-art.mjs"
   },
   "devDependencies": {
     "@gltf-transform/core": "^4.5.1",
-    "@gltf-transform/extensions": "^4.5.1",
-    "@gltf-transform/functions": "^4.5.1",
-    "meshoptimizer": "^1.3.0",
-    "sharp": "^0.35.5",
     "typescript": "^5.9.3"
   }
 }
