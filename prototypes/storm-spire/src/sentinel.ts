@@ -64,6 +64,11 @@ let repoDelta = 0
 let repoT = 1
 let spin = 0
 let colourKey = ''
+// Thunderclap dive (Task 6): while set the eye glides to `diveAt`, released it glides back to its bearing.
+const DIVE_SECONDS = 0.6 // visual
+let diveAt: V3 | null = null
+let diveLast: V3 = v3(0, 0, 0)
+let diveK = 0
 
 const orbiting = () => T.STORM_PHASES[Math.min(eye.stage, T.STORM_PHASES.length - 1)].orbit
 const targetY = () => TIER_Y[eye.tier] + (eye.overload ? T.OVERLOAD_HOVER : T.EYE_ABOVE)
@@ -107,6 +112,8 @@ export function resetSentinel() {
   spin = 0
   facing = v3(0, 0, 1)
   colourKey = ''
+  diveAt = null
+  diveK = 0
   crown.forEach((c, i) => {
     gone[i] = false
     const t = Transform.getMutable(c)
@@ -138,6 +145,12 @@ export function riseToTier(t: number) {
 /** Set by every attack while it charges: the eye freezes (and swells) until released. */
 export function holdStill(on: boolean) {
   eye.hold = on
+}
+
+/** Thunderclap telegraph: glide to `at` (a point above the clap centre); null glides back. */
+export function diveEye(at: V3 | null) {
+  diveAt = at ? v3(at.x, at.y, at.z) : null
+  if (at) diveLast = v3(at.x, at.y, at.z)
 }
 
 /** Overload: dim, sink to TIER_Y + OVERLOAD_HOVER; rise back when off. */
@@ -257,6 +270,13 @@ export function updateSentinel(dt: number, target: V3 | null) {
     }
   }
   const p = orbitPoint(eye.bearing, radius, yCur)
+  diveK = Math.min(1, Math.max(0, diveK + (diveAt ? dt : -dt) / DIVE_SECONDS))
+  if (diveK > 0) {
+    const k = smooth(diveK)
+    p.x = lerp(p.x, diveLast.x, k)
+    p.y = lerp(p.y, diveLast.y, k)
+    p.z = lerp(p.z, diveLast.z, k)
+  }
   eye.pos = v3(p.x, p.y, p.z)
 
   const t = Transform.getMutable(root)

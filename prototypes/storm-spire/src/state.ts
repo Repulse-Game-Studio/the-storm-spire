@@ -24,6 +24,8 @@ export function freshStats() {
     sunflares: 0,
     sweepsJumped: 0,
     ringsJumped: 0,
+    reflections: 0, // mirror reflections (counted by the reflect hook's owner, fight.ts)
+    skyfallsSheltered: 0,
     phaseReached: 0,
     xp: 0
   }

@@ -130,3 +130,22 @@ export const ENTRIES: { x: number; y: number; z: number }[][] = [
 export const SPAWN = { x: 32, y: 0, z: 2 }
 export const GATE = { x: 32, z: 10, w: 8, d: 4, y: 4 } // stepping in starts the fight
 export const TERRACE_START = { x: 32, y: 4, z: 14 } // Retry lands here
+
+/** Largest distance from CENTER of any point on a tier's pads (arc rOut, or a box's farthest corner); 0 if none. */
+export function tierOuterR(tier: number): number {
+  let r = 0
+  for (const p of PADS) {
+    if (p.tier !== tier) continue
+    if (p.kind === 'arc') {
+      r = Math.max(r, p.rOut)
+      continue
+    }
+    const c = Math.cos(rad(p.yawDeg)), s = Math.sin(rad(p.yawDeg))
+    for (const [lx, lz] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+      const x = p.x + (lx * p.w / 2) * c - (lz * p.d / 2) * s
+      const z = p.z + (lx * p.w / 2) * s + (lz * p.d / 2) * c
+      r = Math.max(r, Math.hypot(x - CENTER.x, z - CENTER.z))
+    }
+  }
+  return r
+}
