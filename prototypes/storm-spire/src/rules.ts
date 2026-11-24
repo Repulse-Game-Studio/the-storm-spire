@@ -130,6 +130,18 @@ export function orbitPoint(deg: number, r: number, y: number): P {
   return { x: RULES_CENTER.x + r * Math.cos(rad(deg)), y, z: RULES_CENTER.z + r * Math.sin(rad(deg)) }
 }
 
+/** Duplicate of T.EYE_ORBIT_SECONDS (no runtime import allowed); a test keeps them equal. */
+export const EYE_ORBIT_SECONDS = 26
+
+/**
+ * One step of the eye's bearing (degrees, kept in [0,360)). Frozen while `hold` (an attack is charging);
+ * otherwise advances 360 / EYE_ORBIT_SECONDS degrees per second when `orbit` (phase 4) is on.
+ */
+export function eyeStep(bearing: number, dt: number, orbit: boolean, hold: boolean): number {
+  if (hold || !orbit) return bearing
+  return norm360(bearing + (360 / EYE_ORBIT_SECONDS) * dt)
+}
+
 /** Random standing point on a pad of the tier (area-weighted), kept `margin` inside the edges. */
 export function randomPointOnTier(pads: Pad[], tier: number, rnd: () => number, margin = 0.5): P {
   const ps = pads.filter((p) => p.tier === tier)

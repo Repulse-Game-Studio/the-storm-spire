@@ -128,3 +128,13 @@ test('mirrorAt skips used', () => {
   assert.equal(R.mirrorAt(ms, { x: 10, y: 9, z: 10 }, 0.5, new Set()), -1)
   assert.equal(R.mirrorAt(MIRRORS, { x: 0, y: 0, z: 0 }, 0.5, new Set()), -1)
 })
+
+test('eyeStep: hold freezes the bearing, orbit advances 360/26 deg per second', async () => {
+  const { T } = await import('../src/tuning.ts')
+  assert.equal(R.eyeStep(123, 0.5, true, true), 123)
+  assert.equal(R.eyeStep(123, 0.5, false, false), 123)
+  assert.equal(R.eyeStep(123, 0.5, false, true), 123)
+  assert.ok(Math.abs(R.eyeStep(10, 1, true, false) - (10 + 360 / T.EYE_ORBIT_SECONDS)) < 1e-9)
+  assert.ok(Math.abs(R.eyeStep(10, 0.25, true, false) - (10 + (360 / 26) * 0.25)) < 1e-9)
+  assert.ok(R.eyeStep(359, 1, true, false) < 360 && R.eyeStep(359, 1, true, false) >= 0)
+})
