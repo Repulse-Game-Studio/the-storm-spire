@@ -49,10 +49,9 @@ export const RECIPES = {
   // recolours its glow nodes at runtime (GltfNodeModifiers), so it has no variants. tools/check-titan.mjs checks it.
   tempest_titan: { copy: 'docs/concepts/boss/tempest-titan/model/tempest_titan.glb' },
 
-  // ---- Shardlings: a small blue crystal, 1 m tall, standing on its base; white for the hit flash ----
-  shardling: { src: 'crystal', fit: { axis: 'y', size: 1 }, pivot: 'base', material: glass(SHARD, 0.5, 1.6) },
-  shardling_hit: { src: 'crystal', fit: { axis: 'y', size: 1 }, pivot: 'base', material: glass(HIT, 0.9, 3) },
-  shardling_fuse: { src: 'crystal', fit: { axis: 'y', size: 1 }, pivot: 'base', material: glass(FUSE, 0.7, 2.5) },
+  // ---- Shardlings: the Titan Pup, our own model (docs/concepts/shardling/titan-pup/), copied unchanged. The game
+  // recolours its glow nodes for the hit flash and the fuse, so it has no variants. tools/check-shardling.mjs checks it.
+  shardling: { copy: 'docs/concepts/shardling/titan-pup/model/shardling.glb' },
 
   // ---- Arena (decoration only; muted so it never competes with the gameplay colours) ----
   // Rock undersides for the floating tiers: flipped upside down, 1 m wide, pivot at the top centre (hangs down).

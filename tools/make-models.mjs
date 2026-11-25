@@ -3,7 +3,7 @@
 // normalised (size + pivot), so game code places them with plain unit scales. Re-run after changing a recipe:
 // npm run models. It also rewrites the generated block of assets/CREDITS.md (between the MODELS markers).
 // `copy` recipes are our own models, shipped unchanged (the boss: it also writes shared/src/spire/titanglb.ts, what the
-// GLB holds, and runs tools/check-titan.mjs). `npm run models -- tempest_titan` builds only the named outputs.
+// GLB holds, and runs tools/check-titan.mjs; the Shardling runs tools/check-shardling.mjs). `npm run models -- tempest_titan` builds only the named outputs.
 import { spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
@@ -43,6 +43,7 @@ for (const [name, r] of wanted) {
     total += out.length
     console.log(`${name}.glb  ${(out.length / 1024).toFixed(1)} KB  copied from ${r.copy}`)
     if (name === 'tempest_titan') writeTitanModule(join(outDir, `${name}.glb`))
+    if (name === 'shardling') checkCopy('check-shardling.mjs', join(outDir, `${name}.glb`))
     continue
   }
   const doc = readGlb(await source(r.src))
@@ -80,6 +81,12 @@ function writeTitanModule(file) {
   // Report how the GLB stands against the contract; strict in npm run check:titan, a warning here.
   const r = spawnSync(process.execPath, [join(here, 'check-titan.mjs'), file], { stdio: 'inherit' })
   if (r.status !== 0) console.warn('WARNING: tempest_titan.glb does not meet the contract yet (see above); the game falls back to idle for missing clips')
+}
+
+/** Run a model's contract check on the copied GLB; a warning here, strict in npm test. */
+function checkCopy(tool, file) {
+  const r = spawnSync(process.execPath, [join(here, tool), file], { stdio: 'inherit' })
+  if (r.status !== 0) console.warn(`WARNING: ${file} does not meet its contract yet (see above)`)
 }
 
 // assets/CREDITS.md: which source each model came from (CC0 needs no credit, but we keep the trail). Only the block

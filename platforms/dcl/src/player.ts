@@ -256,7 +256,7 @@ function updateBolts(dt: number) {
     if (!b.active) continue
     b.age += dt
     // Its Shardling is gone: a piercing bolt flies on to the eye, any other one flies straight.
-    if (b.target && b.target.kind === 'shard' && (!b.target.shard || b.target.shard.state === 'off'))
+    if (b.target && b.target.kind === 'shard' && (!b.target.shard || !hittable(b.target.shard)))
       b.target = b.pierce && !eye.dead ? { kind: 'boss', point: eyePos() } : null
     const step = T.SPARK_SPEED * dt
     // Sub-step so fast bolts don't tunnel through a Shardling.
@@ -286,7 +286,7 @@ function updateBolts(dt: number) {
         break
       }
       for (const w of shardlings) {
-        if (w.state === 'off' || w.state === 'emerge' || b.pierced.includes(w)) continue
+        if (!hittable(w) || b.pierced.includes(w)) continue
         if (dist3(b.pos, shardCenter(w)) <= T.SHARD_HIT_RADIUS) {
           const crit = rollCrit()
           const dealt = b.dmg * (crit ? T.CRIT_MUL : 1)
