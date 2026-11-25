@@ -181,7 +181,7 @@ function release(s: Slot) {
   const f = playerFeet()
   const horiz = Math.hypot(f.x - s.target.x, f.z - s.target.z)
   const above = f.y - s.target.y
-  if (horiz <= T.STRIKE_RADIUS && above <= T.DODGE_HEIGHT && above >= -1.5) {
+  if (horiz <= T.STRIKE_RADIUS && above <= T.DODGE_HEIGHT && above >= -1.5 && !stormHooks.ground(s.target)) {
     stormHooks.hurt(T.BOLT_DAMAGE, s.target, T.BOLT_KNOCK, 'The lightning found you.')
   }
 }

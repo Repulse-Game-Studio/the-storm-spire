@@ -159,7 +159,10 @@ export function updateFeetCalibration(dt: number) {
 
 // ---------------- Vents ----------------
 
-type VentRt = { base: Entity; column: Entity; trigger: Entity; approach: boolean; to: number; x: number; z: number; y: number; h: number; r: number; active: boolean; inside: boolean }
+/** Set by companion.ts: you started riding a live updraft (Updraft Rider's free volley). */
+export const ventHooks = { ride: () => {} }
+
+type VentRt = { base: Entity; column: Entity; trigger: Entity; to: number; x: number; z: number; y: number; h: number; r: number; active: boolean; inside: boolean }
 const vents: VentRt[] = []
 
 function setupVents() {
@@ -167,7 +170,7 @@ function setupVents() {
     const h = TIER_Y[d.to] - d.y + 2
     const base = cylinder(v3(d.x, d.y + 0.05, d.z), v3(d.r * 2, 0.1, d.r * 2), COLORS.ventOff)
     const column = cylinder(v3(d.x, d.y + h / 2, d.z), v3(0, 0, 0), COLORS.air)
-    const vent = { base, column, trigger: base, approach: d.tier < 0, to: d.to, x: d.x, z: d.z, y: d.y, h, r: d.r, active: false, inside: false } as VentRt
+    const vent = { base, column, trigger: base, to: d.to, x: d.x, z: d.z, y: d.y, h, r: d.r, active: false, inside: false } as VentRt
     vent.trigger = zone(v3(d.x, d.y + h / 2, d.z), v3(d.r * 2, h, d.r * 2), {
       enter: (who) => {
         if (!isMe(who)) return
@@ -185,11 +188,11 @@ function setupVents() {
 }
 
 function pushVent(v: VentRt, kick: boolean) {
-  // The short base-camp vent keeps the old strength; the 14 m tier lifts use the boosted one.
-  const impulse = v.approach ? T.APPROACH_VENT_IMPULSE : T.VENT_IMPULSE
-  const force = v.approach ? T.APPROACH_VENT_FORCE : T.VENT_FORCE
-  if (kick) Physics.applyImpulseToPlayer(v3(0, 1, 0), impulse * tuning.push)
-  Physics.applyForceToPlayer(v.trigger, v3(0, 1, 0), force * tuning.push)
+  if (kick) {
+    Physics.applyImpulseToPlayer(v3(0, 1, 0), T.VENT_IMPULSE * tuning.push)
+    ventHooks.ride()
+  }
+  Physics.applyForceToPlayer(v.trigger, v3(0, 1, 0), T.VENT_FORCE * tuning.push)
 }
 
 function setVent(v: VentRt, on: boolean) {
@@ -211,7 +214,7 @@ export function ventStates(): { tier: number; to: number; x: number; y: number; 
   return vents.map((v, i) => ({ tier: VENTS[i].tier, to: v.to, x: v.x, y: v.y, z: v.z, h: v.h, active: v.active }))
 }
 
-/** Every vent that lifts to `tier` (the approach vent lifts to tier 0). */
+/** Every vent that lifts to `tier`. */
 export function setVentsTo(tier: number, on: boolean) {
   for (const v of vents) if (v.to === tier) setVent(v, on)
 }
@@ -376,7 +379,6 @@ export function resetLevel() {
     Physics.removeForceFromPlayer(v.trigger)
     v.active = true // force a full repaint and rescale below
     setVent(v, false)
-    if (v.y < TIER_Y[0]) setVent(v, true) // only the approach vent starts on
   }
   clearRunes()
 }

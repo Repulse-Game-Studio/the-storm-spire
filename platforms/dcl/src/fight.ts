@@ -125,6 +125,10 @@ export function restart() {
     talents: freshTalents(),
     talentOrder: [],
     secondWindUsed: false,
+    rodCharges: 0,
+    stormStacks: 0,
+    burnStacks: 0,
+    burnLeft: 0,
     iframes: 0,
     wardLeft: 0,
     onCharged: false,
@@ -249,7 +253,10 @@ function endOverload() {
 
 // ---------------- Damage to the Sentinel ----------------
 
-export type DamageKind = 'wisp' | 'parry' | 'stomp' | 'debug'
+/** burn = Sunfire ticks, prism = Prism shards into the eye, chain = Chain Spark arcs into the eye. */
+export type DamageKind = 'wisp' | 'burn' | 'prism' | 'chain' | 'parry' | 'stomp' | 'debug'
+/** Small follow-on hits: the HP bar chip only (no flash, no sound: they come with a wisp hit, or every tick). */
+const QUIET: DamageKind[] = ['burn', 'prism', 'chain']
 
 export function damageBoss(amount: number, kind: DamageKind, at: V3, crit = false, weak = false) {
   if (run.flow !== 'fight') return
@@ -260,13 +267,17 @@ export function damageBoss(amount: number, kind: DamageKind, at: V3, crit = fals
   run.bossHp = Math.max(floorHp(), run.bossHp - dmg)
   const dealt = before - run.bossHp
   run.stats.damageDealt += dealt
+  if (kind === 'burn') run.stats.burnDamage += dealt
   grantXp(dealt * T.XP_PER_DAMAGE)
 
   const sentBack = kind === 'parry'
   const big = crit || sentBack || kind === 'stomp'
-  sentinelHitFx(big)
-  bossHitFeed(before, weak) // the HP bar chip and the WEAK SPOT pop
-  sfx(crit || big ? 'crit' : 'hit')
+  if (QUIET.includes(kind)) bossHitFeed(before, false)
+  else {
+    sentinelHitFx(big)
+    bossHitFeed(before, weak) // the HP bar chip and the WEAK SPOT pop
+    sfx(crit || big ? 'crit' : 'hit')
+  }
   if (kind === 'parry') {
     run.stagger = Math.max(run.stagger, T.PARRY_STAGGER)
     nextIn = Math.max(nextIn, T.PARRY_STAGGER) // Tallow's parry stagger

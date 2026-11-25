@@ -22,7 +22,7 @@ export type Blocker =
   | { kind: 'box'; x: number; z: number; w: number; d: number; yawDeg: number; y0: number; y1: number }
 /** `shape` is the roof (arch, slab) or the wall (parapet, stub); `back` is a roof shelter's centre-facing back wall. */
 export type Shelter = { tier: number; shape: Blocker; back?: Blocker; look: 'arch' | 'slab' | 'parapet' | 'stub' }
-export type Vent = { tier: number; to: number; x: number; z: number; r: number; y: number } // tier -1 = approach
+export type Vent = { tier: number; to: number; x: number; z: number; r: number; y: number }
 
 export const SCENE_SIZE = 96 // 6 x 6 parcels
 export const CENTER = { x: 48, z: 48 } as const
@@ -67,13 +67,19 @@ const RAMPARTS: Pad[] = RAMPART_ANGLES.map((g): Pad => {
 
 const CROWN: Pad[] = [arc(3, 3.5 * S, 7 * S, 0, 360)] // inner 5.25 m: the Tempest Titan (look.ts TITAN.scale) rises through it
 
-// Approach: short stepped trail from the base camp north to the Terrace gate. Last step overlaps the Terrace.
+// Approach: a stepped trail from the base camp north to the Terrace gate, walked and hopped (no updraft: the old
+// base-camp vent flung you over the Terrace). Four 0.8 m steps (a single jump) climb the 4 m; each step runs 1 m on
+// under the next one so there are no gaps, and the last one runs under the Terrace.
 const TERRACE_SOUTH_Z = CENTER.z - 24 * S // the Terrace's outer edge, due south
-const AZ = TERRACE_SOUTH_Z - 8 // the original trail started 8 m south of the Terrace edge
+const AZ = TERRACE_SOUTH_Z - 9 // the trail starts 9 m south of the Terrace edge
+const STEP_RISE = TIER_Y[0] / 5 // 0.8 m
+const STEP_TREAD = 5 / 4 // the 5 m between the camp pad and the Terrace edge, over 4 steps
 const APPROACH: Pad[] = [
   { tier: -1, kind: 'box', y: 0, x: CENTER.x, z: AZ + 2, w: 8, d: 4, yawDeg: 0 },
-  { tier: -1, kind: 'box', y: 1.3, x: CENTER.x, z: AZ + 5, w: 5, d: 3, yawDeg: 0 },
-  { tier: -1, kind: 'box', y: 2.6, x: CENTER.x, z: AZ + 7.5, w: 5, d: 3, yawDeg: 0 },
+  ...[1, 2, 3, 4].map((i): Pad => {
+    const z0 = AZ + 4 + (i - 1) * STEP_TREAD
+    return { tier: -1, kind: 'box', y: i * STEP_RISE, x: CENTER.x, z: z0 + (STEP_TREAD + 1) / 2, w: 5, d: STEP_TREAD + 1, yawDeg: 0 }
+  }),
 ]
 
 export const PADS: Pad[] = [...APPROACH, ...TERRACE, ...GALLERY, ...BRIDGES, ...RAMPARTS, ...CROWN]
@@ -124,9 +130,8 @@ export const BLOCKERS: Blocker[] = SHELTERS.flatMap((s) => (s.back ? [s.shape, s
 // Vents keep their 1.5 m radius; each sits just outside its destination tier's pads (outer edge + 0.75 m) so the
 // lift never meets a slab underside, then you step on.
 const VENT_R = 1.5
-const vent = (tier: number, to: number, r: number, deg: number): Vent => ({ tier, to, ...pol(r, deg), r: VENT_R, y: tier < 0 ? 1.3 : TIER_Y[tier] })
+const vent = (tier: number, to: number, r: number, deg: number): Vent => ({ tier, to, ...pol(r, deg), r: VENT_R, y: TIER_Y[tier] })
 export const VENTS: Vent[] = [
-  { tier: -1, to: 0, x: CENTER.x, z: AZ + 5, r: VENT_R, y: 1.3 },
   // Terrace -> Gallery: just outside the Gallery's outer edge
   vent(0, 1, 17 * S + VENT_R + 0.75, 45), vent(0, 1, 17 * S + VENT_R + 0.75, 135), vent(0, 1, 17 * S + VENT_R + 0.75, 230),
   // Gallery -> Ramparts: outboard of the rampart platforms (~12.5 * S), on the Gallery

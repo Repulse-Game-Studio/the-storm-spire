@@ -17,7 +17,7 @@ import { T } from './spire/tuning'
  * same arena from the same data with its own code, because the fight there needs direct ECS access.
  *
  * What's here: ground, every pad, the shelters (roof + trim visible, pillars and walls as hidden colliders under
- * their models), the vents (unlit, except the base-camp one), every decoration, the turning cloud ring and the
+ * their models), the vents (unlit), every decoration, the turning cloud ring and the
  * Sentinel (the Tempest Titan, playing its idle clip) over the Terrace. Not here yet: the fight (attacks, adds, climbing, HUD).
  */
 
@@ -27,7 +27,6 @@ const COLORS: Record<string, HexColor> = {
   stoneDark: '#2b3342',
   trim: '#5a7399',
   ventOff: '#334252',
-  ventOn: '#33ffb3'
 }
 const CLOUD_SPIN = 1.2 // deg/s, the same as the Decentraland build
 
@@ -56,11 +55,10 @@ export function buildLevel(p: Platform) {
     }
   }
   for (const v of VENTS) {
-    const on = v.tier < 0
     p.spawnPrimitive(
       'cylinder',
       { position: vec3(v.x, v.y + 0.05, v.z), scale: vec3(v.r * 2, 0.1, v.r * 2) },
-      on ? { color: COLORS.ventOn, emissive: COLORS.ventOn, emissiveIntensity: 1 } : { color: COLORS.ventOff },
+      { color: COLORS.ventOff },
       { collider: false }
     )
   }

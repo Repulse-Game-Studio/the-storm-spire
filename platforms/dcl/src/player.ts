@@ -13,14 +13,20 @@ import { engine, Entity, InputAction, inputSystem, Physics, PointerEventType, Tr
 import { Color4, Quaternion, Vector3 } from '@dcl/sdk/math'
 import { addHooks, aliveShards, damageShard, hittable, shardCenter, Shardling, shardlings } from './adds'
 import { climbHooks } from './climb'
-import { emberBurst, glintBurst, pulse, rise } from './fx'
+import { emberBurst, glassBurst, glintBurst, pulse, rise } from './fx'
+import { boltFx } from './stormkit'
+import { cameraPos, glowPlane, ribbon, tint } from './glow'
+import { BoltLook, WISP_COLOURS, WISP_LOOK as WL, wispPath } from '@shared/spire/wisplook'
+import { prismSplits, swarmMotes } from '@shared/spire/balance'
 import { BLOCKERS } from '@shared/spire/layout'
 import { clearRune, Rune, runes, solidAt, surfaceAt } from './level'
 import { segmentBlocked } from '@shared/spire/rules'
 import { eye, eyePos, sentinelHit } from './sentinel'
 import { stormHooks } from './storm'
-import { box, clamp, dist2d, dist3, hide, lookAt, norm, playerChest, playerFeet, rgb, sphere, tuning, v3, V3 } from './lib'
+import { box, clamp, dist2d, dist3, hide, lookAt, norm, paint, playerChest, playerFeet, rgb, sphere, tuning, v3, V3 } from './lib'
 import {
+  burnMax,
+  burnPerStack,
   cdTotal,
   dmgMul,
   grantXp,
@@ -28,6 +34,7 @@ import {
   pickTalent,
   rollCrit,
   stompMul,
+  stormboundLose,
   wardWindow
 } from './progression'
 import { flash, hud, hurtFeed, healFeed, popSkill, run, say } from './state'
@@ -37,6 +44,7 @@ import { AbilityId, T } from '@shared/spire/tuning'
 const COL = {
   spark: rgb(1, 0.85, 0.3),
   ward: rgb(1, 0.82, 0.35, 0.28), // gold: yours (palette.ts)
+  slip: rgb(0.85, 1, 0.95, 0.35) // the Slipstream gale trail
 }
 
 /** Hooks into fight.ts (set at startup). */
@@ -84,26 +92,63 @@ export function getAim(): Aim {
 
 // ---------------- Projectiles ----------------
 
-type Bolt = { e: Entity; active: boolean; pos: V3; dir: V3; travel: number; dmg: number; target: Target; pierce: boolean; pierced: Shardling[] }
+type Bolt = {
+  e: Entity
+  head: Entity // the fireball / mote sprite
+  glint: Entity // the crystal's star-shaped glint
+  tail: Entity // the comet tail (a glow stretched behind it)
+  look: BoltLook // what it looks like (the wisp's path when it was fired)
+  paintKey: string // the colours its entities were last painted with
+  age: number // seconds in flight (spin, wobble)
+  phase: number // so motes in one volley don't wobble in step
+  active: boolean
+  pos: V3
+  dir: V3
+  travel: number
+  dmg: number
+  size: number // × SPARK_SIZE (overcharged bolts are bigger, Swarm's motes smaller)
+  slip: boolean // boosted by the Slipstream trail (once)
+  target: Target
+  pierce: boolean
+  pierced: Shardling[]
+}
 const bolts: Bolt[] = []
+const BOLT_POOL = 40 // Swarm (up to 5 motes) + Forkspark (2) from up to 3 wisps, plus the Updraft Rider volley
 
 let wardFx: Entity
 
+// Slipstream: the gale trail a dash leaves (points sampled while it runs; wisp bolts that pass close are boosted).
+const slip = { pts: [] as V3[], fx: [] as Entity[], left: 0, sampling: 0, sampleT: 0 }
+let dashLeft = 0 // the dash's i-frame window (Shatterstep)
+let burnTick = 0 // Sunfire: seconds to the next burn tick …
+let burnAcc = 0 // … and the fraction of HP not dealt yet
+
 export function setupPlayer() {
-  for (let i = 0; i < 18; i++) {
+  for (let i = 0; i < BOLT_POOL; i++) {
     bolts.push({
-      e: box(v3(0, -20, 0), v3(0, 0, 0), COL.spark, { glow: true, intensity: 3 }),
+      e: box(v3(0, -20, 0), v3(0, 0, 0), COL.spark, { glow: true, intensity: 3 }), // the Prism crystal
+      head: glowPlane('glow', COL.spark, { glow: 4, billboard: 'all' }),
+      glint: glowPlane('spark', COL.spark, { glow: 5, billboard: 'all' }),
+      tail: glowPlane('glow', COL.spark, { glow: 2.5, alpha: 0.8 }),
+      look: 'comet',
+      paintKey: '',
+      age: 0,
+      phase: i * 1.3,
       active: false,
       pos: v3(0, 0, 0),
       dir: v3(0, 0, 1),
       travel: 0,
       dmg: 0,
+      size: 1,
+      slip: false,
       target: null,
       pierce: false,
       pierced: []
     })
   }
   wardFx = sphere(v3(0, -20, 0), v3(0, 0, 0), COL.ward, { glow: true, intensity: 1 })
+  for (let i = 0; i < T.SLIP_POINTS; i++) slip.fx.push(sphere(v3(0, -20, 0), v3(0, 0, 0), COL.slip, { glow: true, intensity: 1.5 }))
+  stormHooks.ground = groundStrike
 
   addHooks.hurt = (amount, from, knock, reason) => hurtPlayer(amount, from, knock, reason)
   stormHooks.hurt = (amount, from, knock, reason, dot) => hurtPlayer(amount, from, knock, reason, dot)
@@ -112,16 +157,77 @@ export function setupPlayer() {
 }
 
 export function resetPlayer() {
-  for (const b of bolts) {
-    b.active = false
-    hide(b.e)
-  }
+  for (const b of bolts) hideBolt(b)
   hide(wardFx)
   air.peak = 0
   air.grounded = true
+  slip.pts = []
+  slip.left = 0
+  slip.sampling = 0
+  for (const e of slip.fx) hide(e)
+  dashLeft = 0
+  burnTick = 0
+  burnAcc = 0
 }
 
-function fireBolt(origin: V3, dir: V3, dmg: number, target: Target) {
+function hideBolt(b: Bolt) {
+  b.active = false
+  hide(b.e)
+  hide(b.head)
+  hide(b.glint)
+  hide(b.tail)
+}
+
+/** Paint a bolt for the wisp's current path (only when its colours changed). */
+function dressBolt(b: Bolt) {
+  const path = wispPath(run.talents)
+  const C = WISP_COLOURS[path]
+  b.look = C.look
+  const key = `${path}`
+  if (key === b.paintKey) return
+  b.paintKey = key
+  const bolt = rgb(C.bolt[0], C.bolt[1], C.bolt[2])
+  const trail = rgb(C.trail[0], C.trail[1], C.trail[2])
+  // A comet's head is a soft fireball, a mote a soft dot; a crystal glints.
+  tint(b.head, bolt)
+  tint(b.glint, trail)
+  tint(b.tail, trail)
+  if (C.look === 'shard') paint(b.e, rgb(C.bolt[0], C.bolt[1], C.bolt[2], 0.85), true, 3.5)
+}
+
+/** Draw a bolt in flight: a fireball with a comet tail, a spinning crystal shard, or a wobbling mote. */
+function drawBolt(b: Bolt, cam: V3) {
+  const k = T.SPARK_SIZE * b.size * (b.slip ? 1.5 : 1)
+  const ahead = v3(b.pos.x + b.dir.x, b.pos.y + b.dir.y, b.pos.z + b.dir.z)
+  if (b.look === 'shard') {
+    const t = Transform.getMutable(b.e)
+    t.position = b.pos
+    t.rotation = Quaternion.multiply(lookAt(b.pos, ahead), Quaternion.fromEulerDegrees(0, 0, 45 + b.age * WL.SHARD_SPIN))
+    t.scale = v3(k * WL.SHARD_THICK, k * WL.SHARD_THICK, k * WL.SHARD_LEN)
+    const g = Transform.getMutable(b.glint)
+    g.position = b.pos
+    const s = k * 2.2 * (0.8 + 0.4 * Math.abs(Math.sin(b.age * 14 + b.phase)))
+    g.scale = v3(s, s, 1)
+    return
+  }
+  let at = b.pos
+  if (b.look === 'mote') {
+    // Wobble off the flight line (visual only: hits use the true position).
+    const side = norm(-b.dir.z, 0, b.dir.x)
+    const w = Math.sin(b.age * WL.MOTE_WOBBLE_HZ * Math.PI * 2 + b.phase) * WL.MOTE_WOBBLE
+    const u = Math.cos(b.age * WL.MOTE_WOBBLE_HZ * 1.3 * Math.PI * 2 + b.phase) * WL.MOTE_WOBBLE * 0.6
+    at = v3(b.pos.x + side.x * w, b.pos.y + u, b.pos.z + side.z * w)
+  }
+  const head = (b.look === 'mote' ? WL.MOTE_SIZE : WL.COMET_HEAD) * k
+  const h = Transform.getMutable(b.head)
+  h.position = at
+  h.scale = v3(head, head, 1)
+  const len = Math.min(b.travel, (b.look === 'mote' ? 0.35 : 1) * WL.COMET_TAIL * (b.slip ? 1.4 : 1))
+  if (len < 0.05) return hide(b.tail)
+  ribbon(b.tail, v3(at.x - b.dir.x * len, at.y - b.dir.y * len, at.z - b.dir.z * len), at, head * WL.COMET_TAIL_W, cam)
+}
+
+function fireBolt(origin: V3, dir: V3, dmg: number, target: Target, size = 1) {
   const b = bolts.find((k) => !k.active)
   if (!b) return
   b.active = true
@@ -129,20 +235,26 @@ function fireBolt(origin: V3, dir: V3, dmg: number, target: Target) {
   b.dir = dir
   b.travel = 0
   b.dmg = dmg
+  b.size = size
+  b.slip = false
   b.target = target
   b.pierce = run.talents.piercing > 0 // Piercing Light: through Shardlings, on to the eye
   b.pierced = []
-  const t = Transform.getMutable(b.e)
-  t.position = b.pos
-  const s = T.SPARK_SIZE
-  t.scale = v3(s * 0.7, s * 0.7, s * 1.8)
-  t.rotation = lookAt(b.pos, v3(b.pos.x + dir.x, b.pos.y + dir.y, b.pos.z + dir.z))
+  b.age = 0
+  dressBolt(b)
+  hide(b.e)
+  hide(b.head)
+  hide(b.glint)
+  hide(b.tail)
+  drawBolt(b, cameraPos())
   run.stats.wispShots++
 }
 
 function updateBolts(dt: number) {
+  const cam = cameraPos()
   for (const b of bolts) {
     if (!b.active) continue
+    b.age += dt
     // Its Shardling is gone: a piercing bolt flies on to the eye, any other one flies straight.
     if (b.target && b.target.kind === 'shard' && (!b.target.shard || !hittable(b.target.shard)))
       b.target = b.pierce && !eye.dead ? { kind: 'boss', point: eyePos() } : null
@@ -161,6 +273,12 @@ function updateBolts(dt: number) {
       const prev = b.pos
       b.pos = v3(b.pos.x + b.dir.x * s, b.pos.y + b.dir.y * s, b.pos.z + b.dir.z * s)
       b.travel += s
+      // Slipstream: a bolt passing through the gale trail deals double (once).
+      if (!b.slip && slip.left > 0 && slip.pts.some((p) => dist3(p, b.pos) <= T.SLIP_RADIUS)) {
+        b.slip = true
+        b.dmg *= T.SLIP_MUL
+        glintBurst(b.pos, 2, 0.6)
+      }
       // Cover works both ways: the shelters stop your spells too (Ruling K).
       if (segmentBlocked(prev, b.pos, BLOCKERS)) {
         emberBurst(b.pos, 2, 0.8)
@@ -171,8 +289,12 @@ function updateBolts(dt: number) {
         if (!hittable(w) || b.pierced.includes(w)) continue
         if (dist3(b.pos, shardCenter(w)) <= T.SHARD_HIT_RADIUS) {
           const crit = rollCrit()
-          damageShard(w, b.dmg * (crit ? T.CRIT_MUL : 1), crit)
-          if (crit) run.stats.crits++
+          const dealt = b.dmg * (crit ? T.CRIT_MUL : 1)
+          damageShard(w, dealt, crit)
+          if (crit) {
+            run.stats.crits++
+            chainArc(shardCenter(w), dealt, w)
+          }
           run.stats.wispHits++
           emberBurst(b.pos, 3, 1)
           sfx('hit')
@@ -194,9 +316,9 @@ function updateBolts(dt: number) {
         run.stats.wispHits++
         if (weak) run.stats.weakSpots++
         if (crit) run.stats.crits++
-        playerHooks.damageBoss(b.dmg * (crit ? T.CRIT_MUL : 1), 'wisp', b.pos, crit, weak)
-        // Soul Siphon: every wisp hit on the eye heals.
-        if (run.talents.siphon > 0) heal(T.SIPHON_HEAL * run.talents.siphon, false)
+        const dealt = b.dmg * (crit ? T.CRIT_MUL : 1)
+        playerHooks.damageBoss(dealt, 'wisp', b.pos, crit, weak)
+        onEyeHit(b.pos, dealt, crit)
         emberBurst(b.pos, crit ? 5 : 3, 1.5)
         done = true
         break
@@ -208,14 +330,140 @@ function updateBolts(dt: number) {
       }
     }
     if (done) {
-      b.active = false
-      hide(b.e)
+      hideBolt(b)
       continue
     }
-    const t = Transform.getMutable(b.e)
-    t.position = b.pos
-    t.rotation = lookAt(b.pos, v3(b.pos.x + b.dir.x, b.pos.y + b.dir.y, b.pos.z + b.dir.z))
+    drawBolt(b, cam)
   }
+}
+
+// ---------------- What a wisp hit sets off (the path, evolutions) ----------------
+
+/** The nearest hittable Shardling within `range` of `at` (horizontal + a height band), not in `skip`. */
+function nearestShard(at: V3, range: number, skip: Shardling[] = []): Shardling | null {
+  let best: Shardling | null = null
+  let bestD = range
+  for (const w of shardlings) {
+    if (!hittable(w) || skip.includes(w)) continue
+    const c = shardCenter(w)
+    const d = dist3(at, c)
+    if (d <= bestD) {
+      bestD = d
+      best = w
+    }
+  }
+  return best
+}
+
+/** A wisp bolt hit the eye for `dealt`: Soul Siphon, a Sunfire stack, Prism's shards, Chain Spark. */
+function onEyeHit(at: V3, dealt: number, crit: boolean) {
+  // Soul Siphon: every wisp hit on the eye heals.
+  if (run.talents.siphon > 0) heal(T.SIPHON_HEAL * run.talents.siphon, false)
+  // Sunfire: one more burn stack, and all of them burn on for SUNFIRE_SECONDS.
+  const max = burnMax()
+  if (max > 0) {
+    run.burnStacks = Math.min(max, run.burnStacks + 1)
+    run.burnLeft = T.SUNFIRE_SECONDS
+  }
+  // Prism: shards split off; each goes to a Shardling near you, else back into the eye.
+  const n = prismSplits(run.talents, T)
+  if (n > 0) {
+    const taken: Shardling[] = []
+    const me = playerChest()
+    for (let i = 0; i < n; i++) {
+      const w = nearestShard(me, T.PRISM_SHARD_RANGE, taken)
+      const d = dealt * T.PRISM_SPLIT_DMG
+      if (w) {
+        taken.push(w)
+        boltFx(at, shardCenter(w), 0.12, 0.18, 2)
+        damageShard(w, d, false)
+      } else {
+        glassBurst(at, 2, 1.2)
+        playerHooks.damageBoss(d, 'prism', at, false, false)
+      }
+    }
+  }
+  if (crit) chainArc(at, dealt, null)
+}
+
+/** Chain Spark: a crit arcs on for CHAIN_DMG of its damage to a Shardling near the hit, else the eye. */
+function chainArc(at: V3, dealt: number, from: Shardling | null) {
+  if (run.talents.chainspark <= 0) return
+  const d = dealt * T.CHAIN_DMG
+  const w = nearestShard(at, T.CHAIN_RANGE, from ? [from] : [])
+  if (w) {
+    boltFx(at, shardCenter(w), 0.15, 0.2, 2)
+    damageShard(w, d, false)
+  } else if (!eye.dead) {
+    const e = eyePos()
+    boltFx(at, from ? e : v3(e.x + 1.2, e.y + 1.5, e.z), 0.15, 0.2, 2)
+    playerHooks.damageBoss(d, 'chain', e, false, false)
+  }
+}
+
+/** Sunfire: the burn on the eye ticks every SUNFIRE_TICK (fight time), even when the wisp can't see it. */
+function updateBurn(fdt: number) {
+  if (run.burnStacks <= 0) return
+  if (run.flow !== 'fight' || eye.dead) {
+    run.burnStacks = 0
+    return
+  }
+  run.burnLeft -= fdt
+  burnTick -= fdt
+  if (burnTick <= 0) {
+    burnTick += T.SUNFIRE_TICK
+    burnAcc += run.burnStacks * burnPerStack() * T.SUNFIRE_TICK
+    const whole = Math.floor(burnAcc)
+    if (whole >= 1) {
+      burnAcc -= whole
+      const e = eyePos()
+      emberBurst(v3(e.x, e.y + 0.6, e.z), 1 + Math.min(3, Math.floor(run.burnStacks / 3)), 1.2)
+      playerHooks.damageBoss(whole, 'burn', e, false, false)
+    }
+  }
+  if (run.burnLeft <= 0) {
+    run.burnStacks = 0
+    burnAcc = 0
+  }
+}
+
+// ---------------- Slipstream and Shatterstep (Gale Dash upgrades) ----------------
+
+function updateDashTrail(fdt: number) {
+  if (dashLeft > 0) {
+    dashLeft = Math.max(0, dashLeft - fdt)
+    // Shatterstep: every Shardling you pass through while the dash runs shatters.
+    if (run.talents.shatterstep > 0) {
+      const f = playerFeet()
+      for (const w of aliveShards()) {
+        if (!hittable(w)) continue
+        if (dist2d(f, v3(w.x, 0, w.z)) <= T.SHATTER_RADIUS && Math.abs(w.y - f.y) < 2.5) {
+          glassBurst(shardCenter(w), 6, 2)
+          damageShard(w, T.SHATTER_DAMAGE, false)
+        }
+      }
+    }
+  }
+  if (slip.left <= 0) return
+  slip.left = Math.max(0, slip.left - fdt)
+  if (slip.sampling > 0) {
+    slip.sampling -= fdt
+    slip.sampleT -= fdt
+    if (slip.sampleT <= 0 && slip.pts.length < T.SLIP_POINTS) {
+      slip.sampleT = T.SLIP_SAMPLE
+      slip.pts.push(playerChest())
+    }
+  }
+  const k = slip.left / T.SLIP_SECONDS
+  slip.fx.forEach((e, i) => {
+    const p = slip.pts[i]
+    if (!p || slip.left <= 0) return hide(e)
+    const t = Transform.getMutable(e)
+    const s = (0.5 + 0.9 * k) * (1 + 0.15 * Math.sin(slip.left * 9 + i))
+    t.position = p
+    t.scale = v3(s, s, s)
+  })
+  if (slip.left <= 0) slip.pts = []
 }
 
 function turn(a: V3, b: V3, maxRad: number): V3 {
@@ -246,12 +494,44 @@ function spend(id: AbilityId) {
  */
 export function fireSunspark(origin: V3, target: SparkTarget, fallbackDir: V3, dmg: number) {
   const first = target ? norm(target.point.x - origin.x, target.point.y - origin.y, target.point.z - origin.z) : fallbackDir
-  fireBolt(origin, first, dmg, target)
+  // Lightning Rod: a grounded strike overcharges this volley's main bolt (or motes).
+  let main = dmg
+  let size = 1
+  if (run.rodCharges > 0) {
+    run.rodCharges--
+    main *= T.ROD_MUL
+    size = 1.8
+    glintBurst(origin, 4, 1)
+  }
+  const motes = swarmMotes(run.talents, T)
+  if (motes > 0) fireFan(origin, target, first, motes, T.SWARM_SPREAD_DEG, main * T.SWARM_MOTE_DMG, size * 0.7)
+  else fireBolt(origin, first, main, target, size)
   // Forkspark: I adds a bolt on the right, II one on the left too. They home onto the same target.
   for (const sgn of [1, -1].slice(0, run.talents.splitspark)) {
     fireBolt(origin, yawDir(first, sgn * T.SPLIT_SPREAD_DEG), dmg * T.SPLIT_DAMAGE, target)
   }
   sfx('spark')
+}
+
+/** `n` homing bolts of `dmg` fanned evenly across ± `spreadDeg` around `dir` (Swarm's motes, the Updraft Rider volley). */
+export function fireFan(origin: V3, target: SparkTarget, dir: V3, n: number, spreadDeg: number, dmg: number, size = 1) {
+  for (let i = 0; i < n; i++) {
+    const a = n === 1 ? 0 : -spreadDeg + (2 * spreadDeg * i) / (n - 1)
+    fireBolt(origin, yawDir(dir, a), dmg, target, size)
+  }
+}
+
+/** Lightning Rod: a lightning strike (bolt or Skyfall) that catches you while the ward is up is grounded. */
+function groundStrike(at: V3): boolean {
+  if (run.talents.lightningrod <= 0 || run.wardLeft <= 0 || run.flow !== 'fight') return false
+  run.rodCharges = Math.min(T.ROD_MAX, run.rodCharges + 1)
+  run.stats.rodStrikes++
+  const c = playerChest()
+  glintBurst(v3(c.x, c.y + 0.5, c.z), 10, 2)
+  boltFx(v3(at.x, at.y + 0.2, at.z), v3(c.x, c.y + 0.4, c.z), 0.25, 0.3, 2)
+  sfx('crit')
+  say(`GROUNDED! Next wisp bolt x${T.ROD_MUL}${run.rodCharges > 1 ? ` (${run.rodCharges} stored)` : ''}`, 1.6)
+  return true
 }
 
 function castWard() {
@@ -272,6 +552,14 @@ function castDash() {
   const d = v3((aim.dir.x / h) * T.DASH_IMPULSE, T.DASH_UP, (aim.dir.z / h) * T.DASH_IMPULSE)
   Physics.applyImpulseToPlayer(v3(d.x * tuning.push, d.y * tuning.push, d.z * tuning.push))
   run.iframes = Math.max(run.iframes, T.DASH_IFRAMES)
+  dashLeft = T.DASH_IFRAMES
+  if (run.talents.slipstream > 0) {
+    // A fresh gale trail, sampled while the dash runs.
+    slip.pts = [playerChest()]
+    slip.left = T.SLIP_SECONDS
+    slip.sampling = T.DASH_IFRAMES + 0.1
+    slip.sampleT = T.SLIP_SAMPLE
+  }
   const f = playerFeet()
   emberBurst(v3(f.x, f.y + 0.6, f.z), 8, 1.5)
   sfx('dash')
@@ -305,6 +593,7 @@ export function hurtPlayer(amount: number, from: V3 | null, knock: number, reaso
   if (!dot) {
     run.iframes = T.HIT_IFRAMES
     run.stats.hitsTaken++
+    stormboundLose()
     flash(Color4.create(1, 0.1, 0.05, 0.45))
     sfx('hurt')
     emberBurst(v3(f.x, f.y + 1, f.z), 5, 1.5)
@@ -442,6 +731,8 @@ export function updatePlayer(dt: number, fdt: number) {
   } else hide(wardFx)
 
   updateBolts(fdt)
+  updateBurn(fdt)
+  updateDashTrail(fdt)
   updateStomp()
 
   // You can't shoot: Sunspark is the wisps' (companion.ts). Every ability needs a running fight.
