@@ -25,8 +25,7 @@ const fresh = {
   screen: structuredClone(screen),
   warning: structuredClone(warning),
   cast: structuredClone(cast),
-  objective: structuredClone(objectiveState),
-  bar: T.HUD.bossBar
+  objective: structuredClone(objectiveState)
 }
 function resetAll() {
   Object.assign(run, structuredClone(fresh.run))
@@ -39,7 +38,6 @@ function resetAll() {
   castTips.show = false
   castTips.prev = 'off'
   resetHud()
-  T.HUD.bossBar = fresh.bar
   // Let the cast slot and the wisp ring forget the last scenario (they keep module memory).
   for (let i = 0; i < 30; i++) uiTick(DT)
   anim.t = 0
@@ -51,7 +49,6 @@ function resetAll() {
 let sc: Scenario = SCENARIOS[0]
 let simT = 0 // scenario time the state has been stepped to
 let wispAcc = 0
-let barOverride: 'split' | 'connected' | '' = ''
 /** Header overrides laid over every scenario: the storm phase (index into STORM_PHASES) and the clock's state. */
 let stageOverride = -1
 let clockOverride: '' | 'normal' | 'last' | 'overload' = ''
@@ -77,7 +74,6 @@ function applyOverrides() {
 function begin() {
   resetAll()
   sc.setup()
-  T.HUD.bossBar = barOverride || sc.bar || fresh.bar
   simT = 0
   wispAcc = 0
 }
@@ -449,21 +445,13 @@ function wire() {
     plateOverride = (e.target as HTMLSelectElement).value as typeof plateOverride
     applyPlate()
   }
-  $<HTMLSelectElement>('bar-sel').onchange = (e) => {
-    barOverride = (e.target as HTMLSelectElement).value as typeof barOverride
-    begin()
-  }
   const stageSel = $<HTMLSelectElement>('stage-sel')
   T.STORM_PHASES.forEach((p, i) => stageSel.add(new Option(`${i + 1} ${p.name}`, `${i}`)))
   stageSel.onchange = () => (stageOverride = Number(stageSel.value))
   const rankSel = $<HTMLSelectElement>('rank-sel')
   RANKS.forEach((r, i) => rankSel.add(new Option(`${r.letter} ${r.name}`, `${i}`)))
   rankSel.onchange = () => (scorePreview.rank = Number(rankSel.value))
-  $<HTMLSelectElement>('rankart-sel').onchange = (e) => (T.HUD.rankArt = (e.target as HTMLSelectElement).value as typeof T.HUD.rankArt)
   $<HTMLSelectElement>('clock-sel').onchange = (e) => (clockOverride = (e.target as HTMLSelectElement).value as typeof clockOverride)
-  $<HTMLSelectElement>('seam-sel').onchange = (e) => {
-    T.HUD.seam = (e.target as HTMLSelectElement).value as typeof T.HUD.seam
-  }
   $('comment-btn').onclick = () => setCommentMode(!commentMode)
   $('stage-wrap').addEventListener('click', (e) => {
     if (!commentMode || (e.target as HTMLElement).closest('#draft, .pin')) return

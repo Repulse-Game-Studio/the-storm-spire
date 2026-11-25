@@ -405,9 +405,6 @@ export const T = {
 
   // ---- HUD look (platforms/dcl/src/hud/, after the approved mock) ----
   HUD: {
-    /** 'split': four slanted phase segments with a lightning bolt between each. 'connected': one slanted bar with
-     * the bolts sitting on it at the phase thresholds. A passed phase greys its bolt either way. */
-    bossBar: 'connected' as 'split' | 'connected',
     castSlide: 0.16, // the cast slabs slide in from the sides (the "what to do" part starts castDelay later)
     castDelay: 0.08,
     castSlideDist: 140, // px
@@ -423,9 +420,6 @@ export const T = {
     cardLift: 32, // px: the selected card sits higher
     wispRing: 0.5, // the wisp badge's ring grows and fades this long after each shot
     lowHp: 0.3, // below this HP fraction the HP bar turns magenta and pulses
-    /** The phase-change strike: 'line' (the drawn zigzag), or the painted 'ink' or 'tear' art. */
-    seam: 'ink' as 'line' | 'ink' | 'tear',
-    rankArt: 'custom' as 'custom' | 'splat', // end-screen rank: each rank's own lettering (assets/ui-src/ranks) or the letter on a splat
     castTips: 2, // each attack's how-to line shows in the middle for its first this many casts, then never again
     chipDrain: 0.7 // the red "just lost" part drains away over the last this many seconds of CHIP_SECONDS
   },

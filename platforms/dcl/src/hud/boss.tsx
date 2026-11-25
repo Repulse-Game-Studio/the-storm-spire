@@ -1,4 +1,4 @@
-// Top of the screen: the boss block (name, phase chip, the phase bar: split or connected, T.HUD.bossBar), the clock
+// Top of the screen: the boss block (name, the brush-stroke phase bar with a bolt at each phase threshold), the clock
 // (top right), and the cast slot under the boss: a magenta attack-name slab + a violet "what to do" slab with its
 // drain line. The cast slot also carries warnings, status lines and the urgent objective when nothing is casting.
 import ReactEcs, { UiEntity } from '@dcl/sdk/react-ecs'
@@ -17,13 +17,11 @@ const TOP = 34
 const W = 960
 const NAME_H = 40
 const BAR_TOP = TOP + NAME_H + 10
-const BOLT_GAP = 22 // a bolt takes 30 px, overlapping each segment by 4
 
 /** Phase thresholds as boss-HP fractions, ascending, with the phase each one starts: [{ at: 0.25, phase: 3 }, …]. */
 const THRESHOLDS = T.STORM_PHASES.map((p, i) => ({ at: p.hpFrom, phase: i }))
   .filter((p) => p.at < 1)
   .sort((a, b) => a.at - b.at)
-const EDGES = [0, ...THRESHOLDS.map((t) => t.at), 1]
 
 /** The "just lost" end of the boss bar (fraction), or the current fraction when nothing was just lost. */
 function chipFrac() {
@@ -52,7 +50,7 @@ function BarLabel() {
   if (!stag && cast.state !== 'cast') return null
   const v = stag ? BOSS.staggered : BOSS.weakSpot(T.CRIT_MUL)
   const w = Math.ceil(textW(v, 22, 'archivo') + 12)
-  const g = slabGeom(SLABS.conn)
+  const g = slabGeom(SLABS.bossInk)
   return (
     <Txt
       v={v}
@@ -68,7 +66,7 @@ function BarLabel() {
   )
 }
 
-const CAST_TOP = BAR_TOP - 2 + slabH('conn') + 4 // the row under the boss bar: the cast (centre), the state label (right)
+const CAST_TOP = BAR_TOP - 2 + SLABS.bossInk.h + 4 // the row under the boss bar: the cast (centre), the state label (right)
 const CAST_W = 520
 
 /** The boss's cast, WoW-style: one brush-stroke bar centred under the boss bar that fills as the cast runs, the attack name
@@ -98,8 +96,8 @@ function BarGlow() {
   if (!g) return null
   return (
     <UiEntity uiTransform={{ positionType: 'absolute', position: { top: 0, left: 0 }, width: W, height: 160 }}>
-      <Img name="glow" w={W + 200} h={150} color={g} abs={{ top: BAR_TOP + SLABS.conn.h / 2 - 75, left: -100 }} />
-      <Img name="glow" w={W + 80} h={80} color={g} abs={{ top: BAR_TOP + SLABS.conn.h / 2 - 40, left: -40 }} />
+      <Img name="glow" w={W + 200} h={150} color={g} abs={{ top: BAR_TOP + SLABS.bossInk.h / 2 - 75, left: -100 }} />
+      <Img name="glow" w={W + 80} h={80} color={g} abs={{ top: BAR_TOP + SLABS.bossInk.h / 2 - 40, left: -40 }} />
     </UiEntity>
   )
 }
@@ -109,44 +107,9 @@ function Bolt(props: { key?: string | number; cx: number; cy: number; spent: boo
   return <Img name={props.spent ? 'bolt_spent' : 'bolt'} w={s} h={s} abs={{ top: props.cy - s / 2, left: props.cx - s / 2 }} fallback={props.spent ? C.spent : C.yel} />
 }
 
-/** Four slanted segments, one per phase (HP drains right to left), with a bolt between each. */
-function SplitBar() {
-  const n = EDGES.length - 1
-  const segW = (W - BOLT_GAP * (n - 1)) / n
-  const slant = SLABS.seg.h * SLANT
-  const boxW = Math.round(segW + slant + 5)
-  const f = bossFrac()
-  const lost = chipFrac()
-  const look = barLook()
-  const kids: ReactEcs.JSX.Element[] = []
-  for (let i = 0; i < n; i++) {
-    const lo = EDGES[i]
-    const hi = EDGES[i + 1]
-    const fill = clamp01((f - lo) / (hi - lo))
-    const chip = clamp01((lost - lo) / (hi - lo))
-    const x = Math.round(i * (segW + BOLT_GAP) - slant / 2)
-    kids.push(
-      <SlabBox key={`s${i}`} name={fill > 0 || chip > 0 ? 'seg' : 'segGone'} w={boxW} abs={{ top: 0, left: x }}>
-        {null}
-      </SlabBox>
-    )
-    kids.push(
-      <UiEntity key={`f${i}`} uiTransform={{ positionType: 'absolute', position: { top: 0, left: x }, width: boxW, height: slabH('seg') }}>
-        <BarFill bar="seg" fill="fill20" w={boxW} to={chip} color={C.hurt} />
-        <BarFill bar="seg" fill="fill20" w={boxW} to={fill} color={look.fill} />
-      </UiEntity>
-    )
-  }
-  THRESHOLDS.forEach((t, i) => {
-    const cx = Math.round((i + 1) * segW + i * BOLT_GAP + BOLT_GAP / 2)
-    kids.push(<Bolt key={`b${i}`} cx={cx} cy={SLABS.seg.h / 2} spent={run.stage >= t.phase} />)
-  })
-  return <UiEntity uiTransform={{ positionType: 'absolute', position: { top: BAR_TOP, left: 0 }, width: W, height: slabH('seg') }}>{kids}</UiEntity>
-}
-
 /** One brush-stroke bar (like the player's HP bar) with the bolts sitting on it at the phase thresholds. The red
  * lost part runs from the bar's start under the fill, so both its ends keep the lean at any width. */
-function ConnectedBar() {
+function PhaseBar() {
   const f = bossFrac()
   const bw = slabBoxW(BRUSH.boss.slab, BRUSH.boss.body)
   return (
@@ -216,7 +179,7 @@ export function BossHud() {
         <BossRow />
         <BarLabel />
         <BossCast />
-        {T.HUD.bossBar === 'connected' ? <ConnectedBar /> : <SplitBar />}
+        <PhaseBar />
       </UiEntity>
       <Clock />
       <PhaseChip />

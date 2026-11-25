@@ -5,10 +5,10 @@ import { ATLAS, ICON_CELL } from '../../shared/src/spire/uiatlas'
 
 const LIVE = (id: string, label: string) => `<a href="/tools/hud-preview/#${id}" target="_blank">${label}</a>`
 
-/** One atlas cell as a CSS sprite, `size` px square. `old` uses the one-colour white atlas the HUD used to tint. */
-function icon(id: string, size: number, opts: { dim?: boolean; old?: boolean } = {}): string {
+/** One atlas cell as a CSS sprite, `size` px square. */
+function icon(id: string, size: number, opts: { dim?: boolean } = {}): string {
   const [c, r] = ICON_CELL[id]
-  const sheet = opts.old ? 'glyphs' : 'glyphs_c'
+  const sheet = 'glyphs_c'
   const style = [
     `width:${size}px`,
     `height:${size}px`,
@@ -78,7 +78,7 @@ rows.innerHTML = ids
     const i = info(id)
     return `<section class="row" id="${id}">
       <div class="who">
-        <div class="both">${icon(id, 128)}<span class="old" hidden>${icon(id, 64, { old: true })}<br>old</span></div>
+        ${icon(id, 128)}
         <h3>${i.name}</h3>
         <div class="id">${id} · cell [${ICON_CELL[id].join(', ')}]</div>
         <div style="margin-top:6px">${i.tags.map((t) => `<span class="tag">${t}</span>`).join('')}</div>
@@ -88,6 +88,3 @@ rows.innerHTML = ids
     </section>`
   })
   .join('')
-
-const toggle = document.getElementById('old') as HTMLInputElement
-toggle.onchange = () => document.querySelectorAll<HTMLElement>('.old').forEach((e) => (e.hidden = !toggle.checked))

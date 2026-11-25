@@ -36,33 +36,20 @@ export const SHADOW = 5
 /** A slanted slab: a parallelogram `h` tall with an optional rim (border) and the hard shadow. */
 export type Slab = { h: number; fill: string; rim?: string; rimW?: number; shadow?: boolean }
 
-const V = { fill: COL.violet, rim: COL.rim, rimW: 3, shadow: true }
 
 export const SLABS = {
-  seg: { h: 26, ...V }, // a boss phase segment
-  segGone: { h: 26, fill: COL.gone, rim: COL.goneRim, rimW: 3, shadow: true },
-  conn: { h: 30, ...V }, // the connected boss bar
-  hp: { h: 24, ...V },
-  thin: { h: 8, fill: COL.violet }, // XP, the cast drain line, the lance charge
-  fill20: { h: 20, fill: COL.white }, // fills, tinted in the client: inside seg (26 - 2 x 3)
-  fill24: { h: 24, fill: COL.white }, // inside conn
-  fill18: { h: 18, fill: COL.white }, // inside hp
-  hpInk: { h: 30, fill: COL.violet, rim: COL.ink, rimW: 4 }, // the brush-stroke HP bar's geometry (art: BRUSH)
-  fill22: { h: 22, fill: COL.white }, // inside hpInk
-  xpInk: { h: 14, fill: COL.violet, rim: COL.ink, rimW: 3 }, // the brush-stroke XP bar's geometry (fill8 inside)
-  bossInk: { h: 32, fill: COL.violet, rim: COL.ink, rimW: 4 }, // the brush-stroke boss bar's geometry (fill24 inside)
-  castInk: { h: 30, fill: COL.violet, rim: COL.ink, rimW: 4 }, // the brush-stroke cast bar's geometry (fill22 inside)
-  fill8: { h: 8, fill: COL.white }, // inside thin
-  clock: { h: 60, ...V },
-  castDo: { h: 44, ...V },
-  castName: { h: 54, fill: COL.white, shadow: true }, // tinted: magenta for a cast, the warning's colour for a warning
-  chip: { h: 32, fill: COL.white }, // the phase chip (tinted yellow) and the boss state chips (tinted cyan)
-  lvl: { h: 90, fill: COL.yel, rim: COL.ink, rimW: 5, shadow: true },
+  // Geometry only (the bars are drawn with the BRUSH art; make-hud draws no slab_*Ink texture):
+  hpInk: { h: 30, fill: COL.violet, rim: COL.ink, rimW: 4 }, // the brush-stroke HP bar (fill22 inside)
+  xpInk: { h: 14, fill: COL.violet, rim: COL.ink, rimW: 3 }, // the brush-stroke XP bar (fill8 inside)
+  bossInk: { h: 32, fill: COL.violet, rim: COL.ink, rimW: 4 }, // the brush-stroke boss bar (fill24 inside)
+  castInk: { h: 30, fill: COL.violet, rim: COL.ink, rimW: 4 }, // the brush-stroke cast bar (fill22 inside)
+  // Fills, white and tinted in the client, leaning with their bar:
+  fill24: { h: 24, fill: COL.white },
+  fill22: { h: 22, fill: COL.white },
+  fill8: { h: 8, fill: COL.white },
+  chip: { h: 32, fill: COL.white }, // small tinted slab tags (WISP/PLAYER, key tabs, wisp DPS)
   key: { h: 40, fill: COL.white },
-  keyCd: { h: 40, fill: COL.violet, rim: COL.cyan, rimW: 2 },
-  sub: { h: 46, fill: COL.yel, shadow: true }, // the phase-change subtitle
-  btn: { h: 56, fill: COL.yel, shadow: true }, // end screen buttons
-  btnV: { h: 56, ...V }
+  keyCd: { h: 40, fill: COL.violet, rim: COL.cyan, rimW: 2 }
 } satisfies Record<string, Slab>
 export type SlabName = keyof typeof SLABS
 
@@ -93,8 +80,6 @@ export function slabGeom(s: Slab) {
 /** Element width for a slab whose body is `bodyW` px wide (unslanted width). */
 export const slabW = (s: Slab, bodyW: number) => Math.round(bodyW + s.h * SLANT + (s.shadow ? SHADOW : 0))
 
-/** The cut-corner level-up card: violet with the rim, the bottom-right corner cut. Nine-slice on both axes. */
-export const CARD = { tex: 128, corner: 32, cut: 26, rimW: 3 }
 /**
  * The inked level-up card (variant A): a rough-edged body with a hard offset shadow, drawn at its full size
  * (w x h, art inset `inset` px so the rough edge and the highlight rim fit) and stretched from a `tex` square.
@@ -126,8 +111,6 @@ export const INKCLOCK = { w: 176, h: 86, inset: 6, shadow: 8, tex: [256, 128] as
 /** The phase under the clock: a brush stroke (white, tinted; its ink shadow stays dark) `w` x `h` in a `tex` box. */
 export const STROKE = { w: 200, h: 36, pad: 10, shadow: 5, tex: [256, 64] as [number, number] }
 export const INKCARD = { w: 364, h: 496, inset: 8, tex: 512, medal: 200, medalY: 136, medalTex: 256 }
-/** The lobby tape: a yellow strip with a V notch cut into both ends. */
-export const TAPE = { h: 50, notch: 22, texW: 64, texH: 64 }
 /** The phase-boundary bolt: the hand-inked bolt in assets/ui-src (`src`), `h` px tall, drawn centred in a square
  * `box` (room for its edges) on a `tex` px texture, turned `tilt` degrees to lean with the HUD. The spent one is the
  * same art greyed out. */
@@ -139,7 +122,7 @@ export const LOGO = { w: 900, h: 450, tex: [1024, 512] as [number, number], src:
 /** The Beacon Lance charge meter: the hand-inked lance (`src`: white, rough ink outline, 8:1), drawn `w` x `h`. */
 export const LANCE_ART = { w: 520, h: 65, tex: [1024, 128] as [number, number], src: 'ui-src/lance_ink.png' }
 export const BOLT = { box: 104, h: 66, tilt: 14, tex: 128, src: 'ui-src/bolt_ink.png' }
-/** The wisp's round badge (86 + the shadow) and its firing ring. */
+/** The ring that pulses off the wisp medallion when it fires (drawn for a `d` px circle on a `tex` texture). */
 export const BADGE = { d: 86, tex: 128 }
 /** The phase-change seam: the mock's 1920 x 300 polyline, drawn as two 960 x 480 halves (seam centred vertically). */
 export const SEAM = {
@@ -149,7 +132,7 @@ export const SEAM = {
   halfH: 480,
   tex: [1024, 512] as [number, number],
   /** The painted strikes (assets/ui-src), drawn `artH` px tall centred on `artMid` px down the half box. */
-  art: { ink: 'ui-src/seam_ink.png', tear: 'ui-src/seam_tear.png' },
+  art: { ink: 'ui-src/seam_ink.png' },
   artH: 320,
   artMid: 212,
   /** The strike grows along its shape over this many frames (one atlas, frameW px wide, stacked top to bottom). */

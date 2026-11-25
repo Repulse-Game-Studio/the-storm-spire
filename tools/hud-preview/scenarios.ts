@@ -21,7 +21,6 @@ export type Scenario = {
   loop?: number
   /** Where the page starts the clock (past the HUD's fade-in for held states). */
   start?: number
-  bar?: 'split' | 'connected'
   setup: () => void
   hold?: (t: number, dt: number) => void
 }
@@ -109,21 +108,10 @@ export const SCENARIOS: Scenario[] = [
   {
     id: 'fight-connected',
     group: 'Fight',
-    title: 'Fight HUD (connected boss bar)',
+    title: 'Fight HUD',
     note: 'Phase 2 (Squall), boss at 78 %, level 4, nothing casting.',
     plate: 'fight',
     start: 1,
-    bar: 'connected',
-    setup: () => fight({ stage: 1, boss: 0.78, level: 4, hp: 0.82 })
-  },
-  {
-    id: 'fight-split',
-    group: 'Fight',
-    title: 'Fight HUD, split boss bar (alternative)',
-    note: 'Same moment with T.HUD.bossBar = "split".',
-    plate: 'fight',
-    start: 1,
-    bar: 'split',
     setup: () => fight({ stage: 1, boss: 0.78, level: 4, hp: 0.82 })
   },
   {
@@ -301,7 +289,7 @@ export const SCENARIOS: Scenario[] = [
     id: 'phase',
     group: 'Moments',
     title: 'Phase change (animated)',
-    note: 'Phase 3, Tempest: seam wipe, one white flash, the name pops in, the subtitle slab.',
+    note: 'Phase 3, Tempest: the ink strike grows across, one white flash, the name pops in on its stroke.',
     plate: 'fight',
     loop: T.PHASE_BANNER_SECONDS + 0.8,
     setup: () => {

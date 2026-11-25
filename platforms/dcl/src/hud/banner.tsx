@@ -12,7 +12,7 @@ import { ui } from './art'
 import { CenterRow, fitSize, Glyph, Img, SlabBox, slabBoxW, slabH, StrokeBox, textW, Txt } from './parts'
 import { LANCE_ART, SEAM, SLABS, STAGE_COL } from './shapes'
 import strike from './strike.generated.json'
-import { anim, C, clamp01, easeInOut, easeOut, hex, mix, popScale, withA } from './theme'
+import { anim, C, clamp01, easeOut, hex, mix, popScale, withA } from './theme'
 
 const H = T.HUD
 const STAGE = STAGE_COL.map((h) => hex(h))
@@ -23,7 +23,6 @@ export function PhaseChange() {
   const total = screen.bannerLen
   const since = Math.max(0, total - screen.bannerT)
   const out = clamp01(screen.bannerT / H.bannerFade)
-  const wipe = easeInOut(since / H.seamWipe)
   const pk = (since - H.namePopAt) / H.namePop
   const textA = clamp01(pk / 0.6) * out
   const scale = pk > 0 ? popScale(pk) : 1.25
@@ -41,14 +40,7 @@ export function PhaseChange() {
   const accent = screen.bannerPhase ? STAGE[Math.min(run.stage, STAGE.length - 1)] : C.yel
   return (
     <UiEntity uiTransform={{ positionType: 'absolute', position: { top: 0, left: 0 }, width: '100%', height: '100%' }}>
-      {H.seam === 'line' ? (
-        <UiEntity uiTransform={{ positionType: 'absolute', position: { top: SEAM_TOP, left: 0 }, width: Math.round(SEAM.w * wipe), height: SEAM.halfH, overflow: 'hidden', opacity: out }}>
-          <Img name="seam_l" w={SEAM.halfW} h={SEAM.halfH} abs={{ top: 0, left: 0 }} />
-          <Img name="seam_r" w={SEAM.halfW} h={SEAM.halfH} abs={{ top: 0, left: SEAM.halfW }} />
-        </UiEntity>
-      ) : (
-        <Strike style={H.seam} since={since} out={out} tint={accent} />
-      )}
+      <Strike since={since} out={out} tint={accent} />
       <UiEntity uiTransform={{ positionType: 'absolute', position: { top: 290, left: 0 }, width: '100%', flexDirection: 'column', alignItems: 'center', opacity: textA }}>
         {kicker ? (
           <StrokeBox w={kickerW} h={40} tint={C.white}>
@@ -82,23 +74,23 @@ function frameUvs(f: number): number[] {
  * The painted strike growing along its own zigzag (frames from make-hud), a hot glow riding the tip, then the
  * full-resolution halves once it has crossed the screen.
  */
-function Strike(props: { style: 'ink' | 'tear'; since: number; out: number; tint: Color4 }) {
+function Strike(props: { since: number; out: number; tint: Color4 }) {
   const p = props.since / H.seamWipe
   const box = { positionType: 'absolute' as const, position: { top: SEAM_TOP, left: 0 }, width: SEAM.w, height: SEAM.halfH, opacity: props.out }
   if (p >= 1)
     return (
       <UiEntity uiTransform={box}>
-        <Img name={`seam_${props.style}_l`} w={SEAM.halfW} h={SEAM.halfH} color={props.tint} abs={{ top: 0, left: 0 }} />
-        <Img name={`seam_${props.style}_r`} w={SEAM.halfW} h={SEAM.halfH} color={props.tint} abs={{ top: 0, left: SEAM.halfW }} />
+        <Img name="seam_ink_l" w={SEAM.halfW} h={SEAM.halfH} color={props.tint} abs={{ top: 0, left: 0 }} />
+        <Img name="seam_ink_r" w={SEAM.halfW} h={SEAM.halfH} color={props.tint} abs={{ top: 0, left: SEAM.halfW }} />
       </UiEntity>
     )
   const f = Math.min(strike.frames - 1, Math.floor(p * strike.frames))
-  const [hx, hy] = strike.heads[props.style][f]
+  const [hx, hy] = strike.heads.ink[f]
   const flick = 0.75 + 0.25 * Math.sin(props.since * 90)
   const G = 220
   return (
     <UiEntity uiTransform={box}>
-      <Img name={`strike_${props.style}`} w={SEAM.w} h={SEAM.halfH} uvs={frameUvs(f)} color={props.tint} abs={{ top: 0, left: 0 }} />
+      <Img name="strike_ink" w={SEAM.w} h={SEAM.halfH} uvs={frameUvs(f)} color={props.tint} abs={{ top: 0, left: 0 }} />
       <Img name="glow" w={G * 2} h={G} color={withA(props.tint, 0.55 * flick)} abs={{ top: hy - G / 2, left: hx - G }} />
       <Img name="glow" w={G} h={G / 2} color={withA(C.white, 0.9 * flick)} abs={{ top: hy - G / 4, left: hx - G / 2 }} />
     </UiEntity>

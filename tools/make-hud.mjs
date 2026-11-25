@@ -15,7 +15,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { promisify } from 'node:util'
 import { crc32, deflateSync, inflateSync } from 'node:zlib'
-import { BADGE, BOLT, BRUSH, CARD, COL, INKCARD, INKCLOCK, INKTILE, LANCE_ART, LOGO, STROKE, SEAM, SLABS, SLANT, slabGeom, TAPE } from '../platforms/dcl/src/hud/shapes.ts'
+import { BADGE, BOLT, BRUSH, COL, INKCARD, INKCLOCK, INKTILE, LANCE_ART, LOGO, STROKE, SEAM, SLABS, SLANT, slabGeom } from '../platforms/dcl/src/hud/shapes.ts'
 import { ATLAS, ICON_CELL } from '../shared/src/spire/uiatlas.ts'
 import { T } from '../shared/src/spire/tuning.ts'
 
@@ -265,19 +265,7 @@ function strokeHtml() {
 }
 const tileBox = () => ({ ...INKTILE, w: INKTILE.sq, h: INKTILE.sq })
 
-function cardHtml(fill, rim) {
-  const { tex: S, cut: c, rimW: r } = CARD
-  const outer = [[0, 0], [S, 0], [S, S - c], [S - c, S], [0, S]]
-  const k = S + (S - c) - r * Math.SQRT2 // the inner cut line: x + y = k
-  const inner = [[r, r], [S - r, r], [S - r, k - (S - r)], [k - (S - r), S - r], [r, S - r]]
-  return svg(S, S, `0 0 ${S} ${S}`, `<polygon points="${pts(outer)}" fill="${rim}"/><polygon points="${pts(inner)}" fill="${fill}"/>`)
-}
 
-function tapeHtml() {
-  const { h, notch: n, texW, texH } = TAPE
-  const w = texW
-  return svg(texW, texH, `0 0 ${w} ${h}`, `<polygon points="${pts([[0, 0], [w, 0], [w - n, h / 2], [w, h], [0, h], [n, h / 2]])}" fill="${COL.yel}"/>`)
-}
 
 /** The bolt: the hand-inked source art scaled into the texture (greyed out for a passed phase). */
 function boltHtml(spent) {
@@ -309,29 +297,12 @@ function logoHtml() {
 /** One rank's custom lettering (assets/ui-src/ranks/rank_<letter>.png), fitted onto a square texture. */
 const rankArtHtml = (file) => `<img src="${pathToFileURL(file).href}" style="display:block;width:512px;height:512px;object-fit:contain">`
 
-function badgeHtml() {
-  const { d, tex } = BADGE
-  const box = d + 5
-  const r = d / 2
-  return svg(tex, tex, `0 0 ${box} ${box}`,
-    `<defs><radialGradient id="b"><stop offset="0.45" stop-color="#4a2a00"/><stop offset="0.46" stop-color="${COL.violet}"/></radialGradient></defs>` +
-    `<circle cx="${r + 5}" cy="${r + 5}" r="${r}" fill="${COL.ink}"/>` +
-    `<circle cx="${r}" cy="${r}" r="${r}" fill="url(#b)"/>` +
-    `<circle cx="${r}" cy="${r}" r="${r - 1.5}" fill="none" stroke="${COL.yel}" stroke-width="3"/>`)
-}
 
 function ringHtml() {
   const box = BADGE.d + 6
   return svg(BADGE.tex, BADGE.tex, `0 0 ${box} ${box}`, `<circle cx="${box / 2}" cy="${box / 2}" r="${box / 2 - 1.5}" fill="none" stroke="#fff" stroke-width="3"/>`)
 }
 
-function seamHtml(half) {
-  const off = (SEAM.halfH - SEAM.h) / 2
-  const d = 'M' + SEAM.points.map(([x, y]) => `${x} ${y + off}`).join(' L')
-  const line = (stroke, width) => `<path d="${d}" fill="none" stroke="${stroke}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round"/>`
-  return svg(SEAM.tex[0], SEAM.tex[1], `${half * SEAM.halfW} 0 ${SEAM.halfW} ${SEAM.halfH}`,
-    line('rgba(147,120,255,0.55)', 26) + line(COL.yel, 7) + line('#fff', 2.5))
-}
 
 /** One half of a painted strike (ink or tear): the source art squeezed to SEAM.artH px tall, centred on artMid. */
 function seamArtHtml(style, half) {
@@ -389,16 +360,6 @@ const GLYPHS = {
   satchel: S('M5 9.5h14l-1.4 11H6.4Z', 2.2) + S('M9 9.5V7a3 3 0 0 1 6 0v2.5', 2.2) + S('M12 12.6v5M9.5 15.1h5', 2)
 }
 
-function glyphsHtml() {
-  const pad = 16
-  const size = ATLAS.cell - pad * 2
-  let body = ''
-  for (const [id, [c, r]] of Object.entries(ICON_CELL)) {
-    if (!GLYPHS[id]) throw new Error(`no glyph drawn for ${id}`)
-    body += `<svg x="${c * ATLAS.cell + pad}" y="${r * ATLAS.cell + pad}" width="${size}" height="${size}" viewBox="0 0 24 24">${GLYPHS[id]}</svg>`
-  }
-  return svg(ATLAS.w, ATLAS.h, `0 0 ${ATLAS.w} ${ATLAS.h}`, body)
-}
 
 /** The full-colour ink icons (assets/ui-src/icons/<id>.png) on the same grid. Ids with no painting keep the vector glyph, in gold. */
 function glyphsColorHtml() {
@@ -586,11 +547,10 @@ async function main() {
   mkdirSync(OUT, { recursive: true })
   const jobs = []
   for (const [name, s] of Object.entries(SLABS)) {
+    if (name.endsWith('Ink')) continue // geometry only: the brush art draws these bars
     const [html, w, h] = slabHtml(s)
     jobs.push(() => emit(`slab_${name}`, html, w, h))
   }
-  jobs.push(() => emit('card', cardHtml(COL.violet, COL.rim), CARD.tex, CARD.tex))
-  jobs.push(() => emit('card_on', cardHtml(COL.yel, COL.white), CARD.tex, CARD.tex))
   jobs.push(() => emit('inkcard', inkCardHtml(false), INKCARD.tex, INKCARD.tex))
   jobs.push(() => emit('inktile', inkBoxHtml(tileBox(), false), INKTILE.tex, INKTILE.tex))
   jobs.push(() => emit('inkclock', inkBoxHtml(INKCLOCK, false), ...INKCLOCK.tex))
@@ -602,13 +562,10 @@ async function main() {
       jobs.push(() => emit(`brush_${bar}${edge ? '_edge' : ''}`, html, pot2(w), pot2(h)))
     }
   for (let n = 1; n <= LEVELS; n++) jobs.push(() => emit(`splat_${n}`, splatHtml(n), 256, 256))
-  // A plain white splat (tinted in the client): the rank stamp on the end screen.
-  jobs.push(() => emit('splat_blank', splatHtml('', '#fff'), 256, 256))
   jobs.push(() => emit('inktile_rim', inkBoxHtml(tileBox(), true), INKTILE.tex, INKTILE.tex))
   jobs.push(() => emit('inkcard_on', inkCardHtml(true), INKCARD.tex, INKCARD.tex))
   jobs.push(() => emit('medal', medalHtml(false), INKCARD.medalTex, INKCARD.medalTex))
   jobs.push(() => emit('medal_ring', medalHtml(true), INKCARD.medalTex, INKCARD.medalTex))
-  jobs.push(() => emit('tape', tapeHtml(), TAPE.texW, TAPE.texH))
   jobs.push(() => emit('bolt', boltHtml(false), BOLT.tex, BOLT.tex))
   jobs.push(() => emit('lance_art', lanceArtHtml(), ...LANCE_ART.tex))
   jobs.push(() => emit('logo', logoHtml(), ...LOGO.tex))
@@ -619,15 +576,11 @@ async function main() {
   jobs.push(() => emit('notch_down', notchHtml(false), 32, 32))
   jobs.push(() => emit('notch_up', notchHtml(true), 32, 32))
   jobs.push(() => emit('bolt_spent', boltHtml(true), BOLT.tex, BOLT.tex))
-  jobs.push(() => emit('badge', badgeHtml(), BADGE.tex, BADGE.tex))
   jobs.push(() => emit('ring', ringHtml(), BADGE.tex, BADGE.tex))
-  jobs.push(() => emit('seam_l', seamHtml(0), SEAM.tex[0], SEAM.tex[1]))
-  jobs.push(() => emit('seam_r', seamHtml(1), SEAM.tex[0], SEAM.tex[1]))
-  for (const style of ['ink', 'tear']) for (const [i, side] of ['l', 'r'].entries()) jobs.push(() => emit(`seam_${style}_${side}`, seamArtHtml(style, i), SEAM.tex[0], SEAM.tex[1], whiten))
-  for (const style of ['ink', 'tear']) jobs.push(() => strikeFrames(style))
+  for (const [i, side] of ['l', 'r'].entries()) jobs.push(() => emit(`seam_ink_${side}`, seamArtHtml('ink', i), SEAM.tex[0], SEAM.tex[1], whiten))
+  jobs.push(() => strikeFrames('ink'))
   jobs.push(() => emit('glow', glowHtml(), 256, 128))
   jobs.push(() => emit('pip', pipHtml(), 32, 32))
-  jobs.push(() => emit('glyphs', glyphsHtml(), ATLAS.w, ATLAS.h))
   jobs.push(() => emit('glyphs_c', glyphsColorHtml(), ATLAS.w, ATLAS.h))
   for (const [name, body] of Object.entries(MARKS)) jobs.push(() => emit(name, svg(256, 256, '0 0 256 256', body), 256, 256))
   jobs.push(async () => vignette())

@@ -132,7 +132,7 @@ function FellBar(props: { top: number }) {
 /**
  * The end screen (win or death), Devil May Cry style. Left: the title on a dark stroke; on a death, the boss bar as
  * it stood with YOU FELL HERE; then the style score row by row (count x points, penalties in red) and the total.
- * Right (40 % of the width, everything centred in it): the rank letter stamped in an ink splat (yellow on a win, red on a death), its name, the D..SSS ladder with
+ * Right (40 % of the width, everything centred in it): the rank's own lettering, its name, the D..SSS ladder with
  * yours lit, your best this session, and on a death a tip. Retry / back to start centred at the bottom.
  */
 export function EndScreen() {
@@ -151,11 +151,8 @@ export function EndScreen() {
   const best = run.bestScore >= 0 ? `${RANKS[rankIndex(run.bestScore)].letter} \u00b7 ${n(run.bestScore)}` : ''
   const SPL = Math.min(460, RANK_W + 20)
   const nameW = Math.ceil(textW(rank.name, 34, 'archivo') + 120)
-  // Each rank's own lettering when it's drawn (T.HUD.rankArt), else the letter on a splat in the outcome's colour.
+  // Each rank's own lettering (assets/ui-src/ranks); the plain letter in the outcome's colour if the art is missing.
   const art = `rank_${rank.letter.toLowerCase()}`
-  const custom = T.HUD.rankArt === 'custom' && ui(art) ? art : ''
-  // The letter(s) fit inside the splat's solid middle: S up to 280 px, SSS shrinks to fit.
-  const letterSize = fitSize(rank.letter, 280, SPL * 0.6, 'archivo')
   const tip = won ? '' : deathTip()
   // Both buttons side by side, centred on the screen.
   const btnX = Math.round((1920 - btnW(END.retry, 'E') - BTN_GAP - btnW(END.back, 'F')) / 2)
@@ -187,13 +184,10 @@ export function EndScreen() {
       <Txt v={S.total} size={34} w={300} h={60} face="archivo" align="middle-left" outline={2} shadow={4} abs={{ top: totalTop + 18, left: LEFT }} />
       <Txt v={n(total)} size={72} w={500} h={86} face="archivo" align="middle-right" color={accent} outline={3} shadow={5} abs={{ top: totalTop + 8, left: LEFT + COL_W - 500 }} />
 
-      {custom ? (
-        <Img name={custom} w={SPL} h={SPL} abs={{ top: y0, left: RANK_X - SPL / 2 }} />
+      {ui(art) ? (
+        <Img name={art} w={SPL} h={SPL} abs={{ top: y0, left: RANK_X - SPL / 2 }} />
       ) : (
-        <UiEntity uiTransform={{ positionType: 'absolute', position: { top: y0, left: RANK_X - SPL / 2 }, width: SPL, height: SPL }}>
-          <Img name="splat_blank" w={SPL} h={SPL} color={accent} abs={{ top: 0, left: 0 }} fallback={accent} />
-          <Txt v={rank.letter} size={letterSize} w={SPL} h={SPL} face="archivo" color={C.ink} abs={{ top: 0, left: 0 }} />
-        </UiEntity>
+        <Txt v={rank.letter} size={fitSize(rank.letter, 280, SPL * 0.8, 'archivo')} w={SPL} h={SPL} face="archivo" color={accent} outline={4} shadow={6} abs={{ top: y0, left: RANK_X - SPL / 2 }} />
       )}
       <StrokeBox w={nameW} h={64} tint={C.white} abs={{ top: y0 + SPL - 25, left: RANK_X - nameW / 2 }}>
         <Txt v={rank.name} size={34} w={nameW - 80} h={64} face="archivo" color={C.ink} />
