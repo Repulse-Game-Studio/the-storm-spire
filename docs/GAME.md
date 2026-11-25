@@ -126,8 +126,8 @@ the Sentinel's cold cyan) floats at your shoulder. Over the open centre hangs th
 storm giant of slate plates with a glowing crystal core, its lower body a whirling funnel of rings and rocks. **You can't shoot: the wisp does all the shooting.** It
 starts weak, and **levels and wisp talents are what make it strong**. Your job is to survive, keep the wisp in
 sight of the eye, **read its cast bar and dodge**, parry its Storm Orb with the ward, Gale Dash out of trouble and
-stomp the runes. You have two abilities from the start (Grounding Ward and Gale Dash), level up inside the run and
-pick talents. It has **5200 HP**, you have **100 HP** to start, and there's a **5:00
+stomp the runes. You have three abilities from the start (Grounding Ward, Gale Dash and Beacon Lance), level up inside
+the run and pick talents. It has **5600 HP**, you have **100 HP** to start, and there's a **5:00
 clock**. At 0:00 the storm breaks: an unblockable Skyfall that kills you.
 
 ### Controls
@@ -140,14 +140,16 @@ Movement is the stock avatar: walk/run, **jump**, **double jump**, **glide** (ho
 | – (passive) | – | **Wisp** | start | 1.0 s | Fires a Sunspark on its own (7 dmg at Lv 1). See **The wisp** below. The HUD slot shows its damage per bolt and shots per second |
 | **F** | `IA_SECONDARY` | Grounding Ward | start | 5 s | 0.45 s ward. A Storm Orb reaching you while it's up is **parried** back for 25 dmg, staggers the eye and **refunds the ward**. Other hits taken under it deal 50 % |
 | **1** | `IA_ACTION_3` | Gale Dash | start | 6 s | Impulse along the camera, 0.45 s untouchable |
+| **2** (hold, release) | `IA_ACTION_4` | Beacon Lance | start | 16 s | Charge 0.25–1.4 s: a piercing beam for 10–40 dmg along the crosshair, snapping onto the eye within 14° (Shardlings on the line take 60 %). Released early it fizzles (no cooldown spent); held 3 s it fires anyway |
 | **E** (tap / hold) | `IA_PRIMARY` | Talent tray | | | Tap: highlight the next card. Hold 0.4 s: take it. (Mouse freed: click a card to highlight it, click it again to take it.) End screen: Retry (F: Back to start) |
 
-LMB and keys 2–4 are unbound and E only drives the talent tray: **you can't shoot**. Flare Nova, Beacon Lance and
-Dawnbreak are gone. Parries and stomps are multiplied by your **spell damage** multiplier (+3 % per level). The wisp doesn't use it; it
+LMB and keys 3–4 are unbound and E only drives the talent tray: **you can't shoot** (the Lance is a charged ability,
+not a gun). Flare Nova and Dawnbreak are gone. The Lance, parries and stomps are multiplied by your **spell damage** multiplier (+3 % per level). The wisp doesn't use it; it
 has its own growth (below). Crits deal ×2.
 
-**Aim** (Gale Dash only). The dash goes along the camera's ray (kept level), so it follows the crosshair despite the
-third-person camera. **Cover works both ways**: the shelters block the wisp's bolts too.
+**Aim** (Beacon Lance and Gale Dash only). The Lance leaves your chest towards the point 32 m along the camera's ray,
+so it follows the crosshair despite the third-person camera, and snaps onto the eye within 14°. The dash goes along the
+same ray (kept level). **Cover works both ways**: the shelters block the Lance and the wisp's bolts too.
 
 **The wisp.** A small warm-gold light (a glowing sphere with a faint halo) floats beside your right
 shoulder (0.9 m right, 1.5 m above your feet, 0.3 m behind, relative to the avatar's facing). It trails
@@ -386,6 +388,10 @@ Swarm), each with its own path card; two evolutions, five ability/climbing upgra
 the eye), Chain Spark's arcs, Swarm's motes, the third wisp, Glass Wisp and Stormbound (4 stacks on average). The
 ability and climbing upgrades aren't in the model. `balance.test.ts` checks that the three aspects kill the eye within
 15 s of each other (now about 4:00 / 3:56 / 4:00 for Sunfire / Prism / Swarm).
+
+**The Beacon Lance is back (2026-11-25).** On key 2 (Gale Dash keeps 1), from the start like the other two. The model
+fires it on cooldown at 75 % charge (× the 70 % uptime), and the eye is back at 5600 HP: a typical kill is ~3:58
+(5200 would be ~3:46). The no-wisp-talent run deals about 60 % (the test floor stays at 50 %).
 
 **Two-ability kit (2026-11-25).** Beacon Lance and Dawnbreak were removed and the ward and the dash are there from the
 start. They were talent-free damage, so the eye went from 5600 to 5200 HP to keep the ~4:00 kill, and the
@@ -661,6 +667,10 @@ small screen.
 
 ## What to check in the client
 
+- **The Beacon Lance** (back on key 2, not seen in the client yet): hold 2 and the inked lance in the middle of the
+  screen fills with light, an orange glow grows in front of you, release fires a beam ribbon that fades in 0.3 s. Does
+  the beam read against the sky and the eye, and does key 2 (`IA_ACTION_4`) reach the scene in the client? Opening the
+  talent tray mid-charge drops the charge with no cooldown spent.
 - **The walk-up and the rim** (not seen in the client yet): you spawn in the new base-camp row (z -16..0) and walk a
   columned path to the trail. Does the cliff rim hide the client's grass and trees from the camp and from the top tiers,
   and do the invisible edge walls stop you leaving? Climbing or gliding onto any Terrace pad (not only through the

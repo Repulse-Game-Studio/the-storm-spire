@@ -80,6 +80,8 @@ const deadStats = () => {
     hitsTaken: 11,
     damageTaken: 214,
     potions: 1,
+    lances: 5,
+    lanceHits: 3,
     dashes: 7,
     sweepsJumped: 2,
     ringsJumped: 6,
@@ -253,7 +255,7 @@ export const SCENARIOS: Scenario[] = [
     id: 'cooldowns',
     group: 'Player',
     title: 'Abilities on cooldown + wisp state',
-    note: 'Level 6, Sunfire path with Lightning Rod: Ward 2.4 s, Dash 0.7 s (held still); the medallion ring in the Sunfire colour, BURN and ROD over it.',
+    note: 'Level 6, Sunfire path with Lightning Rod: Ward 2.4 s, Dash 0.7 s, Lance 11 s (held still); the medallion ring in the Sunfire colour, BURN and ROD over it.',
     plate: 'fight2',
     start: 1,
     setup: () => {
@@ -262,22 +264,24 @@ export const SCENARIOS: Scenario[] = [
       run.rodCharges = 2
     },
     hold: () => {
-      const cds: Record<AbilityId, number> = { ward: 2.4, dash: 0.7 }
+      const cds: Record<AbilityId, number> = { ward: 2.4, dash: 0.7, lance: 11 }
       Object.assign(run.cooldowns, cds)
     }
   },
   {
-    id: 'pop',
+    id: 'pop-lance',
     group: 'Player',
-    title: 'Skill pop',
-    note: 'PARRY over the avatar.',
+    title: 'Skill pop + lance charge',
+    note: 'PARRY over the avatar, and the inked lance filling with light past its minimum notches, then flashing when full.',
     plate: 'fight',
     loop: 1.8,
     setup: () => {
       fight({ stage: 2, boss: 0.5, level: 5, hp: 0.8 })
       popSkill('parry')
+      run.lanceCharge = 0
     },
     hold: (t) => {
+      run.lanceCharge = Math.min(T.LANCE_MAX_CHARGE, t)
       hud.pop.t = Math.max(0, T.POP_SECONDS - t)
     }
   },
@@ -381,7 +385,7 @@ export const SCENARIOS: Scenario[] = [
     setup: () => {
       fight({ stage: 3, boss: 0, level: 7, hp: 0.62, time: 54, talents: { wispedge: 3, keen: 2, splitspark: 1, prismheart: 1 } })
       deadStats()
-      Object.assign(run.stats, { damageDealt: T.BOSS_HP, elapsed: 246, phaseReached: 3, parries: 6, hitsTaken: 7, damageTaken: 214, skyfallsDodged: 2, dodges: 14, weakSpots: 38, stomps: 4, shardlings: 9, washBacks: 1 })
+      Object.assign(run.stats, { damageDealt: T.BOSS_HP, elapsed: 246, phaseReached: 3, parries: 6, hitsTaken: 7, damageTaken: 214, skyfallsDodged: 2, dodges: 14, weakSpots: 38, lanceHits: 3, stomps: 4, shardlings: 9, washBacks: 1 })
       run.flow = 'won'
       run.endDelay = 0
       run.bestWinLeft = 54

@@ -145,6 +145,7 @@ export function restart() {
     burnLeft: 0,
     iframes: 0,
     wardLeft: 0,
+    lanceCharge: -1,
     onCharged: false,
     stats: freshStats()
   })
@@ -278,7 +279,7 @@ function endOverload() {
 // ---------------- Damage to the Sentinel ----------------
 
 /** burn = Sunfire ticks, prism = Prism shards into the eye, chain = Chain Spark arcs into the eye. */
-export type DamageKind = 'wisp' | 'burn' | 'prism' | 'chain' | 'parry' | 'stomp' | 'debug'
+export type DamageKind = 'wisp' | 'lance' | 'burn' | 'prism' | 'chain' | 'parry' | 'stomp' | 'debug'
 /** Small follow-on hits: the HP bar chip only (no flash, no sound: they come with a wisp hit, or every tick). */
 const QUIET: DamageKind[] = ['burn', 'prism', 'chain']
 
@@ -295,7 +296,7 @@ export function damageBoss(amount: number, kind: DamageKind, at: V3, crit = fals
   grantXp(dealt * T.XP_PER_DAMAGE)
 
   const sentBack = kind === 'parry'
-  const big = crit || sentBack || kind === 'stomp'
+  const big = crit || sentBack || kind === 'stomp' || kind === 'lance'
   if (QUIET.includes(kind)) bossHitFeed(before, false)
   else {
     sentinelHitFx(big)

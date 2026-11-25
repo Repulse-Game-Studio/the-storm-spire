@@ -15,7 +15,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { promisify } from 'node:util'
 import { crc32, deflateSync, inflateSync } from 'node:zlib'
-import { BADGE, BOLT, BRUSH, COL, INKCARD, INKCLOCK, INKTILE, LOGO, STROKE, SEAM, SLABS, SLANT, slabGeom } from '../platforms/dcl/src/hud/shapes.ts'
+import { BADGE, BOLT, BRUSH, COL, INKCARD, INKCLOCK, INKTILE, LANCE_ART, LOGO, STROKE, SEAM, SLABS, SLANT, slabGeom } from '../platforms/dcl/src/hud/shapes.ts'
 import { ATLAS, ICON_CELL } from '../shared/src/spire/uiatlas.ts'
 import { T } from '../shared/src/spire/tuning.ts'
 
@@ -275,7 +275,13 @@ function boltHtml(spent) {
   return `<div style="position:relative;width:${tex}px;height:${tex}px"><img src="${pathToFileURL(join(REPO, 'assets', src)).href}" style="position:absolute;left:50%;top:50%;height:${px}px;transform:translate(-50%,-50%) rotate(${tilt}deg);${filter}"></div>`
 }
 
-/** An inked wedge pointing down (white, tinted), or up (`up`, the end screen's YOU FELL HERE marker). */
+/** The lance art for the charge meter, stretched onto its texture (the client stretches it back to LANCE_ART). */
+function lanceArtHtml() {
+  const [tw, th] = LANCE_ART.tex
+  return `<img src="${pathToFileURL(join(REPO, 'assets', LANCE_ART.src)).href}" style="display:block;width:${tw}px;height:${th}px">`
+}
+
+/** An inked wedge (white, tinted): down, or up (`up`). The pair pinch the lance at its minimum charge; the up one also marks YOU FELL HERE on the end screen. */
 function notchHtml(up) {
   const d = up ? 'M16 6 L28 30 L4 30 Z' : 'M4 4 L28 4 L16 28 Z'
   return svg(32, 32, '-2 -2 36 36',
@@ -582,11 +588,13 @@ async function main() {
   jobs.push(() => emit('medal', medalHtml(false), INKCARD.medalTex, INKCARD.medalTex))
   jobs.push(() => emit('medal_ring', medalHtml(true), INKCARD.medalTex, INKCARD.medalTex))
   jobs.push(() => emit('bolt', boltHtml(false), BOLT.tex, BOLT.tex))
+  jobs.push(() => emit('lance_art', lanceArtHtml(), ...LANCE_ART.tex))
   jobs.push(() => emit('logo', logoHtml(), ...LOGO.tex))
   for (const r of ['d', 'c', 'b', 'a', 's', 'ss', 'sss']) {
     const file = join(REPO, 'assets', 'ui-src', 'ranks', `rank_${r}.png`)
     if (existsSync(file)) jobs.push(() => emit(`rank_${r}`, rankArtHtml(file), 512, 512))
   }
+  jobs.push(() => emit('notch_down', notchHtml(false), 32, 32))
   jobs.push(() => emit('notch_up', notchHtml(true), 32, 32))
   jobs.push(() => emit('bolt_spent', boltHtml(true), BOLT.tex, BOLT.tex))
   jobs.push(() => emit('ring', ringHtml(), BADGE.tex, BADGE.tex))

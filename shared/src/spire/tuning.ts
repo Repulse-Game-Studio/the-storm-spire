@@ -26,8 +26,8 @@ export type StormPhase = {
   blurb: string
 }
 
-/** The player's active abilities, both available from the start. Sunspark isn't one: the wisp fires it on its own (see WISP_*). */
-export type AbilityId = 'ward' | 'dash'
+/** The player's active abilities, all three available from the start. Sunspark isn't one: the wisp fires it on its own (see WISP_*). */
+export type AbilityId = 'ward' | 'dash' | 'lance'
 
 export type AbilityDef = {
   name: string
@@ -92,7 +92,7 @@ export const T = {
   LAST_TICKS: 10, // a tick sound every second for the last 10 s
 
   // ---- The Sentinel ----
-  BOSS_HP: 5200, // with WISP_DAMAGE and the phase thresholds: phase 1 ends ~1:10, a typical run kills it ~4:00 (shared/test/balance.test.ts). Was 5600 with the Lance and Dawnbreak
+  BOSS_HP: 5600, // with WISP_DAMAGE, the Lance and the phase thresholds: phase 1 ends ~1:00, a typical run kills it ~4:00 (shared/test/balance.test.ts). 5200 while the Lance was out
   BOSS_FLASH_SECONDS: 0.09,
 
   // ---- Phases (by Sentinel HP). The phase index never goes back down. ----
@@ -143,7 +143,7 @@ export const T = {
   EYE_CORE_RADIUS: 0.7,
   EYE_ABOVE: 9.5, // hovers this far above the fight tier's surface (Crown 40 + 9.5 = 49.5 m, under the 81 m ceiling)
   EYE_RISE_SECONDS: 2.5, // rise to the next tier when a new phase starts (after an Overload)
-  OVERLOAD_HOVER: 4.75, // during an Overload the eye sinks to tier y + this (closer for the wisp)
+  OVERLOAD_HOVER: 4.75, // during an Overload the eye sinks to tier y + this (closer for the wisp and the Lance)
 
   // ---- Phase break: Overload ----
   OVERLOAD_SECONDS: 6.5, // stalled, dim, no attacks; it takes OVERLOAD_DAMAGE_MUL damage
@@ -293,7 +293,7 @@ export const T = {
   // ---- Player ----
   PLAYER_HP: 100,
   HP_PER_LEVEL: 12,
-  DMG_PER_LEVEL: 0.03, // +3 % spell damage per level (parries, stomps; NOT the wisp)
+  DMG_PER_LEVEL: 0.03, // +3 % spell damage per level (the Lance, parries, stomps; NOT the wisp)
   CD_PER_LEVEL: 0.02, // −2 % cooldowns per level
   LEVEL_HEAL: 0.25, // heal this fraction of max HP on level-up
   CRIT_BASE: 0.05,
@@ -308,12 +308,13 @@ export const T = {
   XP_PER_DAMAGE: 0.085, // XP per damage dealt to the Sentinel (scaled down with the bigger BOSS_HP so levels keep their pace)
   PICK_HOLD_SECONDS: 0.4, // hold E this long to take the highlighted card (a tap moves the highlight)
 
-  // ---- Abilities (both from the start) ----
+  // ---- Abilities (all from the start) ----
   ABILITIES: {
     ward: { name: 'Grounding Ward', key: 'F', cd: 5, desc: 'Parry a Storm Orb back into the eye.' },
-    dash: { name: 'Gale Dash', key: '1', cd: 6, desc: 'Dash where you look, untouchable.' }
+    dash: { name: 'Gale Dash', key: '1', cd: 6, desc: 'Dash where you look, untouchable.' },
+    lance: { name: 'Beacon Lance', key: '2', cd: 16, desc: 'Hold to charge, release to pierce.' }
   } as Record<AbilityId, AbilityDef>,
-  ABILITY_ORDER: ['ward', 'dash'] as AbilityId[],
+  ABILITY_ORDER: ['ward', 'dash', 'lance'] as AbilityId[],
 
   // Sunspark bolts (fired only by the wisp; its damage and rate are WISP_* below)
   SPARK_SPEED: 34,
@@ -327,7 +328,17 @@ export const T = {
   DASH_UP: 3, // plus a small lift (× Push)
   DASH_IFRAMES: 0.45,
 
-  // ---- Aim (Gale Dash) ----
+  LANCE_MIN_CHARGE: 0.25, // releasing earlier than this fizzles (no cooldown spent)
+  LANCE_MAX_CHARGE: 1.4,
+  LANCE_DAMAGE: [10, 40] as [number, number], // at min … max charge (× spell damage multiplier)
+  LANCE_RANGE: 58,
+  LANCE_WIDTH: 1.2, // Shardlings within this of the beam are pierced
+  LANCE_AUTO_RELEASE: 3, // holding longer than this fires anyway
+  LANCE_BEAM_WIDTH: [1, 2.6] as [number, number], // the beam's glow ribbon (glow.ts), at min … max charge
+  LANCE_BEAM_SECONDS: 0.3,
+
+  // ---- Aim (Beacon Lance and Gale Dash) ----
+  AIM_ASSIST_DEG: 14, // the Lance snaps onto the eye within this angle of the crosshair
   AIM_DISTANCE: 32, // shots leave the muzzle towards the point this far along the camera ray (fixes 3rd-person parallax)
   AIM_FALLBACK: 'camera' as 'camera' | 'avatar', // initial aim source; avatar is used if the camera has no Transform
   MUZZLE_UP: 0.25, // projectiles leave from the chest, this much higher …

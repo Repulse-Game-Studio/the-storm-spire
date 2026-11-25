@@ -127,7 +127,7 @@ function WispBadge() {
 /**
  * One ability: an inked square (violet face; white while active), the icon big in it, the key on a tab over the top
  * left corner. Ready: yellow rim and tab. Cooling: a dim rim, a dark ink fill over the icon that sinks as it recharges,
- * the seconds on top.
+ * the seconds on top. (The lance's charge shows in the middle of the screen: banner.tsx LanceBar.)
  */
 function Slot(props: { key?: string; id: AbilityId }) {
   const id = props.id
@@ -135,7 +135,7 @@ function Slot(props: { key?: string; id: AbilityId }) {
   const cd = run.cooldowns[id]
   const total = cdTotal(id)
   const cooling = cd > 0
-  const active = id === 'ward' && run.wardLeft > 0
+  const active = (id === 'lance' && run.lanceCharge >= 0) || (id === 'ward' && run.wardLeft > 0)
   const flash = (hud.slotFlash[id] ?? 0) > 0
   const face = active || flash ? C.white : C.violet
   const rim = flash || active ? C.white : C.yel

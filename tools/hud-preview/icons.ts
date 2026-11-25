@@ -27,7 +27,7 @@ const card = (id: string, on: boolean) => `<div class="card${on ? ' on' : ''}">$
 type Info = { name: string; kind: string; desc: string; tags: string[]; uses: string[] }
 
 function info(id: string): Info {
-  const A = (T.ABILITIES as Record<string, { name: string; key: string; unlock: number; cd: number; desc: string }>)[id]
+  const A = (T.ABILITIES as Record<string, { name: string; key: string; cd: number; desc: string }>)[id]
   const TL = (T.TALENTS as Record<string, { name: string; max: number; desc: string; wisp: boolean }>)[id]
   const use = (stage: string, cap: string) => `<div class="use"><div class="stage">${stage}</div><div class="cap">${cap}</div></div>`
   if (id === 'wisp')
@@ -45,7 +45,7 @@ function info(id: string): Info {
       name: A.name,
       kind: 'ability',
       desc: A.desc,
-      tags: ['ability', `key ${A.key}`, `unlocks at level ${A.unlock}`, `${A.cd} s cooldown`],
+      tags: ['ability', `key ${A.key}`, 'from the start', `${A.cd} s cooldown`],
       uses: [use(`${slot(id, false)}${slot(id, true)}`, `Ability slot, bottom right, 44 px. Full colour when ready, 32 % on cooldown. ${LIVE('cooldowns', 'live')}`)]
     }
   if (TL)

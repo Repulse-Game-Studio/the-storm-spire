@@ -1,9 +1,10 @@
 // The phase change (a lightning bolt that grows along its own zigzag across the screen, then the name pops in on a
 // dark ink brush stroke, in the phase's colour with a thick ink outline, the kicker and subtitle on strokes), the
-// same treatment for the other banners (Overload, the win), the skill pop over the avatar,
+// same treatment for the other banners (Overload, the win), the skill pop over the avatar, the lance charge meter,
 // the edge vignette and the black fade.
 import ReactEcs, { UiEntity } from '@dcl/sdk/react-ecs'
 import { Color4 } from '@dcl/sdk/math'
+import { LANCE } from '@shared/spire/onboarding'
 import { T } from '@shared/spire/tuning'
 import { hud, run, screen } from '../state'
 import { cinema, cinemaDebug } from '../cinema'
@@ -12,7 +13,7 @@ import { CINEMA_SKIP } from '@shared/spire/onboarding'
 import { cast } from '../stormkit'
 import { ui } from './art'
 import { CenterRow, fitSize, Glyph, Img, SlabBox, slabBoxW, slabH, StrokeBox, textW, Txt } from './parts'
-import { SEAM, SLABS, STAGE_COL } from './shapes'
+import { LANCE_ART, SEAM, SLABS, STAGE_COL } from './shapes'
 import strike from './strike.generated.json'
 import { anim, C, clamp01, easeOut, hex, mix, popScale, withA } from './theme'
 
@@ -118,8 +119,51 @@ export function SkillPop() {
   const size = Math.round(40 * popScale(since / 0.2))
   const w = Math.ceil(textW(p.text, size, 'archivo') + 30)
   return (
-    <CenterRow top={Math.round(440 - 24 * easeOut(since / T.POP_SECONDS))}>
+    // Lifted over the lance charge meter while it's up, so the two never overlap.
+    <CenterRow top={Math.round((run.lanceCharge >= 0 ? 340 : 440) - 24 * easeOut(since / T.POP_SECONDS))}>
       <Txt v={p.text} size={size} w={w} h={56} face="archivo" color={POP_COLOR[p.tone]} shadow={4} opacity={clamp01(p.t / 0.25)} />
+    </CenterRow>
+  )
+}
+
+/**
+ * The Beacon Lance charge, in the middle of the screen above the avatar's head: a hand-inked lance that fills with
+ * light from the butt to the tip as you hold, with a hot glow riding the front. Under the minimum (a release would
+ * fizzle) the light is dim; two inked wedges pinch the shaft at the minimum (white, yellow once passed). Full: the whole lance flashes white, a glow swells
+ * behind it and a star flares at the tip. The word under it says what to do.
+ */
+export function LanceBar() {
+  if (run.lanceCharge < 0 || run.flow !== 'fight') return null
+  const k = Math.min(1, run.lanceCharge / T.LANCE_MAX_CHARGE)
+  const min = T.LANCE_MIN_CHARGE / T.LANCE_MAX_CHARGE
+  const full = k >= 1
+  const armed = k >= min
+  const p = 0.5 + 0.5 * Math.sin(anim.t * 18)
+  const { w, h } = LANCE_ART
+  const light = full ? mix(C.yel, C.white, 0.4 + 0.6 * p) : armed ? C.yel : withA(C.yel, 0.5)
+  const lit = Math.round(w * k)
+  const word = full ? LANCE.full : armed ? LANCE.charging : LANCE.hold
+  const size = full ? Math.round(30 * (1 + 0.08 * p)) : 24
+  const wordW = Math.ceil(textW(word, size, 'archivo') + 16)
+  const STAR = Math.round(110 + 24 * p)
+  const NOTCH = 22
+  const notch = armed ? C.yel : C.white
+  return (
+    <CenterRow top={420}>
+      <UiEntity uiTransform={{ width: w, height: h + 44, flexDirection: 'column', alignItems: 'center' }}>
+        {full ? <Img name="glow" w={w + 200} h={h + 90} color={withA(C.white, 0.35 + 0.3 * p)} abs={{ top: -45, left: -100 }} /> : null}
+        <UiEntity uiTransform={{ width: w, height: h }}>
+          <Img name="lance_art" w={w} h={h} color={C.rim} abs={{ top: 0, left: 0 }} fallback={C.rim} />
+          <UiEntity uiTransform={{ positionType: 'absolute', position: { top: 0, left: 0 }, width: lit, height: h, overflow: 'hidden' }}>
+            <Img name="lance_art" w={w} h={h} color={light} abs={{ top: 0, left: 0 }} />
+          </UiEntity>
+          {armed && !full ? <Img name="glow" w={90} h={60} color={withA(C.yel, 0.8)} abs={{ top: h / 2 - 30, left: lit - 45 }} /> : null}
+          <Img name="notch_down" w={NOTCH} h={NOTCH} color={notch} abs={{ top: h / 2 - 8 - NOTCH, left: Math.round(w * min - NOTCH / 2) }} fallback={notch} />
+          <Img name="notch_up" w={NOTCH} h={NOTCH} color={notch} abs={{ top: h / 2 + 8, left: Math.round(w * min - NOTCH / 2) }} fallback={notch} />
+          {full ? <Glyph id="keen" size={STAR} color={C.white} abs={{ top: h / 2 - STAR / 2, left: w - STAR / 2 - 6 }} /> : null}
+        </UiEntity>
+        <Txt v={word} size={size} w={wordW} h={44} face="archivo" color={full ? C.white : armed ? C.yel : withA(C.white, 0.7)} outline={2} shadow={3} />
+      </UiEntity>
     </CenterRow>
   )
 }

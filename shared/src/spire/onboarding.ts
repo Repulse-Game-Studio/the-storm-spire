@@ -115,6 +115,12 @@ export const BOSS = {
   weakSpot: (mul: number) => `WEAK SPOT  x${mul}`,
   overload: (left: number, mul: number) => `OVERLOAD ${left.toFixed(1)} S  x${mul}`
 }
+/** The Beacon Lance charge meter in the middle of the screen: under the minimum (a release fizzles), charging, full. */
+export const LANCE = {
+  hold: 'HOLD 2',
+  charging: 'CHARGING',
+  full: 'RELEASE!'
+}
 /** Short labels: the wisp badge. */
 export const CHIPS = {
   wisp: (dps: string) => `WISP ${dps}/S`,
@@ -179,6 +185,7 @@ export const END = {
       dodges: 'Last-second dodges',
       parries: 'Perfect parries',
       weakSpots: 'Weak-spot hits',
+      lanceHits: 'Lance hits',
       stomps: 'Rune stomps',
       shardlings: 'Shardlings shattered',
       damage: 'Damage dealt',

@@ -8,6 +8,7 @@ export const SFX_SECONDS = {
   ward: 0.47,
   parry: 0.86,
   dash: 0.41,
+  lance: 0.76,
   hurt: 0.37,
   stomp: 0.74,
   tonic: 0.67,
