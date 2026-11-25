@@ -91,9 +91,9 @@ Movement is the stock avatar: walk/run, **jump**, **double jump**, **glide** (ho
 | **2** | `IA_ACTION_4` | Gale Dash | Lv 4 | 6 s | Impulse along the camera, 0.45 s untouchable |
 | **3** | `IA_ACTION_5` | Dawnbreak | Lv 6 | 45 s | A sun falls on the eye: 120 dmg, 80 to every Shardling |
 | **4** | `IA_ACTION_6` | Storm Tonic | Lv 1 | 1.5 s | Drink: heal 35 % max HP. Start with 1, carry 3. Shardlings drop more |
-| **1 / 2 / 3** | | (talent picker) | | | Pick a talent card when the picker is open |
+| **E** (tap / hold) | `IA_PRIMARY` | Talent tray | | | Tap: highlight the next card. Hold 0.4 s: take it. End screen: Retry (F: Back to start) |
 
-LMB and E are unbound: **you can't shoot**, and Flare Nova is gone. Lance, Dawnbreak, parries
+LMB is unbound and E only drives the talent tray: **you can't shoot**, and Flare Nova is gone. Lance, Dawnbreak, parries
 and stomps are multiplied by your **spell damage** multiplier (+3 % per level). The wisp doesn't use it; it
 has its own growth (below). Crits deal ×2.
 
@@ -104,7 +104,7 @@ camera's ray, so it follows the crosshair despite the third-person camera, and s
 **The wisp.** A small warm-gold light (a glowing sphere with a faint halo) floats beside your right
 shoulder (0.9 m right, 1.5 m above your feet, 0.3 m behind, relative to the avatar's facing). It trails
 you with an eased follow and bobs gently. It's there in the lobby too, but it only fires during the fight,
-on fight time (nothing fires while the talent picker has time frozen). **It is your only Sunspark**: a
+on fight time (it keeps firing while the talent tray is open). **It is your only Sunspark**: a
 homing bolt every **1.0 s for 4 dmg** at level 1 (about 4 dps, a fifth of the old hand-fired Sunspark). Base
 crit is 5 %, and a hit on the pupil is a **WEAK SPOT** crit while the eye charges an attack or is
 overloaded. It shoots the **nearest Shardling within 10 m of you** first, else the eye, and only if the
@@ -129,7 +129,7 @@ deal no Sunspark damage). The end screen counts its shots and hits (**Wisp hits*
 ### The loop
 
 - You spawn at a base camp at the south foot, with a short trail (three steps and one updraft vent)
-  to the **Terrace gate**. A title card, three trail signs and a gold beam over the gate tell you what to do
+  to the **Terrace gate**. The lobby title and a gold beam with the gate marker tell you what to do
   (see **Onboarding and HUD**). **Walk through the gate** (or press **Start**) and the clock starts.
 - **The first minute is fixed**: 5 s before the first move, then phase 1 always opens with **lightning**
   (step off the red disc), then a **Storm Orb**. After that the bag is shuffled.
@@ -153,7 +153,9 @@ deal no Sunspark damage). The end screen counts its shots and hits (**Wisp hits*
 - **Falling below 1 m over a lower tier washes you back** to the nearest entry pad of the fight
   tier: black fade, a flat **15 HP**, and a 3 s cooldown before the next wash-back.
 - **Level-ups** raise your HP, damage and cooldown speed, heal you a little, unlock abilities, and
-  open the **talent picker** (1 of 3). **Time freezes while you choose.** It auto-picks after 12 s.
+  open the **talent tray** (1 of 3) on the right. **The fight keeps running while you choose.** Tap E to move the
+  highlight, hold E (0.4 s) or click a card to take it. After 20 s with no choice it takes the highlighted card.
+  Card 1 is a wisp talent whenever one is offered, so the default is a safe pick.
 - **Win** by shattering the eye. **Lose** at 0 HP or at 0:00. The end screen comes 1.8 s after the
   moment, with run stats and a **grade**. **Retry now** puts you straight back on the Terrace (no
   approach). **Back to start** returns you to the lobby.
@@ -354,85 +356,57 @@ kept for the session.
 
 ## Onboarding and HUD
 
-Every player-facing teaching string lives in `shared/src/spire/onboarding.ts`. The pure `objective()` and `fightHint()` rules
-are tested in `shared/test/onboarding.test.ts`. The world markers are in `platforms/dcl/src/guide.ts`.
+The HUD follows the approved mock (`docs/hud-moodboard/final.html` in the design repo, drawn at 1920 x 1080). Every
+player-facing string lives in `shared/src/spire/onboarding.ts` (tested in `shared/test/onboarding.test.ts`); the HUD
+is `platforms/dcl/src/ui.tsx` + `platforms/dcl/src/hud/`; the world markers are in `platforms/dcl/src/guide.ts`.
+**There is no text in the world**: no signs, labels or floating numbers.
 
-**Arrival (lobby).** A centred title card shows for 6 s and fades out. It goes early once you walk 2.5 m up
-the trail, and again on Restart:
+**Look.** Storm-violet slabs (#170a38) with a 3 px bright violet rim (#9378ff) and a hard 5 px near-black shadow,
+leaning 14 degrees; warning yellow (#ffe14d) for you and your keys, cyan for the Sentinel, magenta for the attack
+name, green HP. Names and numbers in Archivo Black Italic, the lobby title, level-up heading and tape in Anton (both
+SIL OFL, `assets/fonts/`). React-ECS can't skew or clip, so every slanted shape is a flat PNG drawn by
+`tools/make-hud.mjs` (`npm run hud`) from the numbers in `platforms/dcl/src/hud/shapes.ts`, cut with a horizontal
+nine-slice; text sits upright on top. Glyphs are one-colour white silhouettes in one atlas, tinted in the client.
 
-> **THE STORM SPIRE**
-> Shatter the Stormglass Sentinel before the storm breaks · 5:00
-> `*`  Your wisp shoots for you · `!`  Read its cast bar, then dodge · `^`  Climb when the storm climbs
-> Walk up the trail to the GATE to begin
+**Lobby.** On the left: a small yellow caption, THE STORM SPIRE in tall Anton, and the yellow tape "Walk through the
+gate · 5:00 on the clock". It shows for 6 s and goes early once you walk 2.5 m up the trail, and again on Restart.
 
-The glyphs are ASCII on purpose. They live in `GLYPH` in `onboarding.ts`, so you can swap in ✦ ◆ ▲ once the
-client font is confirmed. The boss panel is hidden in the lobby; a compact "THE STORMGLASS SENTINEL AWAITS" and
-the goal take its place.
+**World cues (image markers, no text):**
+- Lobby: a soft gold beam over the gate with the gold gate marker bobbing inside it.
+- Below the fight tier: a mint light pillar and an updraft marker over every live updraft out of your tier.
+- Overload: a stomp marker over each active rune until your first stomp of the run.
+- Skyfall cast: a white shelter marker over every shelter of the fight tier, pulsing until the cast ends.
 
-**World guidance:**
-- A soft gold beam over the gate with "GATE · starts the fight" (lobby only).
-- Three gold signposts beside the trail, read in order:
-  1. YOUR WISP FIGHTS FOR YOU / It auto-fires at the Sentinel
-  2. WATCH THE CAST BAR / It says what is coming and what to do
-  3. DUCK UNDER ROOFS FOR SKYFALL / If the eye can't see you, it can't hit you
-- During the fight:
-  - When you're below the fight tier, a mint light pillar and "UPDRAFT ^ *Tier*" mark every live updraft out of
-    the tier you stand on.
-  - "STOMP" floats over active runes until your first stomp of the run.
+**Fight HUD** (fixed 1920 x 1080 virtual canvas):
+- **Top centre, the boss block**: the name, the phase chip (yellow; it becomes the Overload countdown during an
+  Overload; cyan WEAK SPOT / STAGGERED chips join it), and the phase bar. `T.HUD.bossBar` picks the bar:
+  `'split'` (four slanted segments, HP drains right to left, a yellow bolt between each) or `'connected'` (one
+  slanted bar with the bolts on it at 75 / 50 / 25 %). A passed phase greys its bolt; a hit leaves a white chip.
+- **Top right**: the clock in a violet slab (yellow and pulsing in the last 30 s).
+- **The cast slot** under the boss: a magenta slab with the attack name and a violet slab with what to do (the key,
+  if any, in yellow), sliding in from both sides, with a drain line under them. When nothing is casting it carries a
+  warning (gust, Overload, tier charging: the first one of each kind per run with its FIRST TIME line), a status
+  line (`say()`: unlocks, talents taken, tonics, "can't use that yet") or the urgent objective (charged stone,
+  climb to the fight tier, stomp the runes). It moves up while the level-up cards are open.
+- **Bottom left**: the yellow level block, the big HP number "81 / 112", the slanted HP bar (magenta and pulsing
+  under 30 %) and the yellow XP line.
+- **Bottom right, the kit**: the wisp's round gold badge (a ring pulses out with each shot) with its real damage
+  rate under it ("WISP 4.4/S"), then one upright violet square per unlocked ability (a slot appears when it
+  unlocks). A stripe on the bottom edge gives the state: yellow ready, cyan filling while cooling, grey otherwise.
+  The key, the cooldown seconds (cyan) or "4 x2" for the tonic sits under the slot, never on the icon.
+- **Phase change**: a lightning bolt draws across the screen left to right, one soft white flash, then the phase
+  name pops in (thick outline, hard shadow, violet glow) over a yellow subtitle; it holds about 1.5 s. Overload and
+  the win use the same treatment without the flash.
+- **Level-up**: centred "Level 4!", three violet cut-corner cards rising in (yellow name, white description, rank
+  pips), the selected one yellow with near-black text and lifted. Tap E moves it, hold E takes it, it's taken for
+  you after 20 s; the fight keeps running. Cards are clickable.
+- **Centre**: the skill pop over the avatar (DODGED, JUMPED, PARRY, STOMP, SHELTERED) and the lance charge line.
+- **Edges**: a vignette, red on a hit, green on a heal, gold on a level-up, white ramping up during a Skyfall cast,
+  faint magenta held under 30 % HP.
+- **Top left (dev only)**: the **Debug** button at left 360, only when `world.json` `debug.hud` is true.
 
-**The objective line** sits under the boss panel (top centre in the lobby) and is always visible. First match
-wins:
-
-| When | Line (colour) | Sub-line |
-|---|---|---|
-| Lobby | Climb the trail to the GATE (gold) | Walk through it to start the fight |
-| Talent picker open | Pick an upgrade (1 / 2 / 3) (gold) | Time is frozen while you choose |
-| On charged stone | GET OFF THE CHARGED STONE — ride an updraft up (red, pulsing) | Up to the *Tier* |
-| Below the fight tier | Ride a glowing UPDRAFT up to the *Tier* (orange) | This tier charges in N s / Look for the glowing columns |
-| Overload | OVERLOAD — stomp the glowing runes (jump and land on them) (gold) | It takes extra damage while it overloads |
-| Fighting | Survive — your wisp is firing (gold) | a hint, rotating every 6 s |
-
-**The rotating hints** only cover what's already in the fight. The attacks come from the bags of the phases so
-far; the abilities only once unlocked.
-- Lightning: step off the red disc before it fills.
-- Storm Orb: run sideways, it turns slowly. Once the Ward is unlocked: "press F as it reaches you to parry".
-- Thunderclap: jump the ring as it reaches you.
-- Prism Sweep: jump the beam, or get behind cover (phase 2+).
-- Shardlings: keep moving, your wisp shoots the close ones (phase 2+).
-- Hide under a roof when SKYFALL charges (phase 3+).
-- Hold 1 to charge the Beacon Lance, release at the eye (level 3+).
-- Press 3: Dawnbreak drops a sun on the eye (level 6+).
-
-Two hints override the rotation:
-- "Out of sight? Your wisp can't fire through cover": the wisp has had nothing in the clear for 2 s.
-- "Low HP — press 4 to drink a Storm Tonic": below 35 % HP with a tonic left.
-
-**First-time lines** (once per run each, on the warning line; attacks are taught by their short cast-bar line):
-
-| Warning | FIRST TIME line |
-|---|---|
-| Gust | the wind will shove you sideways. Move inward, away from the edge |
-| Overload | the eye is stunned. Jump and land on the glowing runes to stomp them |
-| Tier charging | this tier is about to burn. Ride a glowing updraft up after the eye |
-
-**Unlock toasts.** The new slot pulses gold with "NEW" for 4 s, and a gold toast shows above the player panel
-for 5 s. It waits while the picker is open.
-- Grounding Ward unlocked — press F as an orb reaches you
-- Beacon Lance unlocked — hold 1, release it at the eye
-- Gale Dash unlocked — press 2 to dash where you look
-- Dawnbreak unlocked — press 3 to drop a sun on the eye
-
-**HUD layout:**
-- **Top centre**: the boss panel (timer; the Sentinel's name in cyan; phase · name · tier; HP bar with phase
-  ticks; small HP numbers; the **cast bar** while the eye casts), then the objective line, then the status line.
-- **Centre** (34 % down): banners, and the gust / Overload / tier-charging warnings.
-- **Bottom centre**: HP, XP and level, then the slots: the passive **Wisp** slot ("PASSIVE / Wisp / 4 dmg · 1.0/s")
-  and the five abilities. Locked slots are dimmed and show "Lv N".
-- **Bottom right**: **Stats** (shown while the picker is open, or with its small **Stats** / **Hide** button).
-- **Top left**: the **Debug** button. The debug panel starts hidden.
-
-HUD text colours: **gold** = you, your wisp, upgrades, your path; **cyan** = the Sentinel's name; **red** = danger
-now; **orange** = warning soon. The cast bar uses the attack's world colour (below). Every HUD font is 12 px or larger.
+A missing image draws a plain colour instead and a missing font falls back to the built-in sans:
+`tools/sync-dcl.mjs` lists the files that exist in `platforms/dcl/src/hud/art.generated.json`.
 
 ### Colours
 
@@ -443,7 +417,7 @@ module and the cast bar use):
 |---|---|
 | red | **Lightning**: the strike discs and the aim beam (a Shardling's fuse too) |
 | orange | **Prism Sweep** (it flashes white before it reverses) |
-| gold | **You**: the wisp, its sparks, the Lance, the Ward, a parried orb, the gate and signs; also the **runes** to stomp |
+| gold | **You**: the wisp, its sparks, the Lance, the Ward, a parried orb, the gate and its marker; also the **runes** to stomp |
 | green | heal: tonic vials, heal numbers |
 | mint | **updrafts**: live vents, their air columns and the guide pillars |
 | cyan | **Thunderclap** ring and pillar (jump) |
@@ -468,7 +442,7 @@ The Sentinel keeps its per-phase colours (ice blue, blue, violet, red) on its cr
 | Bolts / Orb / Clap / Tall clap / Sweep / Shardlings / Gust / Skyfall | cast that attack now, in any phase, through the cast bar (ignored while another cast runs; Gust isn't cast, it starts now; Shardlings use phase 2's numbers in phase 1; Clap is a single ring) |
 | Runes / Stomp | show 3 runes / stomp one without jumping |
 | Boss −10% | 340 damage (goes through Overloads normally) |
-| +50 XP / Level up | grant XP / exactly enough for the next level (opens the picker) |
+| +50 XP / Level up | grant XP / exactly enough for the next level (opens the talent tray) |
 | No CD | every ability is always ready |
 | Wisp on/off | **Wisp: off** stops the wisps firing (they still follow you): a run with no Sunspark damage at all |
 | Sound | mute or unmute every effect |
@@ -522,13 +496,13 @@ small screen.
 - `platforms/dcl/src/companion.ts`: the wisps (follow, bob, auto-fire on their own fight-time timers through `fireSunspark`, Twin Wisp).
 - `shared/src/spire/balance.ts`: pure balance model: the wisp formulas (used by the game), the talent offer, the fight simulation for `shared/test/balance.test.ts`.
 - `platforms/dcl/src/progression.ts`: XP, levels, talents (the offer always has a wisp talent) and every derived stat, including the wisp's.
-- `platforms/dcl/src/fx.ts`: pooled particles and floating numbers. `platforms/dcl/src/sfx.ts`: sound playback (`tools/make-sfx.mjs` makes the wavs).
+- `platforms/dcl/src/fx.ts`: pooled particles. `platforms/dcl/src/sfx.ts`: sound playback (`tools/make-sfx.mjs` makes the wavs).
 - `platforms/dcl/src/palette.ts`: the colour language (every gameplay colour, and the cast bar's colour per attack).
 - `platforms/dcl/src/state.ts`: shared run state. `platforms/dcl/src/lib.ts`: helpers (`place()`, `model()`, `look()` for pre-coloured model sets, `tuning.push`).
-- `platforms/dcl/src/ui.tsx`: HUD (top panel + objective line, title card, callouts, slots, toast, stats), banners, picker, debug panel, end screens.
-- `shared/src/spire/onboarding.ts`: every onboarding string, plus the pure rules (`objective`, `fightHint`, first-time lines, unlock toasts).
-- `platforms/dcl/src/guide.ts`: world guidance (gate beam, trail signs, updraft pillars, STOMP labels) and the live objective state.
-- `shared/test/`: `node --test` suites for layout (including the signs and the gate beam), rules, storm rules (including the opening bag), balance, onboarding and the art placement (`decor.test.ts`).
+- `platforms/dcl/src/ui.tsx`: HUD root. `platforms/dcl/src/hud/`: `shapes.ts` (every shape's numbers, shared with `tools/make-hud.mjs`), `theme.ts` (palette, easing), `parts.tsx` (text with hard shadow, slabs, fills, boxes, glyphs, key caps), `art.ts` (which art and fonts exist), `boss.tsx` (boss block, clock, cast slot), `player.tsx` (player block, kit), `levelup.tsx` (cards), `banner.tsx` (phase change, pops, vignette), `screens.tsx` (lobby, end screen), `debug.tsx`. The glyph atlas map is `shared/src/spire/uiatlas.ts`.
+- `shared/src/spire/onboarding.ts`: every onboarding string, plus the pure rules (`objective`, first-time lines, `castLine`).
+- `platforms/dcl/src/guide.ts`: world guidance (gate beam and marker, updraft pillars and markers, stomp and shelter markers) and the live objective state.
+- `shared/test/`: `node --test` suites for layout (including the gate beam), rules, storm rules (including the opening bag), balance, onboarding and the art placement (`decor.test.ts`).
 
 ## What to check in the client
 
@@ -550,11 +524,11 @@ small screen.
 
 Most of this hasn't been run in a client yet. Run it with the Explorer MCP or `npm run dcl` (see above).
 
-- **Onboarding, first 10 seconds** (change set 4): spawn fresh. Do you get the goal, "your wisp shoots", the cast bar and the climb from the title card? Do you see the gold gate beam, and are the three trail signs readable in order? They sit about 2.5 m apart on a short trail, so check they don't overlap on screen.
+- **Onboarding, first 10 seconds** (change set 4): spawn fresh. Do you get the goal, "your wisp shoots", the cast bar and the climb from the title card? Do you see the gold gate beam with its marker, and is the world free of text?
 - **Glyphs**: `*`, `<>` and `^` are ASCII placeholders. Try ✦ ◆ ▲ ↑ in `GLYPH` (`shared/src/spire/onboarding.ts`) and keep them if the font renders them. The em dash (—) and middle dot (·) are already used across the HUD; confirm they render.
-- **The objective line**: does it always say the right thing? Check the climb, charged stone (red pulse), Overload and the picker. Is the rotating hint (6 s) readable, or too busy next to the cast bar above it?
+- **The cast slot when idle**: does the urgent line (charged stone, climb, stomp the runes) show at the right time, and do status lines read well in the violet slab?
 - **World markers**: the updraft pillars and their "UPDRAFT ^ Tier" labels (are they visible from across the tier?), and "STOMP" over the runes.
-- **HUD at 1280×720**: does anything overflow? Check the top panel (600 px wide), the six 100 px slots, the toast, and the debug panel (310 px, now with wrapping lines).
+- **HUD at 1280×720**: does anything overflow? Check the longest cast (TALL THUNDERCLAP), the FIRST TIME warning lines in the cast slot, the five-slot kit, and the debug panel.
 
 - **Ring heights** against a single and a double jump: the cyan ring (0.8 m) and the violet tall ring (1.7 m).
 - **Updraft strength for the 14 m lifts** (the Push knob): tiers are now 12 m apart, and `VENT_IMPULSE` / `VENT_FORCE` went from 12 / 30 to 18 / 45 (×1.5) as a first guess. Do the vents carry you all the way up in a few seconds without launching you far past the tier? The short base-camp vent (1.3 m → 4 m) has its own `APPROACH_VENT_IMPULSE` / `APPROACH_VENT_FORCE` at the old 12 / 30, so it should feel as before.
@@ -564,7 +538,7 @@ Most of this hasn't been run in a client yet. Run it with the Explorer MCP or `n
 - **How sheltering feels** with the eye always at the centre: do the arch and slab lean-tos read as "duck in here" (open side outward, back wall towards the eye)? Is the back wall in the way when you climb or dodge a ring on the Terrace and Gallery? Are the parapets and stub walls (now wider, and the stubs taller) easy to get behind in time?
 - **Fall wash-back**: the fade, the 15 HP, landing on an entry pad of the fight tier.
 - **Restart mid-climb**: start the fight, let a tier reach CHARGING or charged, stand on charged stone (slowed), then press Restart and the end-screen Retry, also inside a vent column and during a gust. No tier should keep flickering, no updraft or gust should push you, you should not be slowed, the screen should fade in from black, and the timer tick should restart.
-- **The picker freeze**: with a `X CHARGING` countdown visible, press Level up. The countdown, the arrive timer and the charge damage must all stop while the picker is open and resume after.
+- **The talent tray**: press Level up mid-fight. The clock keeps running, the Sentinel keeps casting and 1 / 2 / 3 / 4 / F still work. Tap E moves the highlight, holding E 0.4 s takes it (a gold bar fills), a click takes a card, and after 20 s it takes the highlighted card.
 - On a win or death with Shardlings alive, they vanish (none frozen behind the end screen). The Skyfall whine plays ahead of the strike, the vent whoosh plays when the tiers rise, plus the clap ring sound.
 - **Terrace → Gallery vents** sit tangent to the Gallery's outer edge (r 27.75 with a 1.5 m radius, edge 0.75 m outside the Gallery): a rising player may graze the slab.
 - **Gallery → Ramparts vents** are at r 20.75, so you need about a 1.25 m step inward to land on the platforms (outer faces at r ≈ 18).

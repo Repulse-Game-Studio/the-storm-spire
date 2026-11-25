@@ -1,106 +1,58 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import * as O from '../src/spire/onboarding.ts'
-import { T } from '../src/spire/tuning.ts'
+import { T, type TalentId } from '../src/spire/tuning.ts'
+import { ATLAS, ICON_CELL, cellUvs } from '../src/spire/uiatlas.ts'
 
 const base: O.ObjectiveState = {
   flow: 'fight',
-  picking: false,
   onCharged: false,
   belowFightTier: false,
   fightTierName: 'Gallery',
   crackleLeft: 0,
-  overload: false,
-  wispOn: true,
-  hint: 'a hint'
+  overload: false
 }
 const obj = (o: Partial<O.ObjectiveState>) => O.objective({ ...base, ...o })
 
 test('objective: each branch, in priority order (first match wins)', () => {
-  // 1. lobby beats everything
-  assert.deepEqual(obj({ flow: 'lobby', picking: true, onCharged: true, overload: true })?.text, 'Climb the trail to the GATE')
-  // 2. dead / won: nothing
-  assert.equal(obj({ flow: 'dead', picking: true }), null)
+  // 1. outside the fight: nothing (the lobby has its title)
+  assert.equal(obj({ flow: 'lobby', onCharged: true, overload: true }), null)
+  assert.equal(obj({ flow: 'dead' }), null)
   assert.equal(obj({ flow: 'won' }), null)
-  // 3. the picker beats the danger lines
-  assert.equal(obj({ picking: true, onCharged: true, belowFightTier: true, overload: true })?.text, 'Pick an upgrade (1 / 2 / 3)')
-  // 4. charged stone
+  // 2. charged stone
   const c = obj({ onCharged: true, belowFightTier: true, overload: true })
-  assert.equal(c?.text, 'GET OFF THE CHARGED STONE — ride an updraft up')
+  assert.equal(c?.text, 'GET OFF THE CHARGED STONE')
+  assert.equal(c?.sub, 'Ride an updraft up to the Gallery')
   assert.equal(c?.tone, 'red')
-  // 5. climbing, with and without a crackling tier underfoot
-  assert.equal(obj({ belowFightTier: true, overload: true })?.text, 'Ride a glowing UPDRAFT up to the Gallery')
+  // 3. climbing, with and without a crackling tier underfoot
+  assert.equal(obj({ belowFightTier: true, overload: true })?.text, 'UP TO THE GALLERY')
   assert.equal(obj({ belowFightTier: true, crackleLeft: 4.2 })?.sub, 'This tier charges in 5 s')
+  assert.equal(obj({ belowFightTier: true })?.sub, 'Look for the mint columns')
   assert.equal(obj({ belowFightTier: true })?.tone, 'orange')
-  // 6. overload
-  assert.equal(obj({ overload: true })?.text, 'OVERLOAD — stomp the glowing runes (jump and land on them)')
-  // 7. fighting: the wisp line and the hint
-  const f = obj({})
-  assert.equal(f?.text, 'Survive — your wisp is firing')
-  assert.equal(f?.sub, 'a hint')
-  assert.equal(f?.tone, 'gold')
-  assert.equal(obj({ wispOn: false })?.text, 'Survive (debug: wisp off)')
+  // 4. overload
+  assert.equal(obj({ overload: true })?.text, 'STOMP THE RUNES')
+  // 5. plain fighting: nothing (the cast slab carries the fight)
+  assert.equal(obj({}), null)
 })
 
-const hs = (o: Partial<O.HintState>): O.HintState => ({
-  kinds: O.kindsUpTo(T.STORM_PHASES, 0),
-  wardUnlocked: false,
-  lanceUnlocked: false,
-  sunflareUnlocked: false,
-  wispBlockedFor: 0,
-  hpFrac: 1,
-  tonics: 1,
-  ...o
-})
-const P = { rotateSeconds: T.HINT_ROTATE_SECONDS, blockedSeconds: T.WISP_BLOCKED_HINT, lowHp: T.LOW_HP_HINT }
-const all = (s: O.HintState) => {
-  const out = new Set<string>()
-  for (let t = 0; t < 600; t += 1) out.add(O.fightHint(s, t, P))
-  return [...out]
-}
-
-test('hints never offer something not in the fight yet', () => {
-  // Phase 1, level 1: no Ward (sidestep instead of F), no Skyfall, no Sweep, no Shardlings, no Lance.
-  const p1 = all(hs({}))
-  assert.ok(p1.some((h) => h.includes('run sideways')))
-  assert.ok(!p1.some((h) => h.includes('press F')))
-  assert.ok(!p1.some((h) => /SKYFALL/i.test(h)))
-  assert.ok(!p1.some((h) => /Sweep|Shardlings|Lance|Dawnbreak/.test(h)))
-  // Ward unlocked: F, not sidestep.
-  const w = all(hs({ wardUnlocked: true }))
-  assert.ok(w.some((h) => h.includes('press F')) && !w.some((h) => h.includes('run sideways')))
-  // Phase 2 adds the sweep and Shardlings but still no Skyfall; phase 3 adds Skyfall.
-  const p2 = all(hs({ kinds: O.kindsUpTo(T.STORM_PHASES, 1) }))
-  assert.ok(p2.some((h) => h.includes('Sweep')) && !p2.some((h) => /SKYFALL/.test(h)))
-  const p3 = all(hs({ kinds: O.kindsUpTo(T.STORM_PHASES, 2) }))
-  assert.ok(p3.some((h) => /SKYFALL/.test(h)))
-  // No mirrors any more: the lightning hint is about the disc.
-  assert.ok(p1.some((h) => h.includes('red disc')) && !p1.some((h) => /mirror/i.test(h)))
-  // Unlocks.
-  assert.ok(all(hs({ lanceUnlocked: true })).some((h) => h.includes('Lance')))
-  assert.ok(all(hs({ sunflareUnlocked: true })).some((h) => h.includes('Dawnbreak')))
-})
-
-test('hints rotate every HINT_ROTATE_SECONDS; priority hints win', () => {
-  const s = hs({ wardUnlocked: true })
-  const list = O.fightHints(s)
-  assert.ok(list.length >= 3)
-  assert.equal(O.fightHint(s, 0, P), list[0])
-  assert.equal(O.fightHint(s, P.rotateSeconds - 0.01, P), list[0])
-  assert.equal(O.fightHint(s, P.rotateSeconds, P), list[1])
-  assert.equal(O.fightHint(s, P.rotateSeconds * list.length, P), list[0]) // wraps
-  assert.equal(O.fightHint(hs({ wispBlockedFor: P.blockedSeconds + 0.1 }), 0, P), "Out of sight? Your wisp can't fire through cover")
-  assert.notEqual(O.fightHint(hs({ wispBlockedFor: P.blockedSeconds - 0.1 }), 0, P), "Out of sight? Your wisp can't fire through cover")
-  assert.equal(O.fightHint(hs({ hpFrac: 0.2, tonics: 1 }), 0, P), 'Low HP — press 4 to drink a Storm Tonic')
-  assert.notEqual(O.fightHint(hs({ hpFrac: 0.2, tonics: 0 }), 0, P), 'Low HP — press 4 to drink a Storm Tonic')
-})
-
-test('kindsUpTo: Skyfall first appears in phase 3, the sweep and Shardlings in phase 2', () => {
-  assert.ok(!O.kindsUpTo(T.STORM_PHASES, 0).includes('skyfall'))
-  assert.ok(!O.kindsUpTo(T.STORM_PHASES, 1).includes('skyfall'))
-  assert.ok(O.kindsUpTo(T.STORM_PHASES, 2).includes('skyfall'))
-  assert.ok(!O.kindsUpTo(T.STORM_PHASES, 0).includes('sweep') && O.kindsUpTo(T.STORM_PHASES, 1).includes('sweep'))
-  assert.ok(O.kindsUpTo(T.STORM_PHASES, 0).includes('bolts') && O.kindsUpTo(T.STORM_PHASES, 0).includes('orb'))
+test('HUD strings: no dashes, no decorative Unicode (the middle dot is allowed), short status lines', () => {
+  const check = (v: string, where: string) => assert.ok(/^[\x20-\x7E\u00b7]*$/.test(v), `${where}: "${v}" has a character the HUD fonts may lack`)
+  const walk = (o: unknown, where: string) => {
+    if (typeof o === 'string') check(o, where)
+    else if (typeof o === 'function') {
+      const r = (o as (...a: unknown[]) => unknown)(1, 'x', 'y')
+      if (typeof r === 'string') check(r, where)
+    } else if (o && typeof o === 'object') for (const [k, v] of Object.entries(o)) walk(v, `${where}.${k}`)
+  }
+  for (const k of ['LOBBY', 'FIRST_TIME', 'UNLOCK_LINE', 'POP', 'BOSS', 'CHIPS', 'TRAY', 'BANNERS', 'END'] as const)
+    walk((O as Record<string, unknown>)[k], k)
+  for (const st of [{ onCharged: true }, { belowFightTier: true, crackleLeft: 9 }, { overload: true }]) {
+    const o = obj(st)!
+    check(o.text, 'objective')
+    assert.ok(o.text.length <= 30, `objective "${o.text}" is ${o.text.length} chars`)
+    assert.ok(o.sub.length <= 60, `sub "${o.sub}" is ${o.sub.length} chars`)
+  }
+  assert.equal(O.BANNERS.phaseSub.length, T.STORM_PHASES.length)
 })
 
 test('first-time warning lines: long once per run, short after', () => {
@@ -109,23 +61,31 @@ test('first-time warning lines: long once per run, short after', () => {
   assert.ok(first.startsWith('FIRST TIME'))
   seen.add('gust')
   assert.equal(O.warnSub('gust', 'short', seen), 'short')
-  for (const [k, v] of Object.entries(O.FIRST_TIME)) {
-    assert.ok(v.startsWith('FIRST TIME'), k)
-    assert.ok(v.length <= 110, `${k}: ${v.length} chars`)
-  }
-  // Attacks are taught by their cast bar line, not a FIRST TIME line.
-  assert.deepEqual(Object.keys(O.FIRST_TIME).sort(), ['charging', 'gust', 'overload'])
+  for (const [k, v] of Object.entries(O.FIRST_TIME)) assert.ok(v.length <= 110, `${k}: ${v.length} chars`)
+  for (const k of ['gust', 'overload', 'charging'] as const) assert.ok(O.FIRST_TIME[k].startsWith('FIRST TIME'), k)
+  assert.deepEqual(Object.keys(O.FIRST_TIME).sort(), ['cast', 'charging', 'gust', 'overload', 'skyfall'])
 })
 
-test('every unlockable ability has a toast; title card and signs are short', () => {
-  for (const id of T.ABILITY_ORDER) if (T.ABILITIES[id].unlock > 1) assert.ok(O.UNLOCK_TOAST[id], id)
-  assert.equal(O.UNLOCK_TOAST.ward, 'Grounding Ward unlocked — press F as an orb reaches you')
-  assert.equal(O.TITLE_CARD.lines.length, 3)
-  assert.equal(O.SIGN_TEXT.length, 3)
-  for (const s of O.SIGN_TEXT) {
-    const words = s.title.split(/\s+/).filter((w) => /[a-z]/i.test(w)).length
-    assert.ok(words <= 6, `${s.title}: ${words} words`)
-  }
+test('every unlockable ability has an unlock line; the lobby title has two lines', () => {
+  for (const id of T.ABILITY_ORDER) if (T.ABILITIES[id].unlock > 1) assert.ok(O.UNLOCK_LINE[id], id)
+  assert.equal(O.UNLOCK_LINE.ward, 'Grounding Ward: press F as an orb reaches you')
+  assert.equal(O.LOBBY.title.length, 2)
+})
+
+test('the glyph atlas has a cell for every ability and talent; pops all have text', () => {
+  for (const id of ['wisp', ...T.ABILITY_ORDER]) assert.ok(ICON_CELL[id], id)
+  for (const id of Object.keys(T.TALENTS) as TalentId[]) assert.ok(ICON_CELL[id], id)
+  const cells = Object.values(ICON_CELL).map(([c, r]) => `${c},${r}`)
+  assert.equal(new Set(cells).size, cells.length, 'no two ids share a cell')
+  for (const [c, r] of Object.values(ICON_CELL)) assert.ok(c >= 0 && c < ATLAS.cols && r >= 0 && r < ATLAS.rows)
+  for (const k of ['dodged', 'jumped', 'parry', 'stomp', 'sheltered'] as const) assert.ok(O.POP[k])
+  // UVs: bottom-left, top-left, top-right, bottom-right, inset inside the cell (the atlas is 1024 x 512).
+  const uv = cellUvs('wisp')!
+  assert.deepEqual(
+    uv.map((x, i) => Math.round(x * (i % 2 ? ATLAS.h : ATLAS.w))),
+    [2, 512 - 126, 2, 510, 126, 510, 126, 512 - 126]
+  )
+  assert.equal(cellUvs('nope'), null)
 })
 
 test('castLine: every attack has a name and a few words on what to do', () => {
@@ -134,14 +94,15 @@ test('castLine: every attack has a name and a few words on what to do', () => {
   for (const k of kinds) {
     const l = O.castLine(k, ctx)
     assert.ok(l.name.length > 0 && l.todo.length > 0, k)
-    assert.ok(l.todo.length <= 36, `${k}: "${l.todo}" is ${l.todo.length} chars`) // one short line on the HUD
+    assert.ok(l.todo.length <= 28, `${k}: "${l.todo}" is ${l.todo.length} chars`) // one short line on the slab
+    assert.equal(l.todo, l.todo.toUpperCase(), k)
   }
-  assert.equal(O.castLine('bolts', ctx).todo, 'Step off the red disc')
+  assert.equal(O.castLine('bolts', ctx).todo, 'STEP OFF THE RED DISC')
   assert.equal(O.castLine('bolts', { ...ctx, bolts: 3 }).name, 'LIGHTNING x3')
-  assert.ok(!O.castLine('orb', ctx).todo.includes('F'))
-  assert.ok(O.castLine('orb', { ...ctx, ward: true }).todo.includes('Press F'))
+  assert.equal(O.castLine('orb', ctx).key, undefined)
+  assert.equal(O.castLine('orb', { ...ctx, ward: true }).key, 'F')
   const tall = O.castLine('clap', { ...ctx, clap: 'tall' })
-  assert.ok(tall.todo.includes('DOUBLE') && tall.todo.includes('violet'))
-  assert.ok(O.castLine('clap', ctx).todo.includes('cyan'))
-  assert.ok(O.castLine('skyfall', ctx).todo.includes('roof'))
+  assert.ok(tall.todo.includes('DOUBLE') && tall.todo.includes('VIOLET'))
+  assert.ok(O.castLine('clap', ctx).todo.includes('CYAN'))
+  assert.ok(O.castLine('skyfall', ctx).todo.includes('ROOF'))
 })

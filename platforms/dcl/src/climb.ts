@@ -1,7 +1,6 @@
 // Climbing: the fight rises one tier per Overload and the storm follows. The tier just left crackles for
 // CHARGE_DELAY, then burns; every lower tier stays charged. Falling below WASH_Y washes you back to the fight tier.
 // fight.ts wires climbHooks and calls advanceTo / updateClimb / readyForAttacks.
-import { Color4 } from '@dcl/sdk/math'
 import { movePlayerTo } from '~system/RestrictedActions'
 import { ENTRIES, TIER_NAMES, TIER_Y } from '@shared/spire/layout'
 import { padUnderPlayer, setTierLook, setVentsTo } from './level'
@@ -9,7 +8,8 @@ import { playerFeet, v3, V3 } from './lib'
 import { tierCharge } from '@shared/spire/rules'
 import type { TierCharge } from '@shared/spire/rules'
 import { riseToTier } from './sentinel'
-import { banner, run, warnFor, warning } from './state'
+import { run, say, warnFor, warning } from './state'
+import { BANNERS } from '@shared/spire/onboarding'
 import { applyLocomotion } from './progression'
 import { sfx } from './sfx'
 import { T } from '@shared/spire/tuning'
@@ -66,7 +66,7 @@ export function advanceTo(tier: number) {
   climb.dotT = 0
   setVentsTo(tier, true)
   riseToTier(tier)
-  banner('THE STORM CLIMBS', `Ride the updrafts to the ${TIER_NAMES[tier]}`, Color4.create(0.5, 0.85, 1, 1))
+  say(BANNERS.climb(TIER_NAMES[tier]), T.ARRIVE_LIMIT)
 }
 
 /** No wash-back for WASH_COOLDOWN seconds: the start teleport (from the ground at the base camp) is async. */
@@ -101,7 +101,7 @@ export function nearestEntry(tier: number, p: V3): V3 {
   return v3(best.x, best.y, best.z)
 }
 
-/** fdt = frozen dt: 0 while the talent picker is open, which stops every timer here. */
+/** fdt = fight time (the talent tray no longer stops it). */
 export function updateClimb(fdt: number) {
   clock += fdt
   washCd = Math.max(0, washCd - fdt)

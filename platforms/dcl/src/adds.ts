@@ -1,19 +1,20 @@
 // Adds and loot: Shardlings (little storm-glass crystals that rise out of the fight tier, chase you and burst)
-// and the storm tonic vials some of them drop. Everything is pooled at startup and moved by our own code (fight
-// time), so the talent picker's time freeze stops them too. Shardlings walk on the pads of the tier they spawned
+// and the storm tonic vials some of them drop. Everything is pooled at startup and moved by our own code on fight
+// time. Shardlings walk on the pads of the tier they spawned
 // on and can't cross a gap: a step that would leave the pads is cancelled.
 // Art: a Shardling is a small crystal model (assets/models/shardling*.glb): blue, white on a hit, red while its
 // fuse burns (lib.look swaps the pre-coloured copies). A tonic vial is a green potion bottle (tonic.glb).
 import { Entity, Transform } from '@dcl/sdk/ecs'
 import { Quaternion } from '@dcl/sdk/math'
 import { climb } from './climb'
-import { floatText, glassBurst, glintBurst, NUM, pulse, rise } from './fx'
+import { glassBurst, glintBurst, pulse, rise } from './fx'
 import { PADS } from '@shared/spire/layout'
 import { surfaceAt } from './level'
 import { cylinder, dist2d, hide, Look, look, model, playerFeet, showLook, v3, V3 } from './lib'
 import { grantXp, tonicCap, tonicDrop } from './progression'
 import { randomPointOnTier } from '@shared/spire/rules'
-import { run } from './state'
+import { healFeed, run, say } from './state'
+import { TONIC_LINE } from '@shared/spire/onboarding'
 import { sfx } from './sfx'
 import { alpha, HUE } from './palette'
 import { stormHooks } from './stormkit'
@@ -111,7 +112,6 @@ export function damageShard(s: Shardling, amount: number, crit: boolean): boolea
   s.hp -= amount
   s.flashT = 0.08
   showLook(s.body, 'hit')
-  floatText(v3(s.x, s.y + 1.6, s.z), `${Math.round(amount)}${crit ? '!' : ''}`, crit ? NUM.crit : NUM.normal, crit ? 3.5 : 2.8)
   if (s.hp > 0) return false
   // Shattered.
   const at = shardCenter(s)
@@ -247,11 +247,12 @@ function updateVials(dt: number, clock: number, f: V3) {
       rise(v3(f.x, f.y + 0.5, f.z), 'heal', 6, 2)
       if (run.tonics < tonicCap()) {
         run.tonics++
-        floatText(v3(f.x, f.y + 2.2, f.z), '+1 TONIC', NUM.heal, 3.5)
+        say(TONIC_LINE, T.TONIC_LINE_SECONDS)
       } else {
         const heal = Math.min(T.TONIC_OVERFLOW_HEAL, run.maxHp - run.hp)
+        const before = run.hp
         run.hp += heal
-        floatText(v3(f.x, f.y + 2.2, f.z), `+${heal}`, NUM.heal, 3.5)
+        if (heal > 0) healFeed(before)
       }
     }
   }

@@ -18,6 +18,14 @@ export const Assets = {
   model: (name: string) => `models/${name}.glb`,
   /** A sound effect by name (assets/sfx, synthesised by tools/make-sfx.mjs). */
   sfx: (name: string) => `sfx/${name}.wav`,
+  /** A HUD image by name (assets/ui, drawn by tools/make-hud.mjs). */
+  ui: (name: string) => `ui/${name}.png`,
+  fonts: {
+    /** Archivo Black Italic (SIL OFL): names, numbers, slabs. */
+    archivo: 'fonts/Archivo-BlackItalic.ttf',
+    /** Anton (SIL OFL): the lobby title, the level-up heading, the tape. */
+    anton: 'fonts/Anton-Regular.ttf'
+  },
   textures: {
     floor: 'textures/floor.png'
   },
