@@ -1,10 +1,10 @@
-// The level-up pick: centred, three cut-corner cards that rise in. The fight keeps running: tap E moves the
-// highlight, hold E takes the highlighted card, it's taken for you after PICK_SECONDS. The selected card is yellow
-// with near-black text and sits higher. Cards are clickable too.
+// The level-up pick: centred, three cut-corner cards that rise in. The fight is paused until you choose: tap E moves
+// the highlight, hold E takes the highlighted card. With the mouse freed, a click highlights a card and a click on the
+// highlighted card takes it. The selected card is yellow with near-black text and sits higher.
 import ReactEcs, { UiEntity } from '@dcl/sdk/react-ecs'
 import { TRAY } from '@shared/spire/onboarding'
 import { T } from '@shared/spire/tuning'
-import { pickTalent } from '../progression'
+import { clickPick } from '../progression'
 import { hud, run, screen } from '../state'
 import { ui } from './art'
 import { fitSize, Glyph, KeyCap, Pip, textW, Txt } from './parts'
@@ -55,7 +55,7 @@ function Card(props: { key?: string; i: number; h: number }) {
           opacity: k
         }}
         uiBackground={bg}
-        onMouseDown={() => pickTalent(props.i)}
+        onMouseDown={() => clickPick(props.i)}
       >
         {D.tag ? (
           <UiEntity uiTransform={{ positionType: 'absolute', position: { top: 2, left: 0 }, width: CW, height: 20, justifyContent: 'center' }}>
@@ -87,26 +87,30 @@ function Card(props: { key?: string; i: number; h: number }) {
 
 function Foot() {
   const next = TRAY.next
-  const take = TRAY.take(Math.ceil(Math.max(0, run.pickLeft)))
+  const take = TRAY.take
   const w1 = Math.ceil(textW(next, 22, 'archivo') + 12)
   const w2 = Math.ceil(textW(take, 22, 'archivo') + 12)
+  const w3 = Math.ceil(textW(TRAY.paused, 18, 'archivo') + 12)
   return (
-    <UiEntity uiTransform={{ height: 50, flexDirection: 'row', alignItems: 'center', margin: { top: 18 } }}>
-      <KeyCap k="E" />
-      <UiEntity uiTransform={{ width: 10 }} />
-      <Txt v={next} size={22} w={w1} h={40} face="archivo" shadow={2} />
-      <UiEntity uiTransform={{ width: 10 }} />
-      <KeyCap k="E" />
-      <UiEntity uiTransform={{ width: 10 }} />
-      <Txt v={take} size={22} w={w2} h={40} face="archivo" shadow={2} />
+    <UiEntity uiTransform={{ flexDirection: 'column', alignItems: 'center', margin: { top: 18 } }}>
+      <UiEntity uiTransform={{ height: 50, flexDirection: 'row', alignItems: 'center' }}>
+        <KeyCap k="E" />
+        <UiEntity uiTransform={{ width: 10 }} />
+        <Txt v={next} size={22} w={w1} h={40} face="archivo" shadow={2} />
+        <UiEntity uiTransform={{ width: 10 }} />
+        <KeyCap k="E" />
+        <UiEntity uiTransform={{ width: 10 }} />
+        <Txt v={take} size={22} w={w2} h={40} face="archivo" shadow={2} />
+      </UiEntity>
+      <Txt v={TRAY.paused} size={18} w={w3} h={30} face="archivo" color={C.yel} shadow={2} />
     </UiEntity>
   )
 }
 
 export function LevelUp() {
   if (!run.picks.length || run.flow === 'lobby') return null
-  // A banner (phase change, Overload) owns the middle of the screen for a moment; the cards wait under it (the
-  // timer keeps running).
+  // A banner (phase change, Overload) owns the middle of the screen for a moment; the cards wait under it (the fight
+  // is already paused).
   if (screen.bannerT > 0 && screen.banner) return null
   const title = run.picks.every((id) => T.TALENTS[id].tag === 'aspect') ? TRAY.aspectTitle : TRAY.title(run.level)
   const tw = Math.ceil(textW(title, 76, 'anton') + 20)

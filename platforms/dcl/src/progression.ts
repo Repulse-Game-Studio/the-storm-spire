@@ -1,7 +1,7 @@
 // RPG progression inside one run: XP, level-ups (HP, the wisp, spell damage, cooldowns), the
-// 1-of-3 talent tray (the fight keeps running; card 1 is a wisp talent while one is open) and every stat
+// 1-of-3 talent tray (it pauses the fight; card 1 is a wisp talent while one is open) and every stat
 // derived from level + talents. The wisp's formulas live in balance.ts (shared with test/balance.test.ts).
-import { AvatarLocomotionSettings, engine } from '@dcl/sdk/ecs'
+import { AvatarLocomotionSettings, engine, PointerLock } from '@dcl/sdk/ecs'
 import { rise } from './fx'
 import { aspectOf, critChanceOf, openTalents, sunfireBurn, sunfireStacks, talentOffer, volleyMul, wispCountOf, wispDamage, wispDps, wispInterval } from '@shared/spire/balance'
 import { playerFeet, v3 } from './lib'
@@ -135,13 +135,12 @@ function openPicker() {
   // The first offer is the three aspects (the wisp's path). After that an evolution that's ready is card 1, and at
   // least one wisp talent is on every offer while any is still pickable (balance.talentOffer).
   run.picks = talentOffer(run.talents, T.TALENTS, Math.random)
-  run.pickLeft = T.PICK_SECONDS
   run.pickHighlight = 0
   run.pickHold = -1
   hud.trayT = 0 // slides in (levelUp already played the sound)
 }
 
-/** Take card `i` of the current offer (hold E, a click, or the timeout). */
+/** Take card `i` of the current offer (hold E, or a click on the highlighted card). */
 export function pickTalent(i: number) {
   const id = run.picks[i]
   if (!id) return
@@ -174,14 +173,22 @@ export function grantTalent(id: TalentId) {
 export function nextPick() {
   if (!run.picks.length) return
   run.pickHighlight = (run.pickHighlight + 1) % run.picks.length
-  run.pickLeft = Math.max(run.pickLeft, 3) // a choice in progress isn't cut off by the timeout
 }
 
-/** Tray countdown (real time): the highlighted card is taken when it runs out. */
-export function updatePicker(dt: number) {
-  if (run.picks.length === 0) return
-  run.pickLeft -= dt
-  if (run.pickLeft <= 0) pickTalent(run.pickHighlight)
+/**
+ * A click on card `i`: the first click highlights it, a click on the highlighted card takes it. So a stray click
+ * (freeing the mouse, clicking to lock it again) never takes a card by itself. Clicks while the pointer is locked
+ * to the camera are ignored: the crosshair sits over the cards.
+ */
+export function clickPick(i: number) {
+  if (!run.picks[i]) return
+  if (PointerLock.getOrNull(engine.CameraEntity)?.isPointerLocked) return
+  if (run.pickHighlight !== i) {
+    run.pickHighlight = i
+    run.pickHold = -1
+    return
+  }
+  pickTalent(i)
 }
 
 export function closePicker() {

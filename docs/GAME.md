@@ -122,7 +122,7 @@ Movement is the stock avatar: walk/run, **jump**, **double jump**, **glide** (ho
 | – (passive) | – | **Wisp** | start | 1.0 s | Fires a Sunspark on its own (7 dmg at Lv 1). See **The wisp** below. The HUD slot shows its damage per bolt and shots per second |
 | **F** | `IA_SECONDARY` | Grounding Ward | start | 5 s | 0.45 s ward. A Storm Orb reaching you while it's up is **parried** back for 25 dmg, staggers the eye and **refunds the ward**. Other hits taken under it deal 50 % |
 | **1** | `IA_ACTION_3` | Gale Dash | start | 6 s | Impulse along the camera, 0.45 s untouchable |
-| **E** (tap / hold) | `IA_PRIMARY` | Talent tray | | | Tap: highlight the next card. Hold 0.4 s: take it. End screen: Retry (F: Back to start) |
+| **E** (tap / hold) | `IA_PRIMARY` | Talent tray | | | Tap: highlight the next card. Hold 0.4 s: take it. (Mouse freed: click a card to highlight it, click it again to take it.) End screen: Retry (F: Back to start) |
 
 LMB and keys 2–4 are unbound and E only drives the talent tray: **you can't shoot**. Flare Nova, Beacon Lance and
 Dawnbreak are gone. Parries and stomps are multiplied by your **spell damage** multiplier (+3 % per level). The wisp doesn't use it; it
@@ -134,7 +134,7 @@ third-person camera. **Cover works both ways**: the shelters block the wisp's bo
 **The wisp.** A small warm-gold light (a glowing sphere with a faint halo) floats beside your right
 shoulder (0.9 m right, 1.5 m above your feet, 0.3 m behind, relative to the avatar's facing). It trails
 you with an eased follow and bobs gently. It's there in the lobby too, but it only fires during the fight,
-on fight time (it keeps firing while the talent tray is open). **It is your only Sunspark**: a
+on fight time (it holds fire while the talent tray pauses the fight). **It is your only Sunspark**: a
 homing bolt every **1.0 s for 7 dmg** at level 1 (about 7 dps, a third of the old hand-fired Sunspark). Base
 crit is 5 %, and a hit on its chest **core** is a **WEAK SPOT** crit while the eye charges an attack or is
 overloaded. It shoots the **nearest Shardling within 10 m of you** first, else the eye, and only if the
@@ -199,9 +199,11 @@ deal no Sunspark damage). The end screen counts its shots and hits (**Wisp hits*
 - **Falling below 1 m over a lower tier washes you back** to the nearest entry pad of the fight
   tier: black fade, a flat **15 HP**, and a 3 s cooldown before the next wash-back.
 - **Level-ups** raise your HP, damage and cooldown speed, heal you a little, and
-  open the **talent tray** (1 of 3) on the right. **The fight keeps running while you choose.** Tap E to move the
-  highlight, hold E (0.4 s) or click a card to take it. After 20 s with no choice it takes the highlighted card.
-  Card 1 is a wisp talent whenever one is offered, so the default is a safe pick.
+  open the **talent tray** (1 of 3). **The fight pauses until you choose**: the clock, the Sentinel, the adds,
+  the wisp and your cooldowns stop, your avatar can't move (the camera still turns) and the models hold still.
+  There's no timeout. Tap E to move the highlight, hold E (0.4 s) to take it. Or free the mouse: a click highlights
+  a card, a click on the highlighted card takes it, so a stray click never takes one. Card 1 is a wisp talent
+  whenever one is offered, so holding E straight away is a safe pick.
 - **Win** by shattering the eye. **Lose** at 0 HP or at 0:00. The end screen comes 1.8 s after the
   moment, with run stats and a **grade**. **Retry now** puts you straight back on the Terrace (no
   approach). **Back to start** returns you to the lobby.
