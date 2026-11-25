@@ -5,7 +5,8 @@
 import ReactEcs, { ReactEcsRenderer, UiEntity } from '@dcl/sdk/react-ecs'
 import { run } from './state'
 import { BossHud, CastSlot, tickCastSlot } from './hud/boss'
-import { Fade, Flash, PhaseChange, SkillPop, Vignette } from './hud/banner'
+import { Cinema, Fade, Flash, PhaseChange, SkillPop, Vignette } from './hud/banner'
+import { cinema } from './cinema'
 import { Debug } from './hud/debug'
 import { LevelUp } from './hud/levelup'
 import { BottomHud, tickPlayerHud } from './hud/player'
@@ -13,6 +14,14 @@ import { EndScreen, Lobby } from './hud/screens'
 import { anim } from './hud/theme'
 
 function Root() {
+  // While a cinematic's video is up, only its overlay (and the debug panel) shows.
+  if (cinema.step === 'load' || cinema.step === 'play')
+    return (
+      <UiEntity uiTransform={{ width: '100%', height: '100%', positionType: 'absolute' }}>
+        <Cinema />
+        <Debug />
+      </UiEntity>
+    )
   return (
     <UiEntity uiTransform={{ width: '100%', height: '100%', positionType: 'absolute' }}>
       <Vignette />
@@ -26,6 +35,7 @@ function Root() {
       <EndScreen />
       <Flash />
       <Fade />
+      <Cinema />
       <Debug />
     </UiEntity>
   )

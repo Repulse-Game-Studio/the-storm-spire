@@ -12,7 +12,7 @@ import { padBoxes, shelterParts, SLAB } from '@shared/spire/arena'
 import { Quaternion } from '@dcl/sdk/math'
 import { glassBurst, shardBurst } from './fx'
 import {
-  BLOCKERS, CENTER, GATE, PADS, RUNE_SPOTS, SCENE_SIZE, SHELTERS, TIER_Y, VENTS
+  BLOCKERS, CENTER, GATE, PADS, RIM_WALL_H, RUNE_SPOTS, SCENE_MIN_Z, SCENE_SIZE, SHELTERS, TIER_Y, VENTS
 } from '@shared/spire/layout'
 import type { Pad } from '@shared/spire/layout'
 import { box, cylinder, hide, isMe, model, paint, place, playerChest, playerFeet, rand, rgb, shuffle, tuning, v3, V3, zone } from './lib'
@@ -42,7 +42,8 @@ const COLORS = {
   beacon: alpha(HUE.you, 0.3),
   flash: rgb(0.8, 0.9, 1, 0.5),
   fog: rgb(0.12, 0.15, 0.22),
-  ground: rgb(0.1, 0.12, 0.16)
+  ground: rgb(0.1, 0.12, 0.16),
+  cliff: rgb(0.11, 0.13, 0.19) // the edge wall behind the crags: close to the fog so its flat face reads as distance
 }
 
 // Level-local constants (visuals only; gameplay numbers are in tuning.ts).
@@ -321,7 +322,21 @@ export function updateRunes(dt: number, clock: number) {
 
 function setupDecor() {
   // Dark stone over the parcels' default grass (visual only: the parcel floor is still what you stand on).
-  box(v3(CENTER.x, 0.01, CENTER.z), v3(SCENE_SIZE, 0.02, SCENE_SIZE), COLORS.ground)
+  const depth = SCENE_SIZE - SCENE_MIN_Z
+  box(v3(CENTER.x, 0.01, SCENE_MIN_Z + depth / 2), v3(SCENE_SIZE, 0.02, depth), COLORS.ground)
+  // The scene edge: a dark cliff wall RIM_WALL_H tall (the crags of the rim stand in front of it and hide its flat
+  // face; it closes their gaps so the client's terrain and trees outside never show), and an invisible collider above
+  // it to 90 m so nobody walks, jumps or glides out.
+  const H = 90
+  for (const [x, z, w, d] of [
+    [CENTER.x, SCENE_MIN_Z + 0.25, SCENE_SIZE, 0.5],
+    [CENTER.x, SCENE_SIZE - 0.25, SCENE_SIZE, 0.5],
+    [0.25, SCENE_MIN_Z + depth / 2, 0.5, depth],
+    [SCENE_SIZE - 0.25, SCENE_MIN_Z + depth / 2, 0.5, depth]
+  ]) {
+    box(v3(x, RIM_WALL_H / 2, z), v3(w, RIM_WALL_H, d), COLORS.cliff)
+    box(v3(x, H / 2, z), v3(w, H, d), COLORS.ground, { collider: true, hidden: true })
+  }
   const { decor, clouds } = buildDecor(Layout)
   for (const d of decor) model(d.m, v3(d.x, d.y, d.z), v3(d.sx, d.sy, d.sz), { rotation: rot(d.yaw) })
   // The cloud ring turns slowly around the spire (cloudLimit keeps it inside the scene).

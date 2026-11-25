@@ -4,7 +4,7 @@ import type { Platform } from './platform'
 import type { EntityId, HexColor } from './types'
 import { World } from './world'
 import * as Layout from './spire/layout'
-import { CENTER, PADS, SCENE_SIZE, SHELTERS, TIER_Y, VENTS } from './spire/layout'
+import { CENTER, PADS, SCENE_MIN_Z, SCENE_SIZE, SHELTERS, TIER_Y, VENTS } from './spire/layout'
 import type { ArenaBox } from './spire/arena'
 import { padBoxes, shelterParts } from './spire/arena'
 import { buildDecor } from './spire/decor'
@@ -44,7 +44,7 @@ function slab(p: Platform, b: ArenaBox, color: HexColor, opts: { collider?: bool
 
 export function buildLevel(p: Platform) {
   // Ground: dark stone over the whole scene (the only ground there is on web).
-  p.spawnPrimitive('box', { position: vec3(CENTER.x, -0.05, CENTER.z), scale: vec3(SCENE_SIZE, 0.1, SCENE_SIZE) }, { color: COLORS.ground, roughness: 1 })
+  p.spawnPrimitive('box', { position: vec3(CENTER.x, -0.05, (SCENE_MIN_Z + SCENE_SIZE) / 2), scale: vec3(SCENE_SIZE, 0.1, SCENE_SIZE - SCENE_MIN_Z) }, { color: COLORS.ground, roughness: 1 })
 
   for (const pad of PADS) for (const b of padBoxes(pad, CENTER)) slab(p, b, COLORS.stone)
   for (const s of SHELTERS) {

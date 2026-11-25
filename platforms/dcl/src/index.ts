@@ -5,6 +5,7 @@ import { engine } from '@dcl/sdk/ecs'
 import { buildOrientationMarkers, World } from '@shared'
 import { dclPlatform } from './adapter'
 import { setupAdds } from './adds'
+import { setupCinema } from './cinema'
 import { setupCompanion } from './companion'
 import { setupFight } from './fight'
 import { setupFx } from './fx'
@@ -31,6 +32,7 @@ export function main() {
   setupPlayer()
   setupCompanion()
   setupFight()
+  setupCinema()
   setupUi()
   engine.addSystem(uiTick)
   // Axis/rotation check against the web build (AGENTS.md, Coordinates), through the shared Platform adapter.

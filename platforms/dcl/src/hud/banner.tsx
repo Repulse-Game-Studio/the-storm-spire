@@ -5,6 +5,9 @@ import ReactEcs, { UiEntity } from '@dcl/sdk/react-ecs'
 import { Color4 } from '@dcl/sdk/math'
 import { T } from '@shared/spire/tuning'
 import { hud, run, screen } from '../state'
+import { cinema, cinemaDebug } from '../cinema'
+import { World } from '@shared'
+import { CINEMA_SKIP } from '@shared/spire/onboarding'
 import { cast } from '../stormkit'
 import { ui } from './art'
 import { BarFill, CenterRow, fitSize, Img, SlabBox, slabBoxW, slabH, textW, Txt } from './parts'
@@ -103,4 +106,17 @@ export function Vignette() {
 export function Fade() {
   if (screen.fade <= 0) return null
   return <UiEntity uiTransform={FULL} uiBackground={{ color: Color4.create(0, 0, 0, screen.fade) }} />
+}
+
+/** A cinematic: the black it fades through, and the skip hint in the corner while the video is up. */
+export function Cinema() {
+  if (cinema.step === 'off') return null
+  const hint = cinema.step === 'play' || cinema.step === 'load'
+  return (
+    <UiEntity uiTransform={FULL}>
+      {cinema.black > 0 ? <UiEntity uiTransform={FULL} uiBackground={{ color: Color4.create(0, 0, 0, cinema.black) }} /> : null}
+      {World.debug.hud ? <Txt v={cinemaDebug()} size={18} w={900} h={26} face="mono" color={C.yel} align="middle-left" shadow={2} abs={{ bottom: 48, left: 64 }} /> : null}
+      {hint ? <Txt v={CINEMA_SKIP} size={22} w={200} h={30} face="archivo" color={C.yel} align="middle-right" shadow={2} abs={{ bottom: 48, right: 64 }} opacity={0.85} /> : null}
+    </UiEntity>
+  )
 }

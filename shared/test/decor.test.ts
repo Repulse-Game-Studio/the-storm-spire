@@ -31,7 +31,7 @@ test('every model exists and is built', () => {
 test('decoration stays inside the scene and under the height cap', () => {
   for (const d of decor) {
     const r = reach(d)
-    assert.ok(d.x - r >= 0 && d.x + r <= L.SCENE_SIZE && d.z - r >= 0 && d.z + r <= L.SCENE_SIZE, `${d.m} at (${d.x.toFixed(1)}, ${d.z.toFixed(1)}) leaves the scene`)
+    assert.ok(d.x - r >= 0 && d.x + r <= L.SCENE_SIZE && d.z - r >= L.SCENE_MIN_Z && d.z + r <= L.SCENE_SIZE, `${d.m} at (${d.x.toFixed(1)}, ${d.z.toFixed(1)}) leaves the scene`)
     assert.ok(d.y + height(d) <= MAX_Y, `${d.m} is too tall`)
   }
 })
@@ -85,5 +85,19 @@ test('the peak under the Terrace stays under its slab', () => {
   for (const d of decor.filter((k) => k.role === 'peak')) {
     assert.equal(d.y, 0)
     assert.ok(height(d) <= L.TIER_Y[0] - SLAB + 0.35, `peak rock pokes ${height(d).toFixed(2)} m up through the Terrace`)
+  }
+})
+
+test('the cliff rim leaves the base camp and its path clear', () => {
+  const pads = L.PADS.filter((p) => p.tier === -1 && p.kind === 'box' && p.y < 0.5)
+  assert.ok(pads.length >= 2)
+  for (const d of decor.filter((d) => d.role === 'crag')) {
+    const r = reach(d)
+    for (const p of pads) {
+      if (p.kind !== 'box') continue
+      const gx = Math.max(0, Math.abs(d.x - p.x) - p.w / 2)
+      const gz = Math.max(0, Math.abs(d.z - p.z) - p.d / 2)
+      assert.ok(Math.hypot(gx, gz) >= r, `${d.m} at (${d.x.toFixed(1)}, ${d.z.toFixed(1)}) covers the camp or path`)
+    }
   }
 })

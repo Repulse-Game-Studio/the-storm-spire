@@ -37,5 +37,13 @@ export const Assets = {
   },
   sky: {
     default: 'sky/sky.png'
+  },
+  /**
+   * The cinematics (assets/videos, the team's own; 1280x720 H.264 + AAC, 5 s each). The intro plays when you first
+   * step through the Terrace gate, the outro when the Titan falls (platforms/dcl/src/cinema.ts).
+   */
+  videos: {
+    intro: 'videos/TempestTitan_intro.mp4',
+    outro: 'videos/TempestTitan_outro.mp4'
   }
 } as const

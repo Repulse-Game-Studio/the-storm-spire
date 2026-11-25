@@ -1,12 +1,13 @@
 // Level data for The Storm Spire. No runtime imports (tests load this with `node --test`).
 //
 // Conventions
-//  - Scene is 96 x 96 m (6 x 6 parcels), arena centre CENTER (open sky: no centre column; the eye hovers there).
+//  - The arena is 96 x 96 m (6 x 6 parcels, z 0..96) plus the base-camp row south of it (6 x 1 parcels, z -16..0):
+//    the scene is 96 x 112 m. Arena centre CENTER (open sky: no centre column; the eye hovers there).
 //    Radii below are the original 64 m layout x SPREAD. Tiers are 12 m apart (TIER_Y).
 //  - Arc pads: degrees, 0 = +X (east), counter-clockwise toward +Z, around CENTER. a0 < a1, a1 may exceed 360 (wraps).
 //  - Box pads/blockers: x,z is the box CENTRE, w along local X, d along local Z, rotated by yawDeg about +Y with
 //    the same sense as the arcs: local +X points at world (cos yaw, sin yaw), local +Z at (-sin yaw, cos yaw).
-//  - "South" is -Z: the base camp sits just south of the Terrace's outer edge, the gate on that edge.
+//  - "South" is -Z: the base camp sits in the south row, a walk from the trail up to the gate on the Terrace's edge.
 //
 //  Top-down sketch (north = +Z up), radii before SPREAD:
 //    Terrace  r13-24  arcs [40,140] [160,200] [220,380]   gaps 140-160, 200-220, 20-40
@@ -24,7 +25,15 @@ export type Blocker =
 export type Shelter = { tier: number; shape: Blocker; back?: Blocker; look: 'arch' | 'slab' | 'parapet' | 'stub' }
 export type Vent = { tier: number; to: number; x: number; z: number; r: number; y: number }
 
-export const SCENE_SIZE = 96 // 6 x 6 parcels
+export const SCENE_SIZE = 96 // the scene's width (6 parcels) and its north edge; the arena parcels run z 0..96
+/** The scene's south edge: one more row of parcels (z -16..0) holds the base camp and the walk to the trail. */
+export const SCENE_MIN_Z = -16
+/**
+ * The cliff wall along the whole scene edge (level.ts draws it, decor.ts stands the crags in front of it). Clients draw
+ * their own terrain with trees around a scene's parcels (a deployed World too) and a scene can't switch it off, so the
+ * wall must be taller than any eye in the arena: from the Crown (TIER_Y[3]) you then only see sky over it.
+ */
+export const RIM_WALL_H = 50
 export const CENTER = { x: 48, z: 48 } as const
 /** Horizontal spread of the whole arena around CENTER (1 = the original 64 m layout). Horizontal only: heights come from TIER_Y. */
 export const SPREAD = 1.5
@@ -67,15 +76,21 @@ const RAMPARTS: Pad[] = RAMPART_ANGLES.map((g): Pad => {
 
 const CROWN: Pad[] = [arc(3, 3.5 * S, 7 * S, 0, 360)] // inner 5.25 m: the Tempest Titan (look.ts TITAN.scale) rises through it
 
-// Approach: a stepped trail from the base camp north to the Terrace gate, walked and hopped (no updraft: the old
-// base-camp vent flung you over the Terrace). Four 0.8 m steps (a single jump) climb the 4 m; each step runs 1 m on
-// under the next one so there are no gaps, and the last one runs under the Terrace.
+// Approach: the base camp in the south row, a flagstone path north to the foot of the trail, then a stepped trail up
+// to the Terrace gate, walked and hopped (no updraft: the old base-camp vent flung you over the Terrace). Four 0.8 m
+// steps (a single jump) climb the 4 m; each step runs 1 m on under the next one so there are no gaps, and the last one
+// runs under the Terrace. The camp and the path sit 6 cm proud of the floor so their stone shows over the ground.
 const TERRACE_SOUTH_Z = CENTER.z - 24 * S // the Terrace's outer edge, due south
 const AZ = TERRACE_SOUTH_Z - 9 // the trail starts 9 m south of the Terrace edge
 const STEP_RISE = TIER_Y[0] / 5 // 0.8 m
-const STEP_TREAD = 5 / 4 // the 5 m between the camp pad and the Terrace edge, over 4 steps
+const STEP_TREAD = 5 / 4 // the 5 m between the trail's foot pad and the Terrace edge, over 4 steps
+const CAMP_Z = SCENE_MIN_Z + 11 // the base camp's centre: a 12 x 8 m flagged plaza (the cliff rim behind it)
+const FLAG_Y = 0.06
+const PATH_Z0 = CAMP_Z + 4 // the path runs from the plaza's north edge …
+const PATH_Z1 = AZ + 4 // … to the first step
 const APPROACH: Pad[] = [
-  { tier: -1, kind: 'box', y: 0, x: CENTER.x, z: AZ + 2, w: 8, d: 4, yawDeg: 0 },
+  { tier: -1, kind: 'box', y: FLAG_Y, x: CENTER.x, z: CAMP_Z, w: 12, d: 8, yawDeg: 0 },
+  { tier: -1, kind: 'box', y: FLAG_Y, x: CENTER.x, z: (PATH_Z0 + PATH_Z1) / 2, w: 4.5, d: PATH_Z1 - PATH_Z0, yawDeg: 0 },
   ...[1, 2, 3, 4].map((i): Pad => {
     const z0 = AZ + 4 + (i - 1) * STEP_TREAD
     return { tier: -1, kind: 'box', y: i * STEP_RISE, x: CENTER.x, z: z0 + (STEP_TREAD + 1) / 2, w: 5, d: STEP_TREAD + 1, yawDeg: 0 }
@@ -156,7 +171,9 @@ export const ENTRIES: { x: number; y: number; z: number }[][] = [
   [E(3, 5, 0), E(3, 5, 180)],
 ]
 
-export const SPAWN = { x: CENTER.x, y: 0, z: AZ + 2 }
+export const SPAWN = { x: CENTER.x, y: 0, z: CAMP_Z }
+/** The path from the camp to the trail (decor.ts lines it with ruins). */
+export const CAMP_PATH = { x: CENTER.x, z0: PATH_Z0, z1: AZ, w: 4.5 }
 export const GATE = { x: CENTER.x, z: TERRACE_SOUTH_Z + 2, w: 8, d: 4, y: 4 } // stepping in starts the fight
 export const TERRACE_START = { x: CENTER.x, y: 4, z: TERRACE_SOUTH_Z + 6 } // Retry lands here
 

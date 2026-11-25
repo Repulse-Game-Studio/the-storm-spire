@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
   PADS, SHELTERS, BLOCKERS, VENTS, RUNE_SPOTS, ENTRIES, SPAWN, GATE, TERRACE_START, GATE_BEAM,
-  TIER_Y, TIER_NAMES, CENTER, SCENE_SIZE, SPREAD,
+  TIER_Y, TIER_NAMES, CENTER, SCENE_SIZE, SCENE_MIN_Z, RIM_WALL_H, SPREAD,
 } from '../src/spire/layout.ts'
 import { padContains, padUnder, segmentBlocked, solidAt } from '../src/spire/rules.ts'
 import { T } from '../src/spire/tuning.ts'
@@ -25,7 +25,7 @@ test('open centre: no pad or blocker at the arena centre, the Crown is still a r
   assert.ok(crown[0].kind === 'arc' && crown[0].rIn === 5.25 && crown[0].rOut === 10.5 && crown[0].a1 - crown[0].a0 >= 360)
 })
 
-test('everything fits the 96 m scene and under 81 m', (t) => {
+test('everything fits the 96 x 112 m scene and under 81 m', (t) => {
   for (const p of PADS) {
     if (p.kind === 'arc') {
       assert.ok(CENTER.x - p.rOut >= 0 && CENTER.x + p.rOut <= SCENE_SIZE, 'arc in scene')
@@ -33,7 +33,7 @@ test('everything fits the 96 m scene and under 81 m', (t) => {
     } else {
       const ext = (Math.abs(p.w * Math.cos((p.yawDeg * Math.PI) / 180)) + Math.abs(p.d * Math.sin((p.yawDeg * Math.PI) / 180))) / 2
       const extz = (Math.abs(p.w * Math.sin((p.yawDeg * Math.PI) / 180)) + Math.abs(p.d * Math.cos((p.yawDeg * Math.PI) / 180))) / 2
-      assert.ok(p.x - ext >= 0 && p.x + ext <= SCENE_SIZE && p.z - extz >= 0 && p.z + extz <= SCENE_SIZE, 'box in scene')
+      assert.ok(p.x - ext >= 0 && p.x + ext <= SCENE_SIZE && p.z - extz >= SCENE_MIN_Z && p.z + extz <= SCENE_SIZE, 'box in scene')
       assert.ok(p.y < 81)
     }
   }
@@ -76,6 +76,8 @@ test('entries and runes are on pads of their tier', () => {
 
 test('approach leads from SPAWN to GATE', () => {
   assert.ok(onTier(-1, SPAWN.x, SPAWN.z))
+  assert.ok(SPAWN.z < 0 && SPAWN.z > SCENE_MIN_Z, 'the camp is in the south row')
+  assert.ok(GATE.z - SPAWN.z >= 18, 'a walk up to the trail')
   assert.ok(onTier(0, GATE.x, GATE.z))
   const ap = PADS.filter((p) => p.tier === -1)
   assert.ok(ap.every((p) => p.kind === 'box'))
@@ -220,4 +222,10 @@ test('gate beam sits on the gate, inside the scene and under 81 m', () => {
   assert.equal(GATE_BEAM.z, GATE.z)
   assert.ok(GATE_BEAM.y + GATE_BEAM.h < 81)
   assert.ok(GATE_BEAM.r < GATE.w / 2) // between the gate posts
+})
+
+test('the cliff wall hides the ground outside from every tier', () => {
+  // Eye height on the top tier (feet + 1.8 m) plus a margin for a jump: the wall's top must be above it, so every line
+  // of sight past the edge goes up into the sky.
+  assert.ok(RIM_WALL_H >= TIER_Y[TIER_Y.length - 1] + 1.8 + 3, `wall ${RIM_WALL_H} m vs the Crown eye`)
 })
