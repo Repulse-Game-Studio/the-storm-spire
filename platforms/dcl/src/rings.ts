@@ -3,13 +3,12 @@
 // jump it. Patterns: single, double (two rings CLAP_GAP apart), cascade (CLAP_CASCADE spots 0.6 s apart),
 // tall. Hits only count on the fight tier (padUnderPlayer()?.tier === fightTier). After a clap, runes appear.
 import { Entity, Transform } from '@dcl/sdk/ecs'
-import { floatText, NUM } from './fx'
 import { clapFx } from './vfx'
 import { CENTER, PADS, TIER_Y, tierOuterR } from '@shared/spire/layout'
 import { box, cylinder, hide, paint, playerFeet, v3, yaw } from './lib'
 import { randomPointOnTier, ringPass } from '@shared/spire/rules'
 import { padUnderPlayer, spawnRunes } from './level'
-import { run } from './state'
+import { popSkill, run } from './state'
 import { sfx } from './sfx'
 import { alpha, HUE } from './palette'
 import { fightTier, phase, stormHooks, teleT } from './stormkit'
@@ -202,7 +201,7 @@ export function updateRings(dt: number, clock: number) {
       stormHooks.hurt(T.CLAP_DAMAGE, v3(r.cx, TIER_Y[ft], r.cz), T.CLAP_KNOCK, r.tall ? 'The tall thunderclap needed a double jump.' : 'A thunderclap bowled you over.')
     } else {
       run.stats.ringsJumped++
-      floatText(v3(f.x, f.y + 2.4, f.z), 'JUMPED!', NUM.heal, 3.5)
+      popSkill('jumped')
     }
   }
   if (!any) {

@@ -93,6 +93,7 @@ tools/
   check-titan.mjs       Checks the boss GLB against its contract and look.ts (npm run check:titan); titan.mjs reads it
   make-sfx.mjs          Synthesises assets/sfx/*.wav
   make-fx.mjs           Builds assets/textures/fx (draws the gen set, imports the Kenney set); png.mjs is its PNG reader/writer
+  make-hud.mjs          Draws assets/ui/*.png (HUD shapes, glyphs, markers) from SVG with headless Chrome
   preview-art.mjs       Writes a quick three.js art preview to tools/.cache/preview.html
   generate-placeholder-assets.mjs  Regenerates the placeholder floor/sky/marker
   launch-dcl-proton.sh  Opens the preview in a Windows DCL client under Proton (Linux)
@@ -319,6 +320,7 @@ Elsewhere, `npm run dcl` does both. Leave both running until the user asks to st
 | `npm run sfx` | Regenerate `assets/sfx/*.wav` |
 | `npm run fx` | Rebuild `assets/textures/fx/` (both sets; downloads Kenney's packs once into `tools/.cache/kenney/`); `-- gen` or `-- kenney` builds one |
 | `npm run fxlab -- --no-client --port 8001` | The FX lab scene (`platforms/dcl-fxlab`); open it with `DCL_PORT=8001 npm run dcl:proton` |
+| `npm run hud` | Redraw `assets/ui/*.png` and the HUD font metrics (`tools/make-hud.mjs`; needs Chrome or Chromium, `CHROME=` to point at it). Shape numbers live in `platforms/dcl/src/hud/shapes.ts` |
 | `npm run preview:art` | Write `tools/.cache/preview.html`, a quick three.js look at the art (see `docs/GAME.md`, Art) |
 | `npm run sync:dcl` | Copy assets and regenerate `scene.json` fields manually |
 | `npm run assets:placeholders` | Regenerate placeholder assets |

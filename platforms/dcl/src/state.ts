@@ -1,6 +1,6 @@
 // Shared run state: read by the HUD, written by fight.ts / player.ts / the storm modules / climb.ts / progression.ts.
 import { Color4 } from '@dcl/sdk/math'
-import { warnSub, WarnKind } from '@shared/spire/onboarding'
+import { POP, PopKind, warnSub, WarnKind } from '@shared/spire/onboarding'
 import { AbilityId, T, TalentId } from '@shared/spire/tuning'
 
 export type Flow = 'lobby' | 'fight' | 'dead' | 'won'
@@ -61,7 +61,6 @@ export const run = {
   flow: 'lobby' as Flow,
   stage: 0, // index into T.STORM_PHASES
   timeLeft: T.FIGHT_SECONDS,
-  frozen: false, // talent picker open: fight time stops
   deathReason: '',
   endDelay: 0,
 
@@ -86,8 +85,10 @@ export const run = {
   lanceCharge: -1, // -1 = not charging, else seconds held
   onCharged: false, // standing on a charged tier (slowed; set by climb.ts)
   pendingPicks: 0,
-  picks: [] as TalentId[], // the current offer (empty = picker closed)
+  picks: [] as TalentId[], // the current offer (empty = tray closed). The fight keeps running while it's open
   pickLeft: 0,
+  pickHighlight: 0, // the highlighted card (tap E moves it; hold E or the timeout takes it)
+  pickHold: -1, // seconds E has been held on the tray (-1 = not held)
 
   // Debug
   god: false,
@@ -113,14 +114,17 @@ export const maxLevel = () => T.XP_TO_NEXT.length + 1
 // ---------------- HUD feedback ----------------
 
 /** The big attack warning line (set by the storm modules and climb.ts, counted down by fight.ts). */
-export const warning = { text: '', sub: '', t: 0, countdown: true, color: 'red' as 'red' | 'orange' | 'cyan' | 'gold' }
+export const warning = { text: '', sub: '', t: 0, countdown: true, color: 'red' as 'red' | 'orange' | 'cyan' | 'gold', icon: '' }
 export function setWarning(text: string, sub: string, seconds: number, color: typeof warning.color = 'red', countdown = true) {
   warning.text = text
   warning.sub = sub
   warning.t = seconds
   warning.color = color
   warning.countdown = countdown
+  warning.icon = ''
 }
+
+const WARN_ICON: Partial<Record<WarnKind, string>> = { gust: 'gust', overload: 'stomp', charging: 'charged' }
 
 /** Warning kinds already shown this run (their first showing gets the longer FIRST TIME line). Cleared on restart. */
 export const seenWarnings = new Set<string>()
@@ -129,38 +133,105 @@ export function warnFor(kind: WarnKind, text: string, shortSub: string, seconds:
   const sub = warnSub(kind, shortSub, seenWarnings)
   seenWarnings.add(kind)
   setWarning(text, sub, seconds, color, countdown)
+  warning.icon = WARN_ICON[kind] ?? ''
 }
 
 export const screen = {
-  flash: 0,
-  flashColor: Color4.create(1, 0.1, 0.05, 0.45),
   banner: '',
+  bannerKicker: '', // the small line over the banner name ("PHASE 2")
   bannerSub: '',
+  bannerPhase: false, // a phase change (the only banner with the white flash)
   bannerT: 0,
+  bannerLen: 1,
   bannerColor: Color4.White(),
   fade: 0,
   status: '',
   statusT: 0,
   titleT: 0, // the arrival title card (lobby)
-  toast: '', // one-line unlock toast above the player panel
-  toastT: 0,
   newAbility: '' as AbilityId | '', // its slot pulses NEW
   newT: 0
 }
 
-export function flash(color: Color4) {
-  screen.flash = T.HURT_FLASH_SECONDS
-  screen.flashColor = color
+/** The edge vignette: a colour that fades out over `len` seconds (red hit, green heal, gold level-up). */
+export function flash(color: Color4, seconds = T.VIGNETTE_SECONDS) {
+  hud.vignette = color
+  hud.vignetteT = seconds
+  hud.vignetteLen = seconds
 }
 
-export function banner(title: string, sub: string, color: Color4, seconds = T.PHASE_BANNER_SECONDS) {
+/** The phase-change treatment (bolt across the screen, the name pops in): `kicker` over `title`, `sub` under it. */
+export function banner(title: string, sub: string, color: Color4, seconds = T.PHASE_BANNER_SECONDS, kicker = '', phase = false) {
   screen.banner = title
+  screen.bannerKicker = kicker
+  screen.bannerPhase = phase
   screen.bannerSub = sub
   screen.bannerColor = color
   screen.bannerT = seconds
+  screen.bannerLen = seconds
 }
 
 export function say(msg: string, seconds = 2.5) {
   screen.status = msg
   screen.statusT = seconds
+}
+
+// ---------------- HUD feed (written by the fight, read and counted down by hud/) ----------------
+
+export type PopTone = 'gold' | 'vital' | 'steel'
+const POP_TONE: Record<PopKind, PopTone> = { dodged: 'vital', jumped: 'vital', parry: 'gold', stomp: 'gold', sheltered: 'steel' }
+
+export function freshHud() {
+  return {
+    pop: { text: '', tone: 'gold' as PopTone, t: 0 },
+    bossChip: { from: 0, t: 0 }, // boss HP before the hit(s), shown as a white segment that shrinks
+    hpChip: { from: 0, t: 0, heal: false }, // player HP before a hit (white segment that shrinks) or a heal
+    vignette: Color4.create(1, 0.1, 0.05, 1),
+    vignetteT: 0,
+    vignetteLen: 1,
+    weakPop: 0, // the WEAK SPOT chip pops on every weak-spot hit
+    levelPop: 0,
+    slotFlash: {} as Partial<Record<AbilityId, number>>, // a key press flashes its slot (even on cooldown)
+    trayT: 0 // seconds since the level-up cards opened (they rise in)
+  }
+}
+export const hud = freshHud()
+export function resetHud() {
+  Object.assign(hud, freshHud())
+}
+
+/** The skill pop over the avatar (replaces the old one). */
+export function popSkill(kind: PopKind) {
+  hud.pop = { text: POP[kind], tone: POP_TONE[kind], t: T.POP_SECONDS }
+}
+
+/** A hit on the Sentinel: the chip on its HP bar and the WEAK SPOT pop. */
+export function bossHitFeed(before: number, weak: boolean) {
+  if (hud.bossChip.t <= 0) hud.bossChip.from = before
+  hud.bossChip.t = T.CHIP_SECONDS
+  if (weak) hud.weakPop = 0.12
+}
+
+/** The player lost `dmg` HP (call before it's taken off): the white "just lost" segment on the HP bar. */
+export function hurtFeed(hpBefore: number, dmg: number) {
+  if (dmg <= 0) return
+  if (hud.hpChip.t <= 0 || hud.hpChip.heal) hud.hpChip = { from: hpBefore, t: T.CHIP_SECONDS, heal: false }
+  else hud.hpChip.t = T.CHIP_SECONDS
+}
+
+/** The player gained HP (call after it's added): the gained part shows white for a moment. */
+export function healFeed(hpBefore: number) {
+  hud.hpChip = { from: hpBefore, t: 0.3, heal: true }
+}
+
+/** Count every HUD timer down (real time). */
+export function tickHud(dt: number) {
+  const dec = (v: number) => Math.max(0, v - dt)
+  hud.pop.t = dec(hud.pop.t)
+  hud.bossChip.t = dec(hud.bossChip.t)
+  hud.hpChip.t = dec(hud.hpChip.t)
+  hud.vignetteT = dec(hud.vignetteT)
+  hud.weakPop = dec(hud.weakPop)
+  hud.levelPop = dec(hud.levelPop)
+  for (const k of Object.keys(hud.slotFlash) as AbilityId[]) hud.slotFlash[k] = dec(hud.slotFlash[k] ?? 0)
+  hud.trayT = run.picks.length ? hud.trayT + dt : 0
 }

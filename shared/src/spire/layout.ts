@@ -155,16 +155,7 @@ export const SPAWN = { x: CENTER.x, y: 0, z: AZ + 2 }
 export const GATE = { x: CENTER.x, z: TERRACE_SOUTH_Z + 2, w: 8, d: 4, y: 4 } // stepping in starts the fight
 export const TERRACE_START = { x: CENTER.x, y: 4, z: TERRACE_SOUTH_Z + 6 } // Retry lands here
 
-// ---- Onboarding: trail signposts and the gate beam (their texts live in onboarding.ts) ----
-/**
- * Signposts beside the base-camp trail, in walking order (south to north), alternating sides so each one is read
- * as you reach it. `y` is the surface the post stands on (the spawn pad, then the two steps).
- */
-export const SIGNS: { x: number; y: number; z: number }[] = [
-  { x: CENTER.x + 3, y: 0, z: AZ + 3 }, // on the spawn pad, ahead-right of where you appear
-  { x: CENTER.x - 2, y: 1.3, z: AZ + 5.5 }, // left of the first step, past the little updraft
-  { x: CENTER.x + 2, y: 2.6, z: AZ + 7.5 }, // right of the last step, just before the gate
-]
+// ---- Onboarding: the gate beam (the gate marker floats inside it) ----
 /** A tall soft light beam over the GATE while you're in the lobby. */
 export const GATE_BEAM = { x: GATE.x, z: GATE.z, y: GATE.y, h: 24, r: 1.6 }
 

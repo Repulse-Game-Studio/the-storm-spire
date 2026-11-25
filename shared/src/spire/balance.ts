@@ -78,6 +78,9 @@ export function offerTalents(open: TalentId[], isWisp: (id: TalentId) => boolean
     const rest = a.slice(n).filter(isWisp)
     if (rest.length) offer[offer.length - 1] = rest[Math.floor(rnd() * rest.length)]
   }
+  // A wisp talent goes first: card 1 is highlighted on open, and the tray takes it if the player doesn't choose.
+  const w = offer.findIndex(isWisp)
+  if (w > 0) offer.unshift(offer.splice(w, 1)[0])
   return offer
 }
 

@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  PADS, SHELTERS, BLOCKERS, VENTS, RUNE_SPOTS, ENTRIES, SPAWN, GATE, TERRACE_START, SIGNS, GATE_BEAM,
+  PADS, SHELTERS, BLOCKERS, VENTS, RUNE_SPOTS, ENTRIES, SPAWN, GATE, TERRACE_START, GATE_BEAM,
   TIER_Y, TIER_NAMES, CENTER, SCENE_SIZE, SPREAD,
 } from '../src/spire/layout.ts'
 import { padContains, padUnder, segmentBlocked, solidAt } from '../src/spire/rules.ts'
@@ -215,25 +215,6 @@ test('no rune spot, entry pad, vent or the Terrace start sits in a shelter wall'
   ENTRIES.forEach((list, t) => list.forEach((e) => clear(t, e.x, e.z, 0.5, 'entry')))
   for (const v of VENTS) if (v.tier >= 0) clear(v.tier, v.x, v.z, v.r, 'vent')
   clear(0, TERRACE_START.x, TERRACE_START.z, 0.5, 'Terrace start')
-})
-
-test('trail signs: three, in walking order, beside the trail, standing on its pads, clear of the vent and walls', () => {
-  assert.equal(SIGNS.length, 3)
-  for (let i = 0; i < SIGNS.length; i++) {
-    const s = SIGNS[i]
-    if (i > 0) assert.ok(s.z > SIGNS[i - 1].z, 'walking order south → north')
-    assert.ok(s.x >= 0 && s.x <= SCENE_SIZE && s.z >= 0 && s.z <= SCENE_SIZE, 'in the scene')
-    // Near the trail: within 4 m of its centre line, between the spawn point and the gate.
-    assert.ok(Math.abs(s.x - SPAWN.x) <= 4 && s.z >= SPAWN.z - 1 && s.z <= GATE.z, `sign ${i} near the trail`)
-    // Standing on a trail pad at its surface, not inside one (post base and the label above it).
-    const under = padUnder(PADS, { x: s.x, y: s.y + 0.1, z: s.z }, 0.3)
-    assert.equal(under?.tier, -1, `sign ${i} stands on the trail`)
-    assert.equal(under?.y, s.y)
-    for (const dy of [0.1, 1, 2.2]) assert.ok(!solidAt(PADS, { x: s.x, y: s.y + dy, z: s.z }, 1), `sign ${i} inside a pad`)
-    for (const b of BLOCKERS) assert.ok(!circleHitsShape(s.x, s.z, 0.3, b), `sign ${i} in a wall`)
-    for (const v of VENTS) assert.ok(Math.hypot(s.x - v.x, s.z - v.z) >= v.r + 0.4, `sign ${i} in a vent column`)
-    assert.ok(!(Math.abs(s.x - SPAWN.x) < 0.5 && Math.abs(s.z - SPAWN.z) < 0.5), 'not on the spawn point')
-  }
 })
 
 test('gate beam sits on the gate, inside the scene and under 81 m', () => {

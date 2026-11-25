@@ -95,6 +95,11 @@ test('the picker always offers a wisp talent while one is open', () => {
   assert.deepEqual(B.offerTalents(other.slice(0, 2), isWisp, seeded(1)).length, 2) // no wisp talent left: no swap
 })
 
+test('offerTalents: a wisp talent is card 1 when one is offered (the default highlight and the timeout pick)', () => {
+  const all = Object.keys(T.TALENTS) as TalentId[]
+  for (let s = 1; s <= 200; s++) assert.ok(isWisp(B.offerTalents(all, isWisp, seeded(s))[0]), `seed ${s}`)
+})
+
 test('typical run: level 2 by ~0:40, level 4 by ~1:20, level 6 by ~3:30', () => {
   const l2 = levelAt(typical, 2), l4 = levelAt(typical, 4), l6 = levelAt(typical, 6)
   assert.ok(l2 <= 50, `level 2 at ${l2.toFixed(0)} s`)

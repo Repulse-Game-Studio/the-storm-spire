@@ -3,12 +3,11 @@
 // `run.wardLeft > 0`, driven by player.ts exactly as for Tallow's glob) as it reaches you to send it back
 // into the eye (stormHooks.parry), or sidestep. The eye holds still for the wind-up.
 import { Entity, Transform } from '@dcl/sdk/ecs'
-import { floatText, NUM } from './fx'
 import { orbTrailFor, popFx, setOrbTrail } from './vfx'
 import { clamp, cylinder, dist2d, dist3, hide, norm, paint, playerChest, playerFeet, sphere, v3, V3 } from './lib'
 import { surfaceAt } from './level'
 import { eye, eyePos } from './sentinel'
-import { run } from './state'
+import { popSkill, run } from './state'
 import { sfx } from './sfx'
 import { alpha, HUE } from './palette'
 import { hold, phase, stormHooks, teleT } from './stormkit'
@@ -137,7 +136,7 @@ export function updateOrb(dt: number, clock: number) {
         setOrbTrail(o.trail, true, HUE.you)
         popFx(o.pos)
         sfx('parry')
-        floatText(v3(chest.x, chest.y + 1.2, chest.z), 'PARRY!', NUM.parry, 5)
+        popSkill('parry')
         stormHooks.parried()
         continue
       }

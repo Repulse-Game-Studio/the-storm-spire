@@ -8,12 +8,12 @@ import * as Layout from '@shared/spire/layout'
 import { PADS, TIER_Y } from '@shared/spire/layout'
 import { potionKeepOut, potionSpot } from '@shared/spire/rules'
 import { T } from '@shared/spire/tuning'
-import { climb } from './climb'
-import { floatText, NUM, rise } from './fx'
+import { rise } from './fx'
+import { POTION } from '@shared/spire/onboarding'
 import { box, dist2d, hide, model, playerFeet, v3 } from './lib'
 import { alpha, HUE } from './palette'
 import { heal } from './player'
-import { run } from './state'
+import { run, say } from './state'
 import { sfx } from './sfx'
 
 const SIZE = 0.75 // the bottle model is 1 m tall
@@ -51,8 +51,6 @@ export function resetPotions() {
   }
 }
 
-/** Is the potion on the tier the fight is on still lying there? (the low-HP hint points at it) */
-export const potionOnFightTier = () => potions.some((p) => p.active && p.tier === climb.fightTier)
 
 function place(p: Potion, clock: number) {
   const t = Transform.getMutable(p.e)
@@ -71,7 +69,7 @@ function drink(p: Potion) {
   run.stats.potions++
   sfx('tonic')
   rise(v3(f.x, f.y + 0.5, f.z), 'heal', 6, 2)
-  floatText(v3(f.x, f.y + 2.4, f.z), 'POTION', NUM.heal, 3.5)
+  say(POTION.drunk(Math.round(T.POTION_HEAL * 100)), T.POTION_LINE_SECONDS)
 }
 
 /** Per frame (fight time): bob and spin, and drink one when you walk over it during the fight. */
@@ -86,7 +84,7 @@ export function updatePotions(dt: number, clock: number) {
     if (dist2d(f, v3(p.x, 0, p.z)) > T.POTION_PICKUP_RADIUS || dy > 1.6 || dy < -0.5) continue
     if (run.hp >= run.maxHp) {
       if (p.sayCd <= 0) {
-        floatText(v3(p.x, p.y + 1.6, p.z), 'FULL HP', NUM.heal, 2.6)
+        say(POTION.full, T.POTION_LINE_SECONDS)
         p.sayCd = FULL_SAY_SECONDS
       }
       continue

@@ -1,10 +1,9 @@
-// Pooled primitive effects: embers, glass splinters, light shards, heal motes, parry glints, pulse discs
-// and floating damage numbers. Every pool is created once at startup and reused round-robin, so
+// Pooled primitive effects: embers, glass splinters, light shards, heal motes, parry glints and pulse discs. Every pool is created once at startup and reused round-robin, so
 // nothing is spawned per frame. Particles fly with Tween.setMove and are hidden again by a frame
 // timer (with a generation check so a stale timer never hides a particle that has been reused).
-import { Billboard, BillboardMode, EasingFunction, engine, Entity, TextShape, Transform, Tween } from '@dcl/sdk/ecs'
-import { Color3, Color4, Quaternion } from '@dcl/sdk/math'
-import { after, box, cylinder, hide, place, rand, rgb, v3, V3 } from './lib'
+import { EasingFunction, Entity, Transform, Tween } from '@dcl/sdk/ecs'
+import { Color4, Quaternion } from '@dcl/sdk/math'
+import { after, box, cylinder, hide, rand, rgb, v3, V3 } from './lib'
 import { T } from '@shared/spire/tuning'
 
 export const FX_COLORS = {
@@ -15,17 +14,6 @@ export const FX_COLORS = {
   glint: rgb(0.92, 0.95, 1), // sparkles: silver-white, so they never read as a clap ring
   pulseFire: rgb(1, 0.55, 0.15, 0.4),
   pulseSun: rgb(1, 0.95, 0.6, 0.45)
-}
-
-// Damage number colours (TextShape colours, not materials).
-export const NUM = {
-  normal: Color4.create(1, 1, 1, 1),
-  crit: Color4.create(1, 0.85, 0.2, 1),
-  weak: Color4.create(1, 0.5, 0.1, 1),
-  parry: Color4.create(0.8, 0.88, 1, 1), // PARRY! / SHELTERED: silver
-  heal: Color4.create(0.4, 1, 0.5, 1),
-  hurt: Color4.create(1, 0.3, 0.25, 1),
-  xp: Color4.create(0.8, 0.6, 1, 1)
 }
 
 type Pool = { list: Entity[]; gen: number[]; next: number }
@@ -58,7 +46,6 @@ let heal: Pool
 let glint: Pool
 let pulses: Pool
 let pulseSun: Pool
-let numbers: Pool
 let jitter = 0
 
 export function setupFx() {
@@ -75,21 +62,11 @@ export function setupFx() {
   }
   pulses = discs(4, FX_COLORS.pulseFire)
   pulseSun = discs(2, FX_COLORS.pulseSun)
-  // Floating damage numbers.
-  const nl: Entity[] = []
-  for (let i = 0; i < T.FX_NUMBERS; i++) {
-    const e = engine.addEntity()
-    place(e, v3(0, -20, 0), v3(0, 0, 0))
-    TextShape.create(e, { text: '', fontSize: 4, textColor: NUM.normal, outlineWidth: 0.2, outlineColor: Color3.Black() })
-    Billboard.create(e, { billboardMode: BillboardMode.BM_ALL })
-    nl.push(e)
-  }
-  numbers = { list: nl, gen: nl.map(() => 0), next: 0 }
 }
 
 /** Hide every pooled effect (restart). */
 export function resetFx() {
-  for (const p of [embers, glass, shards, heal, glint, pulses, pulseSun, numbers]) {
+  for (const p of [embers, glass, shards, heal, glint, pulses, pulseSun]) {
     p.list.forEach((e, i) => {
       p.gen[i]++
       Tween.deleteFrom(e)
@@ -150,20 +127,4 @@ export function pulse(at: V3, to: number, seconds: number, kind: 'fire' | 'sun' 
   t.scale = a
   Tween.setScale(e, a, v3(to, 0.08, to), seconds * 1000, EasingFunction.EF_EASEOUTQUAD)
   release(p, i, gen, seconds)
-}
-
-/** A floating number (damage, heal, XP) that rises and vanishes. */
-export function floatText(at: V3, text: string, color: Color4, size = 4) {
-  const { e, gen, i } = take(numbers)
-  jitter = (jitter + 0.0007) % 0.01
-  const ts = TextShape.getMutable(e)
-  ts.text = text
-  ts.textColor = color
-  ts.fontSize = size
-  const start = v3(at.x + rand(-0.4, 0.4) + jitter, at.y, at.z + rand(-0.4, 0.4))
-  const t = Transform.getMutable(e)
-  t.position = start
-  t.scale = v3(1, 1, 1)
-  Tween.setMove(e, start, v3(start.x, start.y + T.NUMBER_RISE, start.z), T.NUMBER_SECONDS * 1000, EasingFunction.EF_EASEOUTQUAD)
-  release(numbers, i, gen, T.NUMBER_SECONDS)
 }

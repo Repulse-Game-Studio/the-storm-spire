@@ -4,10 +4,10 @@
 //
 // Run: npm run fxlab -- --no-client --port 8001, then DCL_PORT=8001 npm run dcl:proton
 // This scene never ships. The emitter/decal code it uses (platforms/dcl/src/particles.ts) is the game's.
-import { EasingFunction, engine, Entity, MeshCollider, SkyboxTime, Transform, Tween } from '@dcl/sdk/ecs'
-import { Color4 } from '@dcl/sdk/math'
+import { Billboard, BillboardMode, EasingFunction, engine, Entity, MeshCollider, SkyboxTime, TextShape, Transform, Tween } from '@dcl/sdk/ecs'
+import { Color3, Color4 } from '@dcl/sdk/math'
 import { FX, FxName, FxSet, peakParticles } from '@shared/spire/fx'
-import { box, cylinder, label, paint, rgb, sphere, v3, V3 } from '../../dcl/src/lib'
+import { box, cylinder, paint, place, rgb, sphere, v3, V3 } from '../../dcl/src/lib'
 import { HUE } from '../../dcl/src/palette'
 import { decal, emitter, fire, FX_HUE, playDecal, setHue, setPlaying } from '../../dcl/src/particles'
 
@@ -17,6 +17,15 @@ const COLUMNS: { set: FxSet; x: number; title: string }[] = [
 ]
 const AISLE = 32
 const ROW = (i: number) => 10 + i * 13
+
+/** A floating billboard label (the lab only: the game has no text in the world). */
+function label(text: string, pos: V3, size = 3, color = Color4.White()) {
+  const e = engine.addEntity()
+  place(e, pos, v3(1, 1, 1))
+  TextShape.create(e, { text, fontSize: size, textColor: color, outlineWidth: 0.15, outlineColor: Color3.Black() })
+  Billboard.create(e, { billboardMode: BillboardMode.BM_Y })
+  return e
+}
 
 // ---- A tiny looping scheduler: each station is a list of (time, action) steps repeated every `period` seconds.
 type Step = [number, () => void]

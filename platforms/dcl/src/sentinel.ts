@@ -297,7 +297,7 @@ function syncGlow() {
 
 // ---------------- Per frame ----------------
 
-/** Per frame (fight dt: frozen while the talent picker is open). `target` is the player's chest, or null to keep the last facing. */
+/** Per frame (fight dt). `target` is the player's chest, or null to keep the last facing. */
 export function updateSentinel(dt: number, target: V3 | null) {
   if (!root) return
   updateClips(dt)

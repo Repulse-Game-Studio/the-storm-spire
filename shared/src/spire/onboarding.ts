@@ -1,125 +1,61 @@
-// Onboarding for The Storm Spire: every player-facing teaching string and the pure rules that pick them: the
-// arrival title card, the trail signs, the one always-visible objective line (+ a rotating hint), the first-time
-// "how to answer" lines for attack warnings, and the toasts when an ability unlocks. No runtime imports:
-// `node --test` loads it directly (test/onboarding.test.ts). ui.tsx / guide.ts / state.ts render what it returns.
+// Onboarding and HUD text for The Storm Spire: every player-facing string and the pure rules that pick them: the
+// lobby title, the urgent status line, the first-time "how to answer" lines, the cast slab, unlock lines, skill pops,
+// the level-up cards, the phase change and the end screen. No runtime imports: `node --test` loads it directly
+// (test/onboarding.test.ts). The HUD (platforms/dcl/src/hud/) renders what it returns. The HUD draws most text in
+// capitals (the mock's text-transform), so those strings are written in capitals here.
+// No emoji or decorative Unicode: the client fonts don't carry them. Use "x" for multiply, "-" for minus. The only
+// exception is the middle dot (Latin-1), which the HUD fonts carry.
 
-/**
- * Glyphs used in the text. ASCII-safe on purpose (the Decentraland UI font may not render ✦ ◆ ▲ ↑); swap here to try
- * fancier ones in the client.
- */
-export const GLYPH = { wisp: '*', dodge: '!', climb: '^', up: '^' }
-
-/** Colour language (ui.tsx maps these): gold = you / your wisp / upgrades, cyan = the Sentinel / storm,
+/** Colour language (hud/theme.ts maps these): gold = you / your wisp / upgrades, cyan = the Sentinel / storm,
  * red = danger now, orange = warning soon, white = neutral. */
 export type Tone = 'gold' | 'cyan' | 'red' | 'orange' | 'white'
 
-// ---------------- Arrival ----------------
+// ---------------- Lobby ----------------
 
-export const TITLE_CARD = {
-  title: 'THE STORM SPIRE',
-  goal: 'Shatter the Stormglass Sentinel before the storm breaks · 5:00',
-  lines: [
-    `${GLYPH.wisp}  Your wisp shoots for you`,
-    `${GLYPH.dodge}  Read its cast bar, then dodge`,
-    `${GLYPH.climb}  Climb when the storm climbs`
-  ],
-  footer: 'Walk up the trail to the GATE to begin'
+/** The lobby title (left of the screen): a small caption, the two title lines and the yellow tape. */
+export const LOBBY = {
+  kicker: 'A BOSS FIGHT IN A THUNDERSTORM',
+  title: ['THE STORM', 'SPIRE'],
+  tape: 'WALK THROUGH THE GATE \u00b7 5:00 ON THE CLOCK'
 }
 
-/** World signs along the base-camp trail, read in order (positions: layout.SIGNS). Title + one line each. */
-export const SIGN_TEXT: { title: string; line: string }[] = [
-  { title: 'YOUR WISP FIGHTS FOR YOU', line: 'It auto-fires at the Sentinel' },
-  { title: 'WATCH THE CAST BAR', line: 'It says what is coming and what to do' },
-  { title: 'STEP OUT OF RED CIRCLES', line: 'Lightning strikes them a moment later' }
-]
-export const GATE_LABEL = 'GATE · starts the fight'
-export const updraftLabel = (tier: string) => `UPDRAFT ${GLYPH.up} ${tier}`
-export const STOMP_LABEL = 'STOMP'
-
-// ---------------- The objective line ----------------
+// ---------------- The urgent status line ----------------
 
 export type ObjectiveState = {
   flow: 'lobby' | 'fight' | 'dead' | 'won'
-  picking: boolean // the talent picker is open
   onCharged: boolean // standing on charged stone
   belowFightTier: boolean // not yet arrived on the fight tier, or standing on a tier below it
   fightTierName: string
   crackleLeft: number // > 0: the tier you stand on is crackling, it charges in this many seconds
   overload: boolean
-  wispOn: boolean
-  hint: string // the current rotating / priority hint (fightHint); only shown while fighting
 }
 export type Objective = { text: string; sub: string; tone: Tone } | null
 
-/** The one objective line. First match wins (change-4 brief §2). */
+/** What the player must do right now beyond the cast, or null. The HUD shows it in the cast slot when no cast,
+ * warning or status line is up. First match wins. */
 export function objective(s: ObjectiveState): Objective {
-  if (s.flow === 'lobby') return { text: 'Climb the trail to the GATE', sub: 'Walk through it to start the fight', tone: 'gold' }
   if (s.flow !== 'fight') return null
-  if (s.picking) return { text: 'Pick an upgrade (1 / 2 / 3)', sub: 'Time is frozen while you choose', tone: 'gold' }
-  if (s.onCharged) return { text: 'GET OFF THE CHARGED STONE — ride an updraft up', sub: `Up to the ${s.fightTierName}`, tone: 'red' }
+  if (s.onCharged) return { text: 'GET OFF THE CHARGED STONE', sub: `Ride an updraft up to the ${s.fightTierName}`, tone: 'red' }
   if (s.belowFightTier) {
-    const sub = s.crackleLeft > 0 ? `This tier charges in ${Math.ceil(s.crackleLeft)} s` : 'Look for the glowing columns'
-    return { text: `Ride a glowing UPDRAFT up to the ${s.fightTierName}`, sub, tone: 'orange' }
+    const sub = s.crackleLeft > 0 ? `This tier charges in ${Math.ceil(s.crackleLeft)} s` : 'Look for the mint columns'
+    return { text: `UP TO THE ${s.fightTierName.toUpperCase()}`, sub, tone: 'orange' }
   }
-  if (s.overload) return { text: 'OVERLOAD — stomp the glowing runes (jump and land on them)', sub: 'It takes extra damage while it overloads', tone: 'gold' }
-  return { text: s.wispOn ? 'Survive — your wisp is firing' : 'Survive (debug: wisp off)', sub: s.hint, tone: 'gold' }
+  if (s.overload) return { text: 'STOMP THE RUNES', sub: 'Jump and land on them', tone: 'gold' }
+  return null
 }
 
-// ---------------- Rotating hints while fighting ----------------
+// ---------------- First-time lines ----------------
 
-export type HintState = {
-  kinds: string[] // attack kinds in the fight so far (the bags of every phase up to the current one)
-  wardUnlocked: boolean
-  lanceUnlocked: boolean
-  sunflareUnlocked: boolean
-  wispBlockedFor: number // seconds the wisp has had nothing in the clear to shoot
-  hpFrac: number
-  potionHere: boolean // the fight tier's potion is still lying there
-}
-export type HintParams = { rotateSeconds: number; blockedSeconds: number; lowHp: number }
+export type WarnKind = 'gust' | 'overload' | 'charging' | 'cast' | 'skyfall'
 
-/** Every hint that applies right now, in rotation order. Never a hint for something not yet in the fight. */
-export function fightHints(s: HintState): string[] {
-  const has = (k: string) => s.kinds.includes(k)
-  const h: string[] = []
-  if (has('bolts'))
-    h.push('Lightning: step off the red disc before it fills')
-  if (has('orb')) h.push(s.wardUnlocked ? 'Storm Orb: press F as it reaches you to parry' : 'Storm Orb: run sideways, it turns slowly')
-  if (has('clap')) h.push('Thunderclap: jump the ring as it reaches you')
-  if (has('sweep')) h.push('Prism Sweep: jump the beam, or get behind cover')
-  if (has('shards')) h.push('Shardlings: keep moving, your wisp shoots the close ones')
-  if (has('skyfall')) h.push('Skyfall: lightning rains on red circles, step out of every one')
-  if (s.lanceUnlocked) h.push('Hold 1 to charge the Beacon Lance, release at the eye')
-  if (s.sunflareUnlocked) h.push('Press 3: Dawnbreak drops a sun on the eye')
-  return h
-}
-
-/** The hint to show at `clock` seconds: a priority one (wisp blocked, low HP) or the rotation. */
-export function fightHint(s: HintState, clock: number, P: HintParams): string {
-  if (s.wispBlockedFor > P.blockedSeconds) return "Out of sight? Your wisp can't fire through cover"
-  if (s.hpFrac < P.lowHp && s.potionHere) return 'Low HP — grab the green potion on this tier'
-  const h = fightHints(s)
-  if (!h.length) return ''
-  return h[Math.floor(Math.max(0, clock) / P.rotateSeconds) % h.length]
-}
-
-/** Attack kinds that have appeared in the bags of phases 0..stage. */
-export function kindsUpTo(phases: { bag: string[][] }[], stage: number): string[] {
-  const out = new Set<string>()
-  phases.slice(0, Math.max(0, stage) + 1).forEach((p) => p.bag.forEach((m) => m.forEach((k) => out.add(k))))
-  return [...out]
-}
-
-// ---------------- First-time warning lines ----------------
-
-export type WarnKind = 'gust' | 'overload' | 'charging'
-
-/** The longer "how to answer" sub-line shown the first time each warning appears in a run (attacks are taught by
- * their cast bar line instead). */
+/** The longer "how to answer" line shown the first time each warning appears in a run. `cast` and `skyfall` show in
+ * the tracker during the first cast / the first Skyfall of a run (the cast bar itself names the answer). */
 export const FIRST_TIME: Record<WarnKind, string> = {
   gust: 'FIRST TIME: the wind will shove you sideways. Move inward, away from the edge',
   overload: 'FIRST TIME: the eye is stunned. Jump and land on the glowing runes to stomp them',
-  charging: 'FIRST TIME: this tier is about to burn. Ride a glowing updraft up after the eye'
+  charging: 'FIRST TIME: this tier is about to burn. Ride a glowing updraft up after the eye',
+  cast: 'The cast bar names the attack and what to do',
+  skyfall: 'Lightning strikes every red circle. One lands under your feet: step out, stand between them'
 }
 
 /** The warning's sub-line: the first-time line the first time `kind` shows this run, else the short one. */
@@ -136,29 +72,115 @@ export type CastCtx = {
   orbs: number
   twinSweep: boolean
 }
-/** What the cast bar says: the attack's name and a few words on what to do (colour words match palette.ts). */
-export type CastLine = { name: string; todo: string }
-
+/** What the cast slab says: the attack's name (magenta part) and what to do (violet part). `key`, when set, is
+ * drawn in yellow before `todo` ("F" + "parry or sidestep"). Keep `todo` short: the slab is one line. */
+export type CastLine = { name: string; todo: string; key?: string }
 export function castLine(kind: CastKind, c: CastCtx): CastLine {
-  if (kind === 'bolts') return { name: c.bolts > 1 ? `LIGHTNING x${c.bolts}` : 'LIGHTNING', todo: 'Step off the red disc' }
-  if (kind === 'orb') return { name: c.orbs > 1 ? `STORM ORBS x${c.orbs}` : 'STORM ORB', todo: c.ward ? 'Press F as it hits, or run sideways' : 'Run sideways' }
-  if (kind === 'clap') {
-    if (c.clap === 'tall') return { name: 'TALL THUNDERCLAP', todo: 'DOUBLE jump the violet ring' }
-    if (c.clap === 'double') return { name: 'DOUBLE THUNDERCLAP', todo: 'Jump both rings' }
-    if (c.clap === 'cascade') return { name: 'THUNDER CASCADE', todo: 'Jump every ring' }
-    return { name: 'THUNDERCLAP', todo: 'Jump the cyan ring' }
+  if (kind === 'bolts') return { name: c.bolts > 1 ? `LIGHTNING x${c.bolts}` : 'LIGHTNING', todo: 'STEP OFF THE RED DISC' }
+  if (kind === 'orb') {
+    const name = c.orbs > 1 ? `STORM ORBS x${c.orbs}` : 'STORM ORB'
+    return c.ward ? { name, key: 'F', todo: 'PARRY OR SIDESTEP' } : { name, todo: 'RUN SIDEWAYS' }
   }
-  if (kind === 'sweep') return { name: c.twinSweep ? 'TWIN PRISM SWEEP' : 'PRISM SWEEP', todo: 'Jump the beam, or take cover' }
-  if (kind === 'shards') return { name: 'SHARDLINGS', todo: 'Keep moving' }
-  return { name: 'SKYFALL', todo: 'Step out of every red circle' }
+  if (kind === 'clap') {
+    if (c.clap === 'tall') return { name: 'TALL THUNDERCLAP', todo: 'DOUBLE JUMP THE VIOLET RING' }
+    if (c.clap === 'double') return { name: 'DOUBLE THUNDERCLAP', todo: 'JUMP BOTH RINGS' }
+    if (c.clap === 'cascade') return { name: 'THUNDER CASCADE', todo: 'JUMP EVERY RING' }
+    return { name: 'THUNDERCLAP', todo: 'JUMP THE CYAN RING' }
+  }
+  if (kind === 'sweep') return { name: c.twinSweep ? 'TWIN PRISM SWEEP' : 'PRISM SWEEP', todo: 'JUMP THE BEAM OR HIDE' }
+  if (kind === 'shards') return { name: 'SHARDLINGS', todo: 'KEEP MOVING' }
+  return { name: 'SKYFALL', todo: 'STEP OUT OF THE RED CIRCLES' }
 }
 
 // ---------------- Ability unlocks ----------------
 
-/** The one-line toast when an ability unlocks (keys match tuning AbilityId). */
-export const UNLOCK_TOAST: Record<string, string> = {
-  ward: 'Grounding Ward unlocked — press F as an orb reaches you',
-  lance: 'Beacon Lance unlocked — hold 1, release it at the eye',
-  dash: 'Gale Dash unlocked — press 2 to dash where you look',
-  sunflare: 'Dawnbreak unlocked — press 3 to drop a sun on the eye'
+/** The status line when an ability unlocks (keys match tuning AbilityId). Its slot appears at the same moment. */
+export const UNLOCK_LINE: Record<string, string> = {
+  ward: 'Grounding Ward: press F as an orb reaches you',
+  lance: 'Beacon Lance: hold 1, release it at the eye',
+  dash: 'Gale Dash: press 2 to dash where you look',
+  sunflare: 'Dawnbreak: press 3 to drop a sun on the eye'
+}
+/** The status lines for the tier potions (potions.ts). */
+export const POTION = {
+  drunk: (pct: number) => `Potion: +${pct} % HP`,
+  full: 'Full HP: the potion stays here'
+}
+
+// ---------------- Feedback words ----------------
+
+/** The skill pop over the avatar. */
+export const POP = { dodged: 'DODGED', jumped: 'JUMPED', parry: 'PARRY', stomp: 'STOMP', sheltered: 'SHELTERED' }
+export type PopKind = keyof typeof POP
+/** Boss block text. */
+export const BOSS = {
+  name: 'STORMGLASS SENTINEL',
+  staggered: 'STAGGERED',
+  weakSpot: 'WEAK SPOT',
+  overload: (left: number, mul: number) => `OVERLOAD ${left.toFixed(1)} S  x${mul}`
+}
+/** Short labels: the wisp badge. */
+export const CHIPS = {
+  wisp: (dps: string) => `WISP ${dps}/S`,
+  wispOff: 'WISP OFF',
+  god: 'GOD'
+}
+
+// ---------------- Level-up cards ----------------
+
+export const TRAY = {
+  title: (n: number) => `Level ${n}!`,
+  more: (n: number) => `+${n}`,
+  next: 'NEXT \u00b7 HOLD',
+  take: (s: number) => `TO TAKE \u00b7 ${s} S`
+}
+
+// ---------------- Phase change and other banners ----------------
+
+export const BANNERS = {
+  phase: (n: number) => `PHASE ${n}`,
+  /** One short line per phase under its name (the slab is one line). */
+  phaseSub: ['READ THE CAST, THEN DODGE', 'SWEEPS AND SHARDLINGS JOIN THE FIGHT', 'SKYFALL: STEP OUT OF THE RED CIRCLES', 'EVERYTHING AT ONCE. FINISH IT!'],
+  overload: 'OVERLOAD',
+  overloadSub: (mul: number) => `STOMP THE RUNES: IT TAKES x${mul} DAMAGE`,
+  climbKicker: 'THE STORM CLIMBS',
+  climbSub: (tier: string) => `RIDE THE UPDRAFTS TO THE ${String(tier).toUpperCase()}`,
+  climb: (tier: string) => `The storm climbs: ride the updrafts to the ${tier}`,
+  win: 'SHATTERED',
+  winKicker: 'THE SENTINEL',
+  winSub: 'THE STORM BREAKS APART OVER THE PEAK'
+}
+
+// ---------------- End screen ----------------
+
+export const END = {
+  won: 'THE SENTINEL SHATTERS',
+  lost: 'THE STORM BROKE YOU',
+  wonLine: (left: string, hp: number, max: number) => `Victory with ${left} left and ${hp}/${max} HP`,
+  retry: 'RETRY',
+  back: 'BACK TO START',
+  head: { score: 'Score', time: 'Time on the spire', phase: 'Phase reached', hp: 'Sentinel HP left', level: 'Level reached' },
+  rows: {
+    damage: 'Damage dealt',
+    wisp: 'Wisp hits',
+    crits: 'Crits / weak spots',
+    skill: 'Dodges / parries / stomps',
+    spells: 'Lances (hits) / dashes / suns',
+    shards: 'Shardlings shattered',
+    jumps: 'Sweeps / rings jumped',
+    skyfalls: 'Skyfalls dodged / wash-backs',
+    hits: 'Hits / damage taken',
+    potions: 'Potions drunk',
+    best: 'Best win this session',
+    god: 'God mode'
+  },
+  tips: {
+    time: 'The storm breaks at 0:00. Your wisp is your damage: take wisp talents and keep it in sight of the eye.',
+    wash: 'Ride the updrafts, not the edges. A fall washes you back and costs HP.',
+    parry: 'Press F just as a Storm Orb reaches you. A parry sends it back into the eye.',
+    skyfall: 'Skyfall drops lightning on red circles, one under your feet. Step out of it and stand between them.',
+    sweep: "Jump the prism sweep as the beam reaches you, or get out of the eye's sight.",
+    potion: 'Every tier has one green potion (a green light marks it). Walk over it to heal 35 %.',
+    move: 'Keep moving. Jump the rings, stay off charged stone, stomp the runes in an Overload.'
+  }
 }

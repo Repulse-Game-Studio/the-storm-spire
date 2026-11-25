@@ -1,6 +1,6 @@
 // Fight flow: lobby → fight (4 phases by the Sentinel's HP, each on the next tier up, an Overload before each
 // phase change) → 0:00 (an unblockable Skyfall) → dead | won. Owns the attack scheduler, damage to the Sentinel,
-// the 5:00 clock, the time freeze for the talent picker, wash-backs, run stats, grades, restart and every debug hook.
+// the 5:00 clock, wash-backs, run stats, grades, restart and every debug hook.
 // Every per-frame update of the fight runs from here (the storm, climb, sentinel and adds modules add no systems).
 import { engine, InputModifier } from '@dcl/sdk/ecs'
 import { Color4 } from '@dcl/sdk/math'
@@ -9,7 +9,7 @@ import { aliveShards, clearShardlings, resetAdds, updateAdds } from './adds'
 import { advanceTo, armWashGrace, climb, climbHooks, nearestEntry, readyForAttacks, resetClimb, setTierImmediate, updateClimb } from './climb'
 import { resetCompanion, updateCompanion } from './companion'
 import { resetGuide, updateGuide } from './guide'
-import { floatText, glassBurst, NUM, resetFx } from './fx'
+import { glassBurst, resetFx } from './fx'
 import { deathFx, overloadFx, resetVfx } from './vfx'
 import { CENTER, SPAWN, TERRACE_START, TIER_NAMES, TIER_Y } from '@shared/spire/layout'
 import { clearRunes, onGateEnter, resetLevel, spawnRunes, updateFeetCalibration, updateRunes } from './level'
@@ -29,21 +29,25 @@ import {
 import {
   banner,
   bossFrac,
+  bossHitFeed,
   flash,
   freshCooldowns,
   freshStats,
   freshTalents,
   phaseDef,
+  resetHud,
   run,
   say,
   screen,
   seenWarnings,
+  tickHud,
   warnFor,
   warning
 } from './state'
 import { sfx, stopAllSfx } from './sfx'
 import { attackBusy, attackNames, beginCast, debugCast, debugClap, debugGust, finalSkyfall, resetStorm, stormHooks, updateStorm } from './storm'
 import { openingBag } from '@shared/spire/stormrules'
+import { BANNERS } from '@shared/spire/onboarding'
 import { ClapPattern, GRADES, StormAttack, T } from '@shared/spire/tuning'
 
 const PHASES = T.STORM_PHASES
@@ -107,7 +111,6 @@ export function restart() {
     flow: 'lobby',
     stage: 0,
     timeLeft: T.FIGHT_SECONDS,
-    frozen: false,
     deathReason: '',
     endDelay: 0,
     bossHp: T.BOSS_HP,
@@ -138,7 +141,7 @@ export function restart() {
   screen.bannerT = 0
   screen.fade = 1 // alpha: it fades out over FADE_SECONDS
   screen.titleT = T.TITLE_CARD_SECONDS // the arrival card again
-  screen.toastT = 0
+  resetHud()
   screen.newT = 0
   seenWarnings.clear() // FIRST TIME lines again
   lastTick = 0
@@ -184,7 +187,7 @@ function win() {
   shatterSentinel()
   sfx('shatter')
   deathFx(h, TIER_Y[climb.fightTier])
-  banner('THE SENTINEL SHATTERS', 'The storm breaks apart over the peak.', Color4.create(0.6, 0.95, 1, 1), 3)
+  banner(BANNERS.win, BANNERS.winSub, Color4.create(0.6, 0.95, 1, 1), 3, BANNERS.winKicker)
   void triggerEmote({ predefinedEmote: 'fistpump' }).catch(() => undefined)
   recordGrade(true)
 }
@@ -195,7 +198,7 @@ function setStage(i: number) {
   run.stage = i
   run.stats.phaseReached = Math.max(run.stats.phaseReached, i)
   const P = PHASES[i]
-  banner(`PHASE ${i + 1} · ${P.name.toUpperCase()}`, P.blurb, i >= 2 ? Color4.create(0.75, 0.5, 1, 1) : Color4.create(0.5, 0.85, 1, 1))
+  banner(P.name.toUpperCase(), BANNERS.phaseSub[i] ?? '', Color4.create(0.75, 0.5, 1, 1), T.PHASE_BANNER_SECONDS, BANNERS.phase(i + 1), true)
   setSentinelStage(i)
   // Phase 1 always opens with the same lesson order (T.OPENING_MOVES), the rest shuffled.
   bag = i === 0 ? openingBag(P.bag, T.OPENING_MOVES, Math.random) : []
@@ -203,7 +206,7 @@ function setStage(i: number) {
     grace = T.PHASE_GRACE // starts counting once you arrive (updateScheduler)
     sfx('phase')
     glassBurst(eyePos(), 12, 5)
-    if (!readyForAttacks()) say(`The storm climbs: ride the updrafts to the ${TIER_NAMES[P.tier]}`, T.ARRIVE_LIMIT)
+    if (!readyForAttacks()) say(BANNERS.climb(TIER_NAMES[P.tier]), T.ARRIVE_LIMIT)
   }
 }
 
@@ -229,7 +232,7 @@ function startOverload(toStage: number) {
   sfx('overload')
   overloadFx(eyePos(), TIER_Y[climb.fightTier])
   spawnRunes(climb.fightTier, T.OVERLOAD_RUNES, T.OVERLOAD_SECONDS)
-  banner('THE SENTINEL OVERLOADS!', `Stomp the glowing runes: jump and land on them. It takes x${T.OVERLOAD_DAMAGE_MUL} damage.`, Color4.create(0.6, 0.95, 1, 1), 3)
+  banner(BANNERS.overload, BANNERS.overloadSub(T.OVERLOAD_DAMAGE_MUL), Color4.create(0.6, 0.95, 1, 1), 3)
   warnFor('overload', 'OVERLOAD', 'Free hits! Stomp the glowing runes', T.OVERLOAD_SECONDS, 'gold')
   grantXp(T.OVERLOAD_XP, playerChest())
 }
@@ -264,9 +267,7 @@ export function damageBoss(amount: number, kind: DamageKind, at: V3, crit = fals
   const sentBack = kind === 'parry'
   const big = crit || sentBack || kind === 'stomp' || kind === 'lance' || kind === 'sunflare'
   sentinelHitFx(big)
-  const color = sentBack ? NUM.parry : weak ? NUM.weak : crit ? NUM.crit : NUM.normal
-  const text = weak ? `${dmg} WEAK SPOT` : crit ? `${dmg}!` : `${dmg}`
-  floatText(v3(at.x, at.y + 0.5, at.z), text, color, big ? 5.5 : 4)
+  bossHitFeed(before, weak) // the HP bar chip and the WEAK SPOT pop
   sfx(crit || big ? 'crit' : 'hit')
   if (kind === 'parry') {
     run.stagger = Math.max(run.stagger, T.PARRY_STAGGER)
@@ -349,21 +350,22 @@ function recordGrade(won: boolean) {
 
 function update(dt: number) {
   clock += dt
-  const fdt = run.frozen ? 0 : dt // fight time: stops while the talent picker is open
-  if (screen.flash > 0) screen.flash = Math.max(0, screen.flash - dt)
+  const fdt = dt // fight time: the talent tray no longer stops it (kept separate for the modules that take it)
+  tickHud(dt)
   if (screen.bannerT > 0) screen.bannerT = Math.max(0, screen.bannerT - dt)
   if (screen.fade > 0) screen.fade = Math.max(0, screen.fade - dt / T.FADE_SECONDS)
   if (screen.statusT > 0) screen.statusT -= dt
   if (warning.t > 0) warning.t = Math.max(0, warning.t - fdt)
   if (run.endDelay > 0) run.endDelay = Math.max(0, run.endDelay - dt)
-  // Onboarding timers (real time; the toast waits while the picker covers the screen).
+  // Onboarding timers (real time).
   if (screen.titleT > 0) {
     screen.titleT = Math.max(0, screen.titleT - dt)
     // Walking up the trail dismisses the arrival card early (it fades over its last 0.6 s).
-    if (run.flow === 'lobby' && playerFeet().z > SPAWN.z + T.TITLE_DISMISS_Z) screen.titleT = Math.min(screen.titleT, 0.6)
+    // (Not in its first second: the teleport back to the spawn point is async.)
+    const settled = screen.titleT < T.TITLE_CARD_SECONDS - 1
+    if (run.flow === 'lobby' && settled && playerFeet().z > SPAWN.z + T.TITLE_DISMISS_Z) screen.titleT = Math.min(screen.titleT, 0.6)
   }
   if (screen.newT > 0) screen.newT = Math.max(0, screen.newT - dt)
-  if (screen.toastT > 0 && run.picks.length === 0) screen.toastT = Math.max(0, screen.toastT - dt)
 
   updateFeetCalibration(dt) // first: every height check below uses the feet
   updatePicker(dt)
@@ -371,7 +373,7 @@ function update(dt: number) {
   updateClimb(fdt) // charges, arrival, wash-back (it checks the flow itself)
   updatePlayer(dt, fdt)
   updateCompanion(dt, fdt) // the wisps: follow on real time, fire on fight time
-  updateGuide(dt) // world guidance: gate beam, updraft pillars, STOMP labels
+  updateGuide(dt) // world guidance: gate beam and markers, updraft pillars, stomp and shelter markers
 
   if (run.flow !== 'fight') return
 
@@ -399,7 +401,10 @@ function update(dt: number) {
 export function setupFight() {
   playerHooks.damageBoss = (amount, kind, at, crit, weak) => damageBoss(amount, kind as DamageKind, at, crit, weak)
   playerHooks.die = (reason) => die(reason)
-  playerHooks.canAct = () => run.flow === 'fight' && !run.frozen
+  playerHooks.canAct = () => run.flow === 'fight'
+  playerHooks.endScreen = () => (run.flow === 'dead' || run.flow === 'won') && run.endDelay <= 0
+  playerHooks.retry = retry
+  playerHooks.restart = restart
   stormHooks.parry = (at) => sendBack(T.PARRY_DAMAGE * parryMul(), at)
   climbHooks.washBack = washBack
   onGateEnter(() => startFight())

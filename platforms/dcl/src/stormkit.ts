@@ -50,9 +50,11 @@ export const cast = {
   tele: [] as number[], // each attack's own telegraph length, as planned
   clap: 'single' as ClapPattern,
   name: '',
-  todo: '', // what to do (a few words; a combo joins both with ' · ')
+  key: '', // drawn in yellow before todo (the Ward's F), '' = none
+  todo: '', // what to do (a few words; a combo joins both with ' / ')
   color: Color4.White(),
-  hitsAtStart: 0 // run.stats.hitsTaken when it began: no new hit by the end = a clean dodge
+  hitsAtStart: 0, // run.stats.hitsTaken when it began: no new hit by the end = a clean dodge
+  teach: '' // the tracker's first-time line during this cast ('' = none)
 }
 export const casting = () => cast.state !== 'off'
 

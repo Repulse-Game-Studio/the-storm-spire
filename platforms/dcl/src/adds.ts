@@ -1,13 +1,12 @@
 // Adds: Shardlings (little storm-glass crystals that rise out of the fight tier, chase you and burst).
-// Everything is pooled at startup and moved by our own code (fight
-// time), so the talent picker's time freeze stops them too. Shardlings walk on the pads of the tier they spawned
+// Everything is pooled at startup and moved by our own code on fight time. Shardlings walk on the pads of the tier they spawned
 // on and can't cross a gap: a step that would leave the pads is cancelled.
 // Art: a Shardling is a small crystal model (assets/models/shardling*.glb): blue, white on a hit, red while its
 // fuse burns (lib.look swaps the pre-coloured copies). Healing comes from the potions on the tiers (potions.ts).
 import { Entity, Transform } from '@dcl/sdk/ecs'
 import { Quaternion } from '@dcl/sdk/math'
 import { climb } from './climb'
-import { floatText, glassBurst, glintBurst, NUM, pulse } from './fx'
+import { glassBurst, glintBurst, pulse } from './fx'
 import { PADS } from '@shared/spire/layout'
 import { surfaceAt } from './level'
 import { cylinder, dist2d, hide, Look, look, playerFeet, showLook, v3, V3 } from './lib'
@@ -106,7 +105,6 @@ export function damageShard(s: Shardling, amount: number, crit: boolean): boolea
   s.hp -= amount
   s.flashT = 0.08
   showLook(s.body, 'hit')
-  floatText(v3(s.x, s.y + 1.6, s.z), `${Math.round(amount)}${crit ? '!' : ''}`, crit ? NUM.crit : NUM.normal, crit ? 3.5 : 2.8)
   if (s.hp > 0) return false
   // Shattered.
   const at = shardCenter(s)

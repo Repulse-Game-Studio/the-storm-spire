@@ -75,6 +75,7 @@
     }
   },
   "debug": {
-    "orientationMarkers": false
+    "orientationMarkers": false,
+    "hud": false
   }
 }

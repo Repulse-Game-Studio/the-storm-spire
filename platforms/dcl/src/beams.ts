@@ -8,14 +8,14 @@
 //    The Skyfall attack itself is a lightning storm of red circles: skyfall.ts.
 import { Entity, Transform } from '@dcl/sdk/ecs'
 import { Color4 } from '@dcl/sdk/math'
-import { floatText, glintBurst, NUM } from './fx'
+import { glintBurst } from './fx'
 import { strikeFx } from './vfx'
 import { CENTER, PADS, TIER_Y, tierInnerR, tierOuterR } from '@shared/spire/layout'
 import { after, box, clamp, hide, paint, playerChest, playerFeet, rand, rgb, v3 } from './lib'
 import { randomPointOnTier } from '@shared/spire/rules'
 import { padUnderPlayer, surfaceAt } from './level'
 import { eyePos } from './sentinel'
-import { flash, run, say } from './state'
+import { flash, popSkill, run, say } from './state'
 import { sfx } from './sfx'
 import { alpha, HUE } from './palette'
 import { boltFx, eyeSeesPlayer, fightTier, phase, centrePoint, centrePolar, radialYaw, stormHooks, teleT } from './stormkit'
@@ -203,7 +203,7 @@ function updateSweep(dt: number) {
       stormHooks.hurt(T.SWEEP_DAMAGE, centrePoint(b.deg - sweep.dir * 8, p.r, ty), T.SWEEP_KNOCK, 'The prism sweep cut you down.')
     } else if (padUnderPlayer()?.tier === sweep.tier) {
       if (!low) run.stats.sweepsJumped++
-      floatText(v3(f.x, f.y + 2.4, f.z), low ? 'SHELTERED' : 'JUMPED!', low ? NUM.parry : NUM.heal, 3.5)
+      popSkill(low ? 'sheltered' : 'jumped')
     }
   }
   sweep.traveled += Math.abs(step)

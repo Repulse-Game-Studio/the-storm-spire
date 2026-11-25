@@ -4,17 +4,18 @@
 // The Sentinel is hit as a sphere (EYE_RADIUS × eye.scale, just behind its chest core at eyePos); the core
 // (sentinelHit 'core') is the weak spot.
 //
-// Free inputs (Decentraland reserves WASD, Shift, Space and right mouse). LMB and E are unbound.
-//   F    IA_SECONDARY Grounding Ward (parry)
-//   1    IA_ACTION_3  Beacon Lance (hold to charge, release)    also: talent card 1
-//   2    IA_ACTION_4  Gale Dash                                 also: talent card 2
-//   3    IA_ACTION_5  Dawnbreak                                 also: talent card 3
+// Free inputs (Decentraland reserves WASD, Shift, Space and right mouse). LMB is unbound.
+//   E    IA_PRIMARY   Talent tray: tap = next card, hold = take it. End screen: Retry
+//   F    IA_SECONDARY Grounding Ward (parry). End screen: Back to start
+//   1    IA_ACTION_3  Beacon Lance (hold to charge, release)
+//   2    IA_ACTION_4  Gale Dash
+//   3    IA_ACTION_5  Dawnbreak
 // Healing: the potions on the tiers (potions.ts), drunk by walking over them. Key 4 is unbound.
 import { engine, Entity, InputAction, inputSystem, Physics, PointerEventType, Transform } from '@dcl/sdk/ecs'
 import { Color4, Quaternion, Vector3 } from '@dcl/sdk/math'
 import { addHooks, aliveShards, damageShard, shardCenter, Shardling, shardlings } from './adds'
 import { climb, climbHooks } from './climb'
-import { emberBurst, floatText, glintBurst, NUM, pulse, rise, shardBurst } from './fx'
+import { emberBurst, glintBurst, pulse, rise, shardBurst } from './fx'
 import { BLOCKERS, TIER_Y } from '@shared/spire/layout'
 import { clearRune, Rune, runes, solidAt, surfaceAt } from './level'
 import { segmentBlocked } from '@shared/spire/rules'
@@ -25,13 +26,14 @@ import {
   cdTotal,
   dmgMul,
   grantXp,
+  nextPick,
   pickTalent,
   rollCrit,
   stompMul,
   unlocked,
   wardWindow
 } from './progression'
-import { flash, run, say } from './state'
+import { flash, hud, hurtFeed, healFeed, popSkill, run, say } from './state'
 import { sfx } from './sfx'
 import { AbilityId, T } from '@shared/spire/tuning'
 
@@ -47,7 +49,10 @@ const COL = {
 export const playerHooks = {
   damageBoss: (_amount: number, _kind: string, _at: V3, _crit: boolean, _weak: boolean) => {},
   die: (_reason: string) => {},
-  canAct: () => false
+  canAct: () => false,
+  endScreen: () => false, // the win / death screen is up (E retries, F goes back to start)
+  retry: () => {},
+  restart: () => {}
 }
 
 // ---------------- Aim ----------------
@@ -413,11 +418,12 @@ function updateSun(dt: number) {
 export function heal(amount: number, show: boolean) {
   const h = Math.min(amount, run.maxHp - run.hp)
   if (h <= 0) return
+  const before = run.hp
   run.hp += h
   if (show) {
     const f = playerFeet()
     rise(v3(f.x, f.y + 0.5, f.z), 'heal', 10, 2.5)
-    floatText(v3(f.x, f.y + 2.3, f.z), `+${Math.round(h)}`, NUM.heal, 4)
+    healFeed(before)
     flash(Color4.create(0.2, 1, 0.4, 0.25))
   }
 }
@@ -440,7 +446,6 @@ export function hurtPlayer(amount: number, from: V3 | null, knock: number, reaso
     emberBurst(v3(f.x, f.y + 1, f.z), 5, 1.5)
     if (from && knock > 0) Physics.applyKnockbackToPlayer(v3(from.x, from.y, from.z), knock * tuning.push)
   }
-  floatText(v3(f.x, f.y + 2.1, f.z), `-${dmg}`, NUM.hurt, dot ? 2.6 : 3.6)
   loseHp(dmg, reason)
 }
 
@@ -450,17 +455,16 @@ export function hurtPlayer(amount: number, from: V3 | null, knock: number, reaso
  */
 export function fallDamage(amount: number, reason: string) {
   if (run.flow !== 'fight') return
-  const f = playerFeet()
   const dmg = Math.round(amount)
   flash(Color4.create(1, 0.1, 0.05, 0.45))
   sfx('hurt')
-  floatText(v3(f.x, f.y + 2.1, f.z), `-${dmg}`, NUM.hurt, 3.6)
   loseHp(dmg, reason)
 }
 
 function loseHp(dmg: number, reason: string) {
   const f = playerFeet()
   if (run.god) return
+  if (dmg > 0) hurtFeed(run.hp, dmg)
   run.hp -= dmg
   run.stats.damageTaken += dmg
   if (run.hp <= 0) {
@@ -510,7 +514,7 @@ function stomp(r: Rune) {
   const dmg = T.RUNE_DAMAGE * dmgMul() * stompMul() * (crit ? T.CRIT_MUL : 1)
   // The rune is wired to the eye: the hit lands on the Sentinel.
   playerHooks.damageBoss(dmg, 'stomp', eyePos(), crit, false)
-  floatText(v3(x, y + 2.2, z), 'STOMP!', NUM.crit, 5)
+  popSkill('stomp')
   grantXp(T.RUNE_XP, v3(x, y + 2.8, z))
   flash(Color4.create(1, 0.8, 0.3, 0.25))
   if (run.talents.thunderstep > 0) {
@@ -532,19 +536,33 @@ export function debugStomp() {
 
 // ---------------- Per frame ----------------
 
-/** `dt` real time, `fdt` fight time (0 while frozen). */
-export function updatePlayer(dt: number, fdt: number) {
-  // Talent picker: keys 1/2/3 pick a card; abilities are off.
-  if (run.picks.length > 0) {
-    if (inputSystem.isTriggered(InputAction.IA_ACTION_3, PointerEventType.PET_DOWN)) pickTalent(0)
-    else if (inputSystem.isTriggered(InputAction.IA_ACTION_4, PointerEventType.PET_DOWN)) pickTalent(1)
-    else if (inputSystem.isTriggered(InputAction.IA_ACTION_5, PointerEventType.PET_DOWN)) pickTalent(2)
-    if (run.lanceCharge >= 0) {
-      run.lanceCharge = -1
-      hide(orb)
-    }
+const pressed = (a: InputAction) => inputSystem.isTriggered(a, PointerEventType.PET_DOWN)
+
+/** The talent tray: tap E = next card, hold E for PICK_HOLD_SECONDS = take it. The fight keeps running. */
+function updateTray(dt: number) {
+  if (run.picks.length === 0) {
+    run.pickHold = -1
     return
   }
+  if (pressed(InputAction.IA_PRIMARY)) run.pickHold = 0
+  if (run.pickHold < 0) return
+  if (inputSystem.isPressed(InputAction.IA_PRIMARY)) {
+    run.pickHold += dt
+    if (run.pickHold >= T.PICK_HOLD_SECONDS) pickTalent(run.pickHighlight)
+  } else {
+    nextPick() // released before the hold finished: a tap
+    run.pickHold = -1
+  }
+}
+
+/** `dt` real time, `fdt` fight time. */
+export function updatePlayer(dt: number, fdt: number) {
+  if (playerHooks.endScreen()) {
+    if (pressed(InputAction.IA_PRIMARY)) playerHooks.retry()
+    else if (pressed(InputAction.IA_SECONDARY)) playerHooks.restart()
+    return
+  }
+  updateTray(dt)
 
   for (const id of T.ABILITY_ORDER) if (run.cooldowns[id] > 0) run.cooldowns[id] = Math.max(0, run.cooldowns[id] - fdt)
   if (run.iframes > 0) run.iframes = Math.max(0, run.iframes - fdt)
@@ -576,6 +594,8 @@ export function updatePlayer(dt: number, fdt: number) {
     }
     return
   }
+  // Every key press flashes its slot, even on cooldown, so each press is answered.
+  for (const [a, id] of KEYS) if (pressed(a)) hud.slotFlash[id] = 0.1
   if (inputSystem.isTriggered(InputAction.IA_SECONDARY, PointerEventType.PET_DOWN)) {
     if (ready('ward')) castWard()
     else lockedOrCooling('ward')
@@ -606,6 +626,13 @@ export function updatePlayer(dt: number, fdt: number) {
     else lockedOrCooling('sunflare')
   }
 }
+
+const KEYS: [InputAction, AbilityId][] = [
+  [InputAction.IA_SECONDARY, 'ward'],
+  [InputAction.IA_ACTION_3, 'lance'],
+  [InputAction.IA_ACTION_4, 'dash'],
+  [InputAction.IA_ACTION_5, 'sunflare']
+]
 
 function lockedOrCooling(id: AbilityId) {
   const A = T.ABILITIES[id]

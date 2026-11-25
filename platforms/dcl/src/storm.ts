@@ -2,7 +2,7 @@
 // (replaces Tallow's attacks). Every move starts with a CAST: the boss panel shows a cast bar with the attack's name
 // and a few words on what to do, in the attack's colour (palette.ts), and the boss's core and eyes glow that colour. Each attack's own world
 // telegraph (disc, pillar, ghost beam, white sky) starts during the cast so that it fires the moment the bar is
-// full (stormrules.castPlan). Driven by fight time (`dt` is 0 while the talent picker freezes time); every
+// full (stormrules.castPlan). Driven by fight time; every
 // entity is pooled at setup. A move you come through without being hit gives DODGE_XP.
 //
 //  bolts    red discs fill under your path, red aim beam from the eye → step off the disc, or jump
@@ -18,16 +18,15 @@ import { boltChargeLen, setupBolts, boltsBusy, resetBolts, startBolts, updateBol
 import { beamNames, finalSkyfall, resetBeams, setupBeams, startSweep, sweepBusy, updateBeams } from './beams'
 import { resetSkyfall, setupSkyfall, skyfallBusy, skyfallCharge, startSkyfall, updateSkyfall } from './skyfall'
 import { readyForAttacks } from './climb'
-import { forceGust, gustName, pauseGusts, resetGusts, setupGusts, updateGusts } from './gusts'
+import { forceGust, gustName, resetGusts, setupGusts, updateGusts } from './gusts'
 import { orbBusy, resetOrb, setupOrb, startOrb, updateOrb } from './orb'
 import { clapName, resetRings, ringsBusy, setupRings, startClap, updateRings } from './rings'
-import { floatText, NUM } from './fx'
 import { playerChest, v3 } from './lib'
 import { grantXp } from './progression'
-import { castLine } from '@shared/spire/onboarding'
+import { castLine, FIRST_TIME } from '@shared/spire/onboarding'
 import { castHue } from './palette'
 import { sentinelCast, sentinelCastOff, sentinelFire } from './sentinel'
-import { run, say, warning } from './state'
+import { popSkill, run, say, seenWarnings, warning } from './state'
 import { sfx } from './sfx'
 import { cast, casting, hold, phase, releaseAllHolds, resetStormFx, setupStormFx, stormHooks, teleT } from './stormkit'
 import { castPlan } from '@shared/spire/stormrules'
@@ -90,14 +89,25 @@ export function beginCast(move: StormAttack[], clapPattern?: ClapPattern): boole
     tele,
     clap,
     name: lines.map((l) => l.name).join(' + '),
-    todo: lines.map((l) => l.todo).join(' · '),
+    key: lines.length === 1 ? (lines[0].key ?? '') : '',
+    todo: lines.length === 1 ? lines[0].todo : lines.map((l) => (l.key ? `${l.key} ${l.todo}` : l.todo)).join(' / '),
     color: castHue(kinds[0], kinds[0] === 'clap' && clap === 'tall'),
-    hitsAtStart: run.stats.hitsTaken
+    hitsAtStart: run.stats.hitsTaken,
+    teach: firstTimeLine(kinds)
   })
   hold('cast', true) // the eye holds still (and its core is a weak spot) while it casts
   sentinelCast(kinds[0], cast.color) // core + eyes glow the colour; windup_<kind>, then charge_<kind> (a combo: the first kind's clips)
   sfx('charge')
   return true
+}
+
+/** The tracker's first-time line for this cast: the first cast of a run, then the first Skyfall. */
+function firstTimeLine(kinds: StormAttack[]): string {
+  const kind = !seenWarnings.has('cast') ? 'cast' : kinds.includes('skyfall') && !seenWarnings.has('skyfall') ? 'skyfall' : ''
+  if (!kind) return ''
+  seenWarnings.add(kind)
+  if (kind === 'cast' && kinds.includes('skyfall')) seenWarnings.add('skyfall')
+  return FIRST_TIME[kind]
 }
 
 function fire(kind: StormAttack, tele: number) {
@@ -140,9 +150,8 @@ function updateCast(dt: number) {
   // Came through it without a hit: a little XP (Shardlings alone don't count: they haven't attacked yet).
   if (run.flow === 'fight' && run.stats.hitsTaken === cast.hitsAtStart && cast.kinds.some((k) => k !== 'shards')) {
     run.stats.dodges++
-    const c = playerChest()
-    floatText(v3(c.x, c.y + 1.6, c.z), 'DODGED', NUM.heal, 3.2)
-    grantXp(T.DODGE_XP, c)
+    popSkill('dodged')
+    grantXp(T.DODGE_XP, playerChest())
   }
 }
 
@@ -204,12 +213,9 @@ export function resetStorm() {
   releaseAllHolds()
 }
 
-/** Fight time: `dt` is 0 while the talent picker freezes time (only a blowing gust needs to know). */
+/** Fight time. */
 export function updateStorm(dt: number, clock: number) {
-  if (dt <= 0) {
-    pauseGusts()
-    return
-  }
+  if (dt <= 0) return
   updateCast(dt)
   updateBolts(dt, clock)
   updateOrb(dt, clock)

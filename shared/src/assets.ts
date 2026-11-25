@@ -24,6 +24,14 @@ export const Assets = {
    * sets are FX_TEXTURES and FX_SETS in src/spire/fx.ts).
    */
   fx: (set: string, name: string) => `textures/fx/${set}/${name}.png`,
+  /** A HUD image by name (assets/ui, drawn by tools/make-hud.mjs). */
+  ui: (name: string) => `ui/${name}.png`,
+  fonts: {
+    /** Archivo Black Italic (SIL OFL): names, numbers, slabs. */
+    archivo: 'fonts/Archivo-BlackItalic.ttf',
+    /** Anton (SIL OFL): the lobby title, the level-up heading, the tape. */
+    anton: 'fonts/Anton-Regular.ttf'
+  },
   textures: {
     floor: 'textures/floor.png'
   },
