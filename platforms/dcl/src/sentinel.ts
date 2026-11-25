@@ -1,130 +1,119 @@
-// The Sentinel: a crystal eye that hovers over the open centre of the arena. Iris and pupil turn to face you, a
-// crown of shards orbits it and breaks off as its HP falls (75 / 50 / 25 %), it swells while an attack charges,
-// pops and flashes on a hit, recolours per phase, dims and sinks during Overload and shatters when beaten.
+// The Sentinel, shown as the Tempest Titan: a storm giant of slate plates with a glowing chest core, hovering over the
+// open centre of the arena. It turns (yaw only) to face you, plays a clip for everything it does, recolours its glow
+// and breaks apart when beaten.
 //
-// Movement: it never leaves CENTER horizontally. It hovers at TIER_Y[tier] + EYE_ABOVE and only moves up and
+// Model: assets/models/tempest_titan.glb (one GltfContainer). Its origin is the chest core; how it's scaled, which clips
+// and glow nodes it has and the colour plan are in shared/src/spire/look.ts; the model <-> game contract is
+// docs/concepts/boss/tempest-titan/CONTRACT.md. All body motion is in the clips: the game only moves, turns and scales
+// the root entity, and recolours the glow nodes with GltfNodeModifiers.
+//
+// Movement: it never leaves CENTER horizontally. Its core hovers at TIER_Y[tier] + EYE_ABOVE and only moves up and
 // down: riseToTier() when a new phase starts, setOverload() sinks it to TIER_Y[tier] + OVERLOAD_HOVER and back.
-// While `hold` is true (an attack charging) the height glide pauses; it always turns to face the target.
+// While `hold` is true (an attack charging) the height glide pauses.
 //
-// Crown shards read HP from `run.bossHp / T.BOSS_HP` (state.ts) each frame, so no call order matters.
+// Clips (a small state machine, timed on fight time):
+//   idle (idle_enraged in phase 4)
+//   a cast: windup_<k> (0.6 s) -> charge_<k> (loops until the cast bar fills) -> fire_<k> -> idle
+//           (storm.ts: sentinelCast at the start, sentinelFire when the bar fills; a two-kind move uses the first kind)
+//   a big hit while idle: hit -> idle
+//   Overload: overload_in -> overload (loops) -> overload_out -> idle
+//   beaten: death, then it shrinks away
+// A clip the GLB doesn't have yet (shared/src/spire/titanglb.ts lists what it has) plays idle instead; the timing runs
+// as if it were there.
 //
-// Art: the body is a faceted storm-crystal diamond with smaller crystals growing out of its underside, and the crown
-// is six crystal prisms (CC0 Quaternius, built into assets/models by tools/make-models.mjs). GLB colours can't be changed at runtime, so each piece carries one
-// pre-coloured copy per look (phase s0-s3, hit, dim) and shows one (lib.look). The iris and pupil stay primitives so
-// the cast glow (any attack colour) still works.
-import { EasingFunction, engine, Entity, Transform, Tween } from '@dcl/sdk/ecs'
-import { Color4, Quaternion } from '@dcl/sdk/math'
+// Glow (GltfNodeModifiers on the glow nodes, emissive PBR): core + eyes take the attack colour while casting (palette.ts
+// castHue) and are white-hot in phase 4; the seams take the phase colour, white on a hit flash; seams and eyes dim
+// during the Overload. In phase 1 at rest there are no modifiers at all: the model shows its own baked cyan, which is
+// also what a client without GltfNodeModifiers shows all the time.
+//
+// Hit volume: the weak spot is the core itself (corePos = eyePos). The body sphere (T.EYE_RADIUS) sits TITAN.bodyBack
+// behind it, so rules.eyeHit's weak-spot zone (T.EYE_CORE_RADIUS) lands right on the core.
+import { Animator, EasingFunction, engine, Entity, GltfContainer, GltfNodeModifiers, Transform, Tween } from '@dcl/sdk/ecs'
+import { Color3, Color4, Quaternion } from '@dcl/sdk/math'
+import type { EntityId } from '@shared'
+import { Assets } from '@shared'
 import { CENTER, TIER_Y } from '@shared/spire/layout'
-import { lerp, Look, look, lookAt, paint, place, rgb, showLook, sphere, v3, V3 } from './lib'
-import { crownWant, eyeCoreOffset, eyeHit } from '@shared/spire/rules'
-import { bossFrac } from './state'
-import { SENTINEL, SENTINEL_LOOKS } from '@shared/spire/look'
+import { eyeHit } from '@shared/spire/rules'
+import { Glow, GlowSlot, TITAN, TITAN_CLIPS, TITAN_GLOW, TITAN_GLOWS, TITAN_PHASE_SEAMS, TitanClip, TitanKind } from '@shared/spire/look'
+import { TITAN_GLB } from '@shared/spire/titanglb'
+import type { StormAttack } from '@shared/spire/tuning'
 import { T } from '@shared/spire/tuning'
+import { dclPlatform } from './adapter'
+import { lerp, place, rgb, v3, V3, wrapDeg, yawTo } from './lib'
+import { ASSET_ROOT } from './paths'
+import { auraHue, chargeFire, chargeFx, chargeOff, followCore } from './vfx'
 
-// Per-phase colours: the GLB copies are built in the same colours (tools/models.recipes.mjs STAGES); the HUD uses these.
+// Per-phase HUD colours (ui.tsx HP bar); the seams glow in the matching hues (look.ts TITAN_PHASE_SEAMS).
 const STAGE_COLORS = [rgb(0.45, 0.75, 1, 0.85), rgb(0.35, 0.55, 1, 0.85), rgb(0.6, 0.4, 1, 0.85), rgb(1, 0.35, 0.45, 0.85)]
-const IRIS = rgb(0.1, 0.15, 0.4)
-const PUPIL = rgb(0.02, 0.02, 0.08)
-// How the pieces fit together is shared (shared/src/spire/look.ts) so the web build assembles it the same way.
-const LOOKS = [...SENTINEL_LOOKS]
-const BODY_SIZE = SENTINEL.bodySize
-const CROWN_N = SENTINEL.crownN
-const SHARDS_PER_STEP = 2 // shards lost at each of 75 / 50 / 25 % HP (all six gone by 25 %)
-const CROWN_SCALE = v3(SENTINEL.crownScale, SENTINEL.crownScale, SENTINEL.crownScale)
-const CROWN_SPIN = 40 // deg/s
-const POP_SECONDS = 0.35
-const POP_SCALE = 1.25
-const SWELL = 0.15 // body swell while an attack charges
-const SWELL_RATE = 4 // per second
+const LAST_STAGE = T.STORM_PHASES.length - 1
+const POP_SECONDS = 0.3
+const POP_SCALE = 1.04 // a small scale pop on a big hit (the hit clip does the real recoil); no swell while casting
 const FLASH_SMALL = T.BOSS_FLASH_SECONDS * 2.5
 const FLASH_BIG = 0.3
 
 export const eye = {
-  pos: v3(0, 0, 0) as V3,
+  pos: v3(0, 0, 0) as V3, // the chest core (the model's origin)
   stage: 0,
   tier: 0,
   dead: false,
-  scale: 1, // body scale factor (swell * pop)
+  scale: 1, // the hit volume's scale factor (the hit pop); the model itself is TITAN.scale × this
   hold: false,
   overload: false,
   flash: 0 // seconds of white flash left
 }
 
 let root: Entity
-let body: Look
-const roots: Look[] = []
-let iris: Entity
-let crownRoot: Entity
-const crown: Look[] = []
-const crownPos: V3[] = []
-const gone: boolean[] = []
-
-let facing: V3 = v3(0, 0, 1)
-let swell = 0
+let facing: V3 = v3(0, 0, -1)
+let yawDeg = 180
 let popT = 0
 let yCur = TIER_Y[0] + T.EYE_ABOVE
 let yFrom = yCur
 let yTo = yCur
 let yT = 1
-let spin = 0
-let colourKey = ''
+let castColor: Color4 | null = null
+let glowKey = ''
 const targetY = () => TIER_Y[eye.tier] + (eye.overload ? T.OVERLOAD_HOVER : T.EYE_ABOVE)
 const smooth = (k: number) => k * k * (3 - 2 * k)
+// The Platform adapter does the clip crossfades (Animator has none); it takes the entity as an opaque id.
+const rootId = () => root as unknown as EntityId
 
 export function setupSentinel() {
   root = engine.addEntity()
-  place(root, v3(0, 0, 0), v3(1, 1, 1))
-  const d = T.EYE_RADIUS * 2
-  const b = d * BODY_SIZE
-  body = look('sentinel', LOOKS, v3(0, 0, 0), v3(b, b, b), { parent: root })
-  for (const [x, y, z, k, roll] of SENTINEL.cluster) {
-    roots.push(look('sentinel_cluster', LOOKS, v3(x, y, z), v3(k, k, k), { parent: body.root, rotation: Quaternion.fromEulerDegrees(0, 0, roll) }))
-  }
-  const [ix, iy, iz] = SENTINEL.iris
-  iris = sphere(v3(0, 0, d * SENTINEL.irisZ), v3(d * ix, d * iy, d * iz), IRIS, { parent: root })
-  sphere(v3(0, 0, d * SENTINEL.pupilZ), v3(T.EYE_CORE_RADIUS * 1.2, T.EYE_CORE_RADIUS * 1.2, d * 0.1), PUPIL, { parent: root })
-  crownRoot = engine.addEntity()
-  place(crownRoot, v3(0, 0, 0), v3(1, 1, 1), root)
-  for (let i = 0; i < CROWN_N; i++) {
-    const a = (i / CROWN_N) * Math.PI * 2
-    crownPos.push(v3(Math.cos(a) * d * SENTINEL.crownRadius, Math.sin(a) * d * SENTINEL.crownRadius, -d * SENTINEL.crownBack))
-    gone.push(false)
-    crown.push(look('crown', LOOKS, crownPos[i], CROWN_SCALE, { parent: crownRoot, rotation: Quaternion.fromEulerDegrees(0, 0, (a * 180) / Math.PI - 90) }))
-  }
+  place(root, v3(CENTER.x, yCur, CENTER.z), v3(TITAN.scale, TITAN.scale, TITAN.scale))
+  GltfContainer.create(root, { src: ASSET_ROOT + Assets.model(TITAN.model), visibleMeshesCollisionMask: 0, invisibleMeshesCollisionMask: 0 })
+  // No playing states: the client doesn't auto-play a clip; resetSentinel starts idle.
+  Animator.create(root, { states: [] })
   resetSentinel()
 }
 
 export function resetSentinel() {
   Tween.deleteFrom(root)
-  for (const c of crown) Tween.deleteFrom(c.root)
   Object.assign(eye, { stage: 0, tier: 0, dead: false, scale: 1, hold: false, overload: false, flash: 0 })
-  swell = 0
   popT = 0
   yCur = yFrom = yTo = TIER_Y[0] + T.EYE_ABOVE
   yT = 1
-  spin = 0
-  facing = v3(0, 0, 1)
-  colourKey = ''
-  crown.forEach((c, i) => {
-    gone[i] = false
-    const t = Transform.getMutable(c.root)
-    t.position = v3(crownPos[i].x, crownPos[i].y, crownPos[i].z)
-    t.scale = v3(CROWN_SCALE.x, CROWN_SCALE.y, CROWN_SCALE.z)
-  })
+  castColor = null
   eye.pos = v3(CENTER.x, yCur, CENTER.z)
+  // Face south (the base camp and the gate) until it first sees you, so sentinelHit() is right from the start.
+  yawDeg = 180
+  facing = v3(0, 0, -1)
   const t = Transform.getMutable(root)
   t.position = v3(eye.pos.x, eye.pos.y, eye.pos.z)
-  t.scale = v3(1, 1, 1)
-  // Face south (the base camp and the gate) until it first sees you, so corePos() / sentinelHit() are right.
-  facing = v3(0, 0, -1)
-  t.rotation = lookAt(eye.pos, v3(eye.pos.x, eye.pos.y, eye.pos.z - 1))
-  applyColour()
+  t.rotation = Quaternion.fromEulerDegrees(0, yawDeg, 0)
+  t.scale = v3(TITAN.scale, TITAN.scale, TITAN.scale)
+  followCore(eye.pos)
+  anim.clip = ''
+  play('idle', 'idle')
+  glowKey = ''
+  syncGlow()
 }
 
-/** Recolour per phase. */
+/** A new phase: its seam colour, and idle_enraged in the last one. */
 export function setSentinelStage(i: number) {
   eye.stage = i
-  applyColour()
+  auraHue(i)
+  if (anim.mode === 'idle') play('idle', idleClip())
+  syncGlow()
 }
 
 /** Glide straight up (over CENTER) to the fight height of tier `t` over EYE_RISE_SECONDS. */
@@ -133,24 +122,49 @@ export function riseToTier(t: number) {
   retarget()
 }
 
-/** While the eye casts, its iris glows in the attack's colour (palette.ts castHue); null = back to dark. */
-export function setCastGlow(c: Color4 | null) {
-  if (!iris) return
-  if (c) paint(iris, c, true, 3)
-  else paint(iris, IRIS)
+/**
+ * A cast begins (storm.ts beginCast): `kind` is the move's first attack, `color` its colour (palette.ts castHue).
+ * Core and eyes glow that colour and it plays windup_<kind>, then charge_<kind>.
+ */
+export function sentinelCast(kind: StormAttack, color: Color4) {
+  castColor = color
+  syncGlow()
+  if (eye.dead || isOverloadMode()) return
+  chargeFx(color)
+  anim.kind = kind
+  play('windup', `windup_${kind}`)
 }
 
-/** Set by every attack while it charges: the eye stops any height glide (and swells) until released. */
+/** The cast bar is full: the attack fires (fire_<kind>), and the glow goes back to rest. */
+export function sentinelFire() {
+  castColor = null
+  syncGlow()
+  chargeFire()
+  if (anim.mode === 'windup' || anim.mode === 'charge') play('fire', `fire_${anim.kind}`)
+}
+
+/** The cast was dropped (a reset, an Overload): back to rest, no fire. */
+export function sentinelCastOff() {
+  castColor = null
+  syncGlow()
+  chargeOff()
+  if (anim.mode === 'windup' || anim.mode === 'charge') play('idle', idleClip())
+}
+
+/** Set by every attack while it charges: the boss stops any height glide until released. */
 export function holdStill(on: boolean) {
   eye.hold = on
 }
 
-/** Overload: dim, sink (over CENTER) to TIER_Y + OVERLOAD_HOVER; rise back when off. */
+/** Overload: dim, slump and sink (over CENTER) to TIER_Y + OVERLOAD_HOVER; recover and rise back when off. */
 export function setOverload(on: boolean) {
   if (eye.overload === on) return
   eye.overload = on
   retarget()
-  applyColour()
+  syncGlow()
+  if (eye.dead) return
+  if (on) play('overload_in', 'overload_in')
+  else if (isOverloadMode()) play('overload_out', 'overload_out')
 }
 
 function retarget() {
@@ -159,120 +173,164 @@ function retarget() {
   yT = 0
 }
 
-/** White flash and a scale pop; crown shards break off in updateSentinel as HP crosses 75 / 50 / 25 %. */
+/** White seams (and a small pop); a big hit while it idles also plays the hit recoil. */
 export function sentinelHitFx(big: boolean) {
   eye.flash = big ? FLASH_BIG : FLASH_SMALL
-  popT = big ? POP_SECONDS : POP_SECONDS * 0.5
-  applyColour()
+  if (big) popT = POP_SECONDS
+  syncGlow()
+  if (big && anim.mode === 'idle') play('hit', 'hit')
 }
 
-/** Win animation: the shards fly off and the eye swells, then collapses to nothing. */
+/** Beaten: everything flashes white, it plays its death clip, then shrinks away. */
 export function shatterSentinel() {
   eye.dead = true
   eye.hold = false
   eye.flash = 0
   eye.overload = false
-  colourKey = ''
-  showBody('hit')
-  for (let i = 0; i < CROWN_N; i++) breakShard(i, 1.8)
-  Tween.setScale(root, v3(1, 1, 1), v3(0.01, 0.01, 0.01), 1400, EasingFunction.EF_EASEINQUAD)
+  castColor = null
+  syncGlow()
+  play('death', 'death')
 }
 
 export const eyePos = (): V3 => v3(eye.pos.x, eye.pos.y, eye.pos.z)
 
-/** The pupil is the weak spot only while the eye charges an attack or is overloaded (Ruling L). */
+/** The core is the weak spot only while the boss charges an attack or is overloaded (Ruling L). */
 export const coreActive = () => !eye.dead && (eye.hold || eye.overload)
 
-/** Centre of the pupil zone: inside the glass, on the side facing the player, scaled with the eye. */
-export function corePos(): V3 {
-  const k = eyeCoreOffset(T.EYE_RADIUS * eye.scale, T.EYE_CORE_RADIUS * eye.scale)
-  return v3(eye.pos.x + facing.x * k, eye.pos.y + facing.y * k, eye.pos.z + facing.z * k)
-}
+/** The weak spot: the chest core, the model's origin. */
+export const corePos = (): V3 => eyePos()
 
 /**
- * Did a projectile step `from` -> `to` hit the eye? 'core' = through the pupil while it is exposed (always crits),
- * 'body' = the glass. See rules.eyeHit.
+ * Did a projectile step `from` -> `to` hit the boss? 'core' = through the chest core while it is exposed (always
+ * crits), 'body' = the body sphere around the chest. See rules.eyeHit.
  */
 export function sentinelHit(from: V3, to: V3): 'none' | 'body' | 'core' {
   if (eye.dead) return 'none'
-  return eyeHit(from, to, eye.pos, facing, T.EYE_RADIUS * eye.scale, T.EYE_CORE_RADIUS * eye.scale, coreActive())
+  const k = TITAN.bodyBack * eye.scale
+  const c = v3(eye.pos.x - facing.x * k, eye.pos.y, eye.pos.z - facing.z * k)
+  return eyeHit(from, to, c, facing, T.EYE_RADIUS * eye.scale, T.EYE_CORE_RADIUS * eye.scale, coreActive())
 }
 
 export const sentinelColor = (): Color4 => STAGE_COLORS[Math.min(eye.stage, STAGE_COLORS.length - 1)]
 
-function applyColour() {
-  const stage = `s${Math.min(eye.stage, STAGE_COLORS.length - 1)}`
-  const key = eye.flash > 0 ? 'hit' : eye.overload ? 'dim' : stage
-  if (key === colourKey) return
-  colourKey = key
-  showBody(key)
-  // The crown keeps the phase colour through a hit flash (as before); it dims with the body.
-  const shard = key === 'dim' ? 'dim' : stage
-  crown.forEach((c, i) => {
-    if (!gone[i]) showLook(c, shard)
-  })
+// ---------------- Clips ----------------
+
+type Mode = 'idle' | 'windup' | 'charge' | 'fire' | 'hit' | 'overload_in' | 'overload' | 'overload_out' | 'death'
+const anim = { mode: 'idle' as Mode, kind: 'bolts' as TitanKind, t: 0, len: Infinity, clip: '' }
+
+const hasClip = (c: string) => TITAN_GLB.clips[c] !== undefined
+/** A one-shot's length: the GLB's own, or the contract's while the GLB lacks the clip. Loops never end by themselves. */
+const clipSeconds = (c: TitanClip) => (TITAN_CLIPS[c].loop ? Infinity : (TITAN_GLB.clips[c] ?? TITAN_CLIPS[c].seconds))
+const idleClip = (): TitanClip => (eye.stage >= LAST_STAGE && hasClip('idle_enraged') ? 'idle_enraged' : 'idle')
+const isOverloadMode = () => anim.mode === 'overload_in' || anim.mode === 'overload' || anim.mode === 'overload_out'
+
+function play(mode: Mode, clip: TitanClip) {
+  anim.mode = mode
+  anim.t = 0
+  anim.len = clipSeconds(clip)
+  const c = hasClip(clip) ? clip : idleClip()
+  if (!hasClip(c)) return
+  // Don't restart a loop that is already playing (a missing clip falling back to the idle that is on).
+  if (c === anim.clip && TITAN_CLIPS[c].loop) return
+  anim.clip = c
+  dclPlatform.playAnimation(rootId(), c, { loop: TITAN_CLIPS[c].loop, fadeSeconds: TITAN.fadeSeconds })
 }
 
-function showBody(key: string) {
-  showLook(body, key)
-  for (const r of roots) showLook(r, key)
-}
-
-function breakShard(i: number, dist = 1) {
-  if (gone[i]) return
-  gone[i] = true
-  const p = crownPos[i]
-  const l = Math.hypot(p.x, p.y) || 1
-  Tween.setMove(crown[i].root, v3(p.x, p.y, p.z), v3(p.x + (p.x / l) * 4 * dist, p.y + (p.y / l) * 4 * dist - 2, p.z - 2), 700)
-  Tween.setScale(crown[i].root, v3(CROWN_SCALE.x, CROWN_SCALE.y, CROWN_SCALE.z), v3(0, 0, 0), 700, EasingFunction.EF_EASEINQUAD)
-}
-
-/** Shards that should still be on: 6 above 75 %, 4 below, 2 below 50 %, 0 below 25 %. */
-function syncCrown() {
-  const want = crownWant(bossFrac(), CROWN_N, SHARDS_PER_STEP)
-  let have = gone.filter((g) => !g).length
-  for (let i = CROWN_N - 1; i >= 0 && have > want; i--) {
-    if (!gone[i]) {
-      breakShard(i)
-      have--
+function updateClips(dt: number) {
+  anim.t += dt
+  if (anim.mode === 'death') {
+    const shrinkAt = anim.len - TITAN.deathShrinkSeconds
+    if (anim.t - dt < shrinkAt && anim.t >= shrinkAt) {
+      const s = TITAN.scale
+      Tween.setScale(root, v3(s, s, s), v3(0.001, 0.001, 0.001), TITAN.deathShrinkSeconds * 1000, EasingFunction.EF_EASEINQUAD)
     }
+    return
   }
+  if (anim.t < anim.len) return
+  if (anim.mode === 'windup') play('charge', `charge_${anim.kind}`)
+  else if (anim.mode === 'overload_in') play('overload', 'overload')
+  else play('idle', idleClip()) // fire, hit, overload_out
 }
+
+// ---------------- Glow ----------------
+
+const castGlow = (slot: GlowSlot): Glow | null =>
+  castColor ? { color: [castColor.r, castColor.g, castColor.b], intensity: slot === 'core' ? TITAN_GLOWS.castCore : TITAN_GLOWS.castEyes } : null
+
+/** What each glow slot shows now; null = the model's own baked material. */
+function glowFor(slot: GlowSlot): Glow | null {
+  if (eye.dead) return TITAN_GLOWS.death
+  if (slot === 'seams') {
+    if (eye.flash > 0) return TITAN_GLOWS.hit
+    if (eye.overload) return TITAN_GLOWS.dim
+    return TITAN_PHASE_SEAMS[Math.min(eye.stage, TITAN_PHASE_SEAMS.length - 1)]
+  }
+  const cast = castGlow(slot)
+  if (cast) return cast
+  if (slot === 'eyes' && eye.overload) return TITAN_GLOWS.dim
+  return eye.stage >= LAST_STAGE ? TITAN_GLOWS.enraged : null
+}
+
+/** Write GltfNodeModifiers for the glow nodes the GLB has, only when the look changes; none at all = the baked look. */
+function syncGlow() {
+  if (!root) return
+  const want = { core: glowFor('core'), eyes: glowFor('eyes'), seams: glowFor('seams') }
+  const key = JSON.stringify(want)
+  if (key === glowKey) return
+  glowKey = key
+  const modifiers = TITAN_GLOW.filter((g) => want[g.slot] && TITAN_GLB.paths.includes(g.path)).map((g) => {
+    const { color, intensity } = want[g.slot]!
+    const [r, gr, b] = color
+    return {
+      path: g.path,
+      material: {
+        material: {
+          $case: 'pbr' as const,
+          pbr: { albedoColor: Color4.create(r, gr, b, 1), emissiveColor: Color3.create(r, gr, b), emissiveIntensity: intensity, metallic: 0, roughness: 0.4 }
+        }
+      }
+    }
+  })
+  if (modifiers.length) GltfNodeModifiers.createOrReplace(root, { modifiers })
+  else GltfNodeModifiers.deleteFrom(root)
+}
+
+// ---------------- Per frame ----------------
 
 /** Per frame (fight dt). `target` is the player's chest, or null to keep the last facing. */
 export function updateSentinel(dt: number, target: V3 | null) {
-  if (eye.dead || !root) return
+  if (!root) return
+  updateClips(dt)
+  if (eye.dead) return
 
-  // Up and down only: the eye never leaves CENTER.
+  // Up and down only: the core never leaves CENTER.
   if (!eye.hold && yT < 1) {
     yT = Math.min(1, yT + dt / T.EYE_RISE_SECONDS)
     yCur = lerp(yFrom, yTo, smooth(yT))
   }
-  const p = v3(CENTER.x, yCur, CENTER.z)
-  eye.pos = v3(p.x, p.y, p.z)
+  eye.pos = v3(CENTER.x, yCur, CENTER.z)
+  followCore(eye.pos)
 
-  const t = Transform.getMutable(root)
-  t.position = v3(p.x, p.y, p.z)
-  if (target) {
-    t.rotation = lookAt(eye.pos, target)
-    const dx = target.x - p.x, dy = target.y - p.y, dz = target.z - p.z
-    const l = Math.hypot(dx, dy, dz) || 1
-    facing = v3(dx / l, dy / l, dz / l)
+  // Turn toward the player about the vertical axis through the core (a giant doesn't pitch over), at a giant's pace.
+  if (target && (target.x !== eye.pos.x || target.z !== eye.pos.z)) {
+    const d = wrapDeg(yawTo(eye.pos, target) - yawDeg)
+    const step = TITAN.turnDegPerSec * dt
+    yawDeg = wrapDeg(yawDeg + Math.max(-step, Math.min(step, d)))
   }
+  const a = (yawDeg * Math.PI) / 180
+  facing = v3(Math.sin(a), 0, Math.cos(a))
 
-  // Swell while an attack charges, pop on a hit.
-  swell = lerp(swell, eye.hold ? 1 : 0, Math.min(1, dt * SWELL_RATE))
+  // A small pop on a big hit (the hit volume pops with it).
   if (popT > 0) popT = Math.max(0, popT - dt)
-  eye.scale = (1 + SWELL * swell) * (1 + (POP_SCALE - 1) * (popT / POP_SECONDS))
-  const d = T.EYE_RADIUS * 2 * eye.scale * BODY_SIZE
-  Transform.getMutable(body.root).scale = v3(d, d, d)
+  eye.scale = 1 + (POP_SCALE - 1) * (popT / POP_SECONDS)
+  const s = TITAN.scale * eye.scale
+  const t = Transform.getMutable(root)
+  t.position = v3(eye.pos.x, eye.pos.y, eye.pos.z)
+  t.rotation = Quaternion.fromEulerDegrees(0, yawDeg, 0)
+  t.scale = v3(s, s, s)
 
   if (eye.flash > 0) {
     eye.flash = Math.max(0, eye.flash - dt)
-    if (eye.flash === 0) applyColour()
+    if (eye.flash === 0) syncGlow()
   }
-
-  spin = (spin + CROWN_SPIN * dt) % 360
-  Transform.getMutable(crownRoot).rotation = Quaternion.fromEulerDegrees(0, 0, spin)
-  syncCrown()
 }

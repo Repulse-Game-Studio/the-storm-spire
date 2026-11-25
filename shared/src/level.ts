@@ -8,7 +8,7 @@ import { CENTER, PADS, SCENE_SIZE, SHELTERS, TIER_Y, VENTS } from './spire/layou
 import type { ArenaBox } from './spire/arena'
 import { padBoxes, shelterParts } from './spire/arena'
 import { buildDecor } from './spire/decor'
-import { SENTINEL } from './spire/look'
+import { TITAN } from './spire/look'
 import { T } from './spire/tuning'
 
 /**
@@ -18,7 +18,7 @@ import { T } from './spire/tuning'
  *
  * What's here: ground, every pad, the shelters (roof + trim visible, pillars and walls as hidden colliders under
  * their models), the vents (unlit, except the base-camp one), every decoration, the turning cloud ring and the
- * Sentinel in its phase-1 look over the Terrace. Not here yet: the fight (attacks, adds, climbing, HUD).
+ * Sentinel (the Tempest Titan, playing its idle clip) over the Terrace. Not here yet: the fight (attacks, adds, climbing, HUD).
  */
 
 const COLORS: Record<string, HexColor> = {
@@ -27,9 +27,7 @@ const COLORS: Record<string, HexColor> = {
   stoneDark: '#2b3342',
   trim: '#5a7399',
   ventOff: '#334252',
-  ventOn: '#33ffb3',
-  iris: '#1a2666',
-  pupil: '#050514'
+  ventOn: '#33ffb3'
 }
 const CLOUD_SPIN = 1.2 // deg/s, the same as the Decentraland build
 
@@ -85,35 +83,19 @@ export function buildLevel(p: Platform) {
   if (World.debug.orientationMarkers) buildOrientationMarkers(p)
 }
 
-/** The Sentinel in its phase-1 look, hovering over the Terrace and facing the base camp (south). */
+/**
+ * The Sentinel: the Tempest Titan with its core where the eye hovers over the Terrace, facing the base camp (south), in
+ * its baked phase-1 look (the web build has no glow recolouring yet), playing its idle loop.
+ */
 function buildSentinel(p: Platform): EntityId {
-  const d = T.EYE_RADIUS * 2
-  const root = p.spawnEmpty({ position: vec3(CENTER.x, TIER_Y[0] + T.EYE_ABOVE, CENTER.z), rotation: quatFromEulerDeg(0, 180, 0) })
-  const b = d * SENTINEL.bodySize
-  const body = p.spawnEmpty({ scale: vec3(b, b, b), parent: root })
-  p.spawnModel(Assets.model('sentinel_s0'), { parent: body }, { collider: false })
-  for (const [x, y, z, k, roll] of SENTINEL.cluster) {
-    p.spawnModel(Assets.model('sentinel_cluster_s0'), { position: vec3(x, y, z), rotation: quatFromEulerDeg(0, 0, roll), scale: vec3(k, k, k), parent: body }, { collider: false })
-  }
-  const [ix, iy, iz] = SENTINEL.iris
-  p.spawnPrimitive('sphere', { position: vec3(0, 0, d * SENTINEL.irisZ), scale: vec3(d * ix, d * iy, d * iz), parent: root }, { color: COLORS.iris }, { collider: false })
-  const pr = T.EYE_CORE_RADIUS * 1.2
-  p.spawnPrimitive('sphere', { position: vec3(0, 0, d * SENTINEL.pupilZ), scale: vec3(pr, pr, d * 0.1), parent: root }, { color: COLORS.pupil }, { collider: false })
-  const c = SENTINEL.crownScale
-  for (let i = 0; i < SENTINEL.crownN; i++) {
-    const ang = (i / SENTINEL.crownN) * Math.PI * 2
-    p.spawnModel(
-      Assets.model('crown_s0'),
-      {
-        position: vec3(Math.cos(ang) * d * SENTINEL.crownRadius, Math.sin(ang) * d * SENTINEL.crownRadius, -d * SENTINEL.crownBack),
-        rotation: quatFromEulerDeg(0, 0, (ang * 180) / Math.PI - 90),
-        scale: vec3(c, c, c),
-        parent: root
-      },
-      { collider: false }
-    )
-  }
-  return root
+  const s = TITAN.scale
+  const titan = p.spawnModel(
+    Assets.model(TITAN.model),
+    { position: vec3(CENTER.x, TIER_Y[0] + T.EYE_ABOVE, CENTER.z), rotation: quatFromEulerDeg(0, 180, 0), scale: vec3(s, s, s) },
+    { collider: false }
+  )
+  p.playAnimation(titan, 'idle', { loop: true })
+  return titan
 }
 
 /**

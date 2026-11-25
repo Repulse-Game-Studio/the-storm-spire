@@ -17,7 +17,7 @@ test('tierInnerR: arc rIn or nearest box face (the sweep starts here)', () => {
   assert.equal(tierInnerR(0), 13 * SPREAD)
   assert.equal(tierInnerR(1), 9 * SPREAD) // the arcs (the bridges sit further out, r 18.5-20.5)
   assert.ok(near(tierInnerR(2), 6 * SPREAD, 1e-9)) // rampart boxes: r9 centre, 6 m radial depth (x SPREAD)
-  assert.equal(tierInnerR(3), 3 * SPREAD)
+  assert.equal(tierInnerR(3), 3.5 * SPREAD)
   assert.equal(tierInnerR(9), Infinity)
 })
 

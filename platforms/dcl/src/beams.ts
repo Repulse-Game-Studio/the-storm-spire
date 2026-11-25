@@ -1,14 +1,15 @@
-// The eye's beams, the two attacks the shelter rule applies to ("if the eye can't see you, its beams can't
-// hit you"):
+// The eye's sweep (the attack the shelter rule applies to: "if the eye can't see you, its beam can't hit you"),
+// and the 0:00 finale:
 //  Prism Sweep (Tallow's flame sweep + Lighthouse's readable reversal): a ghost beam on the start angle with a
 //    direction arrow, then a beam sweeps around the arena centre at ankle height across the fight tier, from the
 //    tier's inner edge to its outer edge. Before a reversal it turns red, ticks and brakes to a stop, then runs back.
 //    Jump it, or be out of the eye's sight.
-//  Skyfall (Lighthouse shelter): the eye holds still and charges, the sky goes white and a whine rises, then it
-//    strikes everything it can see. Get behind a shelter. finalSkyfall() is the 0:00 finale.
+//  finalSkyfall(): at 0:00 the sky goes white and the storm breaks on you, unblockable (fight.ts ends the run).
+//    The Skyfall attack itself is a lightning storm of red circles: skyfall.ts.
 import { Entity, Transform } from '@dcl/sdk/ecs'
 import { Color4 } from '@dcl/sdk/math'
 import { glintBurst } from './fx'
+import { strikeFx } from './vfx'
 import { CENTER, PADS, TIER_Y, tierInnerR, tierOuterR } from '@shared/spire/layout'
 import { after, box, clamp, hide, paint, playerChest, playerFeet, rand, rgb, v3 } from './lib'
 import { randomPointOnTier } from '@shared/spire/rules'
@@ -17,7 +18,7 @@ import { eyePos } from './sentinel'
 import { flash, popSkill, run, say } from './state'
 import { sfx } from './sfx'
 import { alpha, HUE } from './palette'
-import { boltFx, eyeSeesPlayer, fightTier, hold, phase, centrePoint, centrePolar, radialYaw, stormHooks, teleT } from './stormkit'
+import { boltFx, eyeSeesPlayer, fightTier, phase, centrePoint, centrePolar, radialYaw, stormHooks, teleT } from './stormkit'
 import { beamCrossed, reverseFactor } from '@shared/spire/stormrules'
 import { T } from '@shared/spire/tuning'
 
@@ -51,10 +52,10 @@ const sweep = {
   warned: false
 }
 
-// ---------------- Skyfall ----------------
+// ---------------- The 0:00 finale's white sky ----------------
 
 let sky: Entity
-const skyfall = { state: 'off' as 'off' | 'warn', t: 0, len: 0, whined: false, tick: 0, flashT: 0, skyKey: -1, skyGen: 0 }
+const skyfall = { skyKey: -1, skyGen: 0 }
 
 export function setupBeams() {
   for (let i = 0; i < 2; i++) {
@@ -68,11 +69,7 @@ export function setupBeams() {
 }
 
 export const sweepBusy = () => sweep.state !== 'off'
-export const skyfallBusy = () => skyfall.state !== 'off'
-export const beamNames = () =>
-  [sweep.state !== 'off' ? `sweep:${sweep.state}${sweep.warned ? '(rev)' : ''}` : '', skyfall.state !== 'off' ? 'skyfall' : '']
-    .filter((s) => s)
-    .join(' ')
+export const beamNames = () => (sweep.state !== 'off' ? `sweep:${sweep.state}${sweep.warned ? '(rev)' : ''}` : '')
 
 export function resetBeams() {
   sweep.state = 'off'
@@ -80,11 +77,9 @@ export function resetBeams() {
     hide(b.e)
     hide(b.arrow)
   }
-  skyfall.state = 'off'
   skyfall.skyGen++
   if (sky) hide(sky)
   skyfall.skyKey = -1
-  hold('skyfall', false)
 }
 
 // ---------------- Sweep ----------------
@@ -240,52 +235,11 @@ function hideSkyLater(seconds: number) {
   })
 }
 
-export function startSkyfall() {
-  if (skyfall.state !== 'off') return
-  skyfall.state = 'warn'
-  skyfall.t = 0
-  skyfall.len = teleT(T.SKYFALL_WARN)
-  skyfall.whined = false
-  skyfall.tick = Math.ceil(skyfall.len) - 1
-  skyfall.flashT = 0
-  skyfall.skyKey = -1
-  setSky(0)
-  hold('skyfall', true)
-  sfx('warn') // the cast bar (storm.ts) carries the HUD line
-}
-
-function updateSkyfall(dt: number) {
-  if (skyfall.state === 'off') return
-  skyfall.t += dt
-  const left = skyfall.len - skyfall.t
-  const k = Math.min(1, skyfall.t / skyfall.len)
-  setSky(k * COL.sky.length)
-  // Screen-edge glow, faster and brighter as it nears.
-  skyfall.flashT -= dt
-  if (skyfall.flashT <= 0) {
-    skyfall.flashT = 0.6 - 0.35 * k
-    flash(Color4.create(1, 1, 1, 0.12 + 0.3 * k))
-  }
-  // Rising whine and a tick per second.
-  if (!skyfall.whined && left <= 1.8) {
-    skyfall.whined = true
-    sfx('skyfall')
-  }
-  if (left <= skyfall.tick && skyfall.tick > 0) {
-    skyfall.tick--
-    sfx('tick')
-  }
-  if (left > 0) return
-  skyfall.state = 'off'
-  hold('skyfall', false)
-  strike(false)
-}
-
-/** The strike itself. `final` (0:00 finale) ignores shelter and does no damage itself (fight.ts kills you). */
-function strike(final: boolean) {
+/** The finale's strike: the white sky, bolts across the tier and onto you (visuals only; fight.ts kills you). */
+function finaleStrike() {
   const from = eyePos()
   setSky(COL.sky.length - 1)
-  hideSkyLater(final ? 2 : 0.5)
+  hideSkyLater(2)
   flash(Color4.create(1, 1, 1, 0.7))
   sfx('thunder')
   boltFx(v3(from.x, T.SKYFALL_SKY_Y, from.z), from, 0.8, 0.5, 4)
@@ -293,29 +247,19 @@ function strike(final: boolean) {
   for (let i = 0; i < 4; i++) {
     const p = randomPointOnTier(PADS, tier, Math.random)
     boltFx(from, p, 0.35, 0.45, 3)
+    strikeFx(p, true)
   }
   const chest = playerChest()
-  if (final) {
-    boltFx(from, chest, 0.6, 1.2, 4, true)
-    boltFx(v3(chest.x, T.SKYFALL_SKY_Y, chest.z), chest, 0.6, 1.2, 4, true)
-    return
-  }
-  if (eyeSeesPlayer()) {
-    boltFx(from, chest, 0.5, 0.6, 4)
-    stormHooks.hurt(T.SKYFALL_DAMAGE, from, T.SKYFALL_KNOCK, 'Skyfall: the eye saw you in the open.')
-  } else {
-    run.stats.skyfallsSheltered++
-    popSkill('sheltered')
-  }
+  boltFx(from, chest, 0.6, 1.2, 4, true)
+  boltFx(v3(chest.x, T.SKYFALL_SKY_Y, chest.z), chest, 0.6, 1.2, 4, true)
 }
 
 /** 0:00 finale: an unblockable Skyfall (visuals only; the caller ends the run). Cancels any beam in flight. */
 export function finalSkyfall() {
   resetBeams()
-  strike(true)
+  finaleStrike()
 }
 
 export function updateBeams(dt: number) {
   updateSweep(dt)
-  updateSkyfall(dt)
 }

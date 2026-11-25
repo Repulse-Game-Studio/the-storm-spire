@@ -158,6 +158,9 @@ test('crownWant: two shards lost at each HP step, never below 0', () => {
   assert.equal(R.crownWant(0.5, 6, 2), 2)
   assert.equal(R.crownWant(0.25, 6, 2), 0)
   assert.equal(R.crownWant(0.2, 8, 2), 2)
+  // In game the steps are the phase thresholds (sentinel.ts CROWN_STEPS).
+  assert.equal(R.crownWant(0.89, 6, 2, [0.9, 0.64, 0.34]), 4)
+  assert.equal(R.crownWant(0.34, 6, 2, [0.9, 0.64, 0.34]), 0)
 })
 
 // ---- The wisp (companion turret) ----

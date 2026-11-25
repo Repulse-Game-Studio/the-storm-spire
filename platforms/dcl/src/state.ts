@@ -19,13 +19,13 @@ export function freshStats() {
     shardlings: 0,
     hitsTaken: 0,
     damageTaken: 0,
-    tonics: 0,
+    potions: 0, // potions drunk (one lies on each tier)
     lances: 0,
     dashes: 0,
     sunflares: 0,
     sweepsJumped: 0,
     ringsJumped: 0,
-    skyfallsSheltered: 0,
+    skyfallsDodged: 0, // Skyfalls come through without a strike hitting you
     dodges: 0, // moves come through without being hit (DODGE_XP each)
     washBacks: 0,
     phaseReached: 0,
@@ -35,7 +35,7 @@ export function freshStats() {
 export type Stats = ReturnType<typeof freshStats>
 
 export function freshCooldowns(): Record<AbilityId, number> {
-  return { ward: 0, lance: 0, dash: 0, sunflare: 0, tonic: 0 }
+  return { ward: 0, lance: 0, dash: 0, sunflare: 0 }
 }
 
 export function freshTalents(): Record<TalentId, number> {
@@ -53,8 +53,7 @@ export function freshTalents(): Record<TalentId, number> {
     prismheart: 0,
     featherflame: 0,
     secondwind: 0,
-    thunderstep: 0,
-    satchel: 0
+    thunderstep: 0
   }
 }
 
@@ -77,7 +76,6 @@ export const run = {
   maxHp: T.PLAYER_HP,
   level: 1,
   xp: 0,
-  tonics: T.TONIC_START,
   cooldowns: freshCooldowns(),
   talents: freshTalents(),
   talentOrder: [] as TalentId[], // in the order picked (for the HUD and end screen)

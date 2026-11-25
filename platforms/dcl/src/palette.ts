@@ -4,7 +4,7 @@
 //   red      LIGHTNING: the strike discs and the aim beam (step off the disc)
 //   orange   PRISM SWEEP: the sweeping beam (jump it, or hide). It flashes white before it reverses
 //   gold     YOU: your wisp, its sparks, the Lance, the Ward, a parried orb, the gate and signs. Also the RUNES (stomp them)
-//   green    HEAL: tonic vials, heal numbers
+//   green    HEAL: the potions on the tiers (and their light), heal numbers
 //   mint     UPDRAFTS: live vents, their air columns and the guide pillars over them
 //   cyan     THUNDERCLAP: the low ring and its pillar (jump it)
 //   violet   TALL THUNDERCLAP: the tall ring and its pillar (double jump it)
@@ -14,7 +14,8 @@
 //   orange → red on the floor: a tier CHARGING, then CHARGED (get off it)
 //   steel    level decoration only (shelter trim, the gate lintel): dim, so it never competes with the above
 //
-// The Sentinel itself keeps its per-phase colours (sentinel.ts). During a cast its iris glows in the attack's colour.
+// The Sentinel itself keeps its per-phase colours on its seams (sentinel.ts, look.ts). During a cast its core and eyes
+// glow in the attack's colour.
 import { Color4 } from '@dcl/sdk/math'
 import { rgb } from './lib'
 import type { StormAttack } from '@shared/spire/tuning'
@@ -38,7 +39,7 @@ export const HUE = {
 /** `c` with alpha `a` (translucent markers, ghosts, air columns). */
 export const alpha = (c: Color4, a: number) => Color4.create(c.r, c.g, c.b, a)
 
-/** The colour of an attack's cast bar (and the eye's iris while it casts). `tall` = the tall thunderclap. */
+/** The colour of an attack's cast bar (and the boss's core and eyes while it casts). `tall` = the tall thunderclap. */
 export function castHue(kind: StormAttack, tall = false): Color4 {
   if (kind === 'bolts') return HUE.lightning
   if (kind === 'orb') return HUE.orb

@@ -1,26 +1,24 @@
-// Adds and loot: Shardlings (little storm-glass crystals that rise out of the fight tier, chase you and burst)
-// and the storm tonic vials some of them drop. Everything is pooled at startup and moved by our own code on fight
-// time. Shardlings walk on the pads of the tier they spawned
+// Adds: Shardlings (little storm-glass crystals that rise out of the fight tier, chase you and burst).
+// Everything is pooled at startup and moved by our own code on fight time. Shardlings walk on the pads of the tier they spawned
 // on and can't cross a gap: a step that would leave the pads is cancelled.
 // Art: a Shardling is a small crystal model (assets/models/shardling*.glb): blue, white on a hit, red while its
-// fuse burns (lib.look swaps the pre-coloured copies). A tonic vial is a green potion bottle (tonic.glb).
+// fuse burns (lib.look swaps the pre-coloured copies). Healing comes from the potions on the tiers (potions.ts).
 import { Entity, Transform } from '@dcl/sdk/ecs'
 import { Quaternion } from '@dcl/sdk/math'
 import { climb } from './climb'
-import { glassBurst, glintBurst, pulse, rise } from './fx'
+import { glassBurst, glintBurst, pulse } from './fx'
 import { PADS } from '@shared/spire/layout'
 import { surfaceAt } from './level'
-import { cylinder, dist2d, hide, Look, look, model, playerFeet, showLook, v3, V3 } from './lib'
-import { grantXp, tonicCap, tonicDrop } from './progression'
+import { cylinder, dist2d, hide, Look, look, playerFeet, showLook, v3, V3 } from './lib'
+import { grantXp } from './progression'
 import { randomPointOnTier } from '@shared/spire/rules'
-import { healFeed, run, say } from './state'
-import { TONIC_LINE } from '@shared/spire/onboarding'
+import { run } from './state'
 import { sfx } from './sfx'
 import { alpha, HUE } from './palette'
 import { stormHooks } from './stormkit'
 import { T } from '@shared/spire/tuning'
 
-// Blue = Shardlings (their fuse turns red), green = a tonic vial (palette.ts).
+// Blue = Shardlings (their fuse turns red) (palette.ts).
 const COL = {
   fuseDisc: alpha(HUE.lightning, 0.35)
 }
@@ -44,8 +42,6 @@ export type Shardling = {
 }
 export const shardlings: Shardling[] = []
 
-type Vial = { e: Entity; active: boolean; x: number; z: number; y: number; left: number }
-const vials: Vial[] = []
 
 /** Hook: the player takes damage (set by player.ts to avoid an import cycle at load). */
 export const addHooks = {
@@ -67,9 +63,6 @@ export function setupAdds() {
       t: 0,
       flashT: 0
     })
-  }
-  for (let i = 0; i < T.TONIC_POOL; i++) {
-    vials.push({ e: model('tonic', v3(0, -20, 0), v3(0, 0, 0)), active: false, x: 0, z: 0, y: 0, left: 0 })
   }
   stormHooks.spawnShards = spawnShardlings
 }
@@ -120,7 +113,6 @@ export function damageShard(s: Shardling, amount: number, crit: boolean): boolea
   sfx('pop')
   run.stats.shardlings++
   grantXp(T.SHARD_XP, v3(s.x, s.y + 1.8, s.z))
-  if (Math.random() < tonicDrop()) dropVial(s.x, s.y, s.z)
   remove(s)
   return true
 }
@@ -210,55 +202,9 @@ export function updateAdds(dt: number, clock: number) {
     b.scale = v3(k, k, k)
     b.rotation = Quaternion.fromEulerDegrees(0, (clock * SPIN + s.z * 40) % 360, 0)
   }
-  updateVials(dt, clock, f)
 }
 
-// ---------------- Tonic vials (loot) ----------------
-
-function dropVial(x: number, y: number, z: number) {
-  const v = vials.find((k) => !k.active)
-  if (!v) return
-  v.active = true
-  v.x = x
-  v.z = z
-  v.y = y
-  v.left = T.TONIC_LIFETIME
-  sfx('loot')
-}
-
-function updateVials(dt: number, clock: number, f: V3) {
-  for (const v of vials) {
-    if (!v.active) continue
-    v.left -= dt
-    if (v.left <= 0) {
-      v.active = false
-      hide(v.e)
-      continue
-    }
-    const blink = v.left < 3 && Math.floor(clock * 6) % 2 === 0 ? 0 : 1
-    const t = Transform.getMutable(v.e)
-    t.position = v3(v.x, v.y + 0.6 + Math.sin(clock * 3) * 0.15, v.z)
-    t.scale = v3(0.6 * blink, 0.6 * blink, 0.6 * blink) // the bottle model is 1 m tall
-    t.rotation = Quaternion.fromEulerDegrees(0, (clock * 60) % 360, 0)
-    if (dist2d(f, v3(v.x, 0, v.z)) <= T.TONIC_PICKUP_RADIUS && f.y - v.y < 1.6 && f.y - v.y > -1) {
-      v.active = false
-      hide(v.e)
-      sfx('tonic')
-      rise(v3(f.x, f.y + 0.5, f.z), 'heal', 6, 2)
-      if (run.tonics < tonicCap()) {
-        run.tonics++
-        say(TONIC_LINE, T.TONIC_LINE_SECONDS)
-      } else {
-        const heal = Math.min(T.TONIC_OVERFLOW_HEAL, run.maxHp - run.hp)
-        const before = run.hp
-        run.hp += heal
-        if (heal > 0) healFeed(before)
-      }
-    }
-  }
-}
-
-/** Shatter every Shardling at once (the fight moves on: an Overload, or a debug phase jump). No XP, no loot. */
+/** Shatter every Shardling at once (the fight moves on: an Overload, or a debug phase jump). No XP. */
 export function clearShardlings() {
   for (const s of shardlings) {
     if (s.state === 'off') continue
@@ -269,8 +215,4 @@ export function clearShardlings() {
 
 export function resetAdds() {
   for (const s of shardlings) remove(s)
-  for (const v of vials) {
-    v.active = false
-    hide(v.e)
-  }
 }

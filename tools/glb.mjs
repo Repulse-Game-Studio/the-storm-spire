@@ -47,13 +47,13 @@ export function writeGlb({ json, bin }) {
 }
 
 // ---- 4x4 column-major matrices ----
-const ident = () => [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
-function mul(a, b) {
+export const ident = () => [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
+export function mul(a, b) {
   const o = new Array(16).fill(0)
   for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) for (let k = 0; k < 4; k++) o[c * 4 + r] += a[k * 4 + r] * b[c * 4 + k]
   return o
 }
-function trs(n) {
+export function trs(n) {
   if (n.matrix) return n.matrix.slice()
   const [x, y, z, w] = n.rotation ?? [0, 0, 0, 1]
   const [sx, sy, sz] = n.scale ?? [1, 1, 1]
@@ -65,7 +65,7 @@ function trs(n) {
     tx, ty, tz, 1
   ]
 }
-const apply = (m, p) => [0, 1, 2].map((r) => m[r] * p[0] + m[4 + r] * p[1] + m[8 + r] * p[2] + m[12 + r])
+export const apply = (m, p) => [0, 1, 2].map((r) => m[r] * p[0] + m[4 + r] * p[1] + m[8 + r] * p[2] + m[12 + r])
 
 /** World-space bounds of the default scene, from each mesh's POSITION min/max box corners. */
 export function bounds(json) {

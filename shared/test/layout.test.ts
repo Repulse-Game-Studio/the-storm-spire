@@ -22,7 +22,7 @@ test('open centre: no pad or blocker at the arena centre, the Crown is still a r
   assert.ok(!segmentBlocked({ x: CENTER.x, y: 0, z: CENTER.z }, { x: CENTER.x, y: 80, z: CENTER.z }, BLOCKERS))
   const crown = PADS.filter((p) => p.tier === 3)
   assert.equal(crown.length, 1)
-  assert.ok(crown[0].kind === 'arc' && crown[0].rIn === 4.5 && crown[0].rOut === 10.5 && crown[0].a1 - crown[0].a0 >= 360)
+  assert.ok(crown[0].kind === 'arc' && crown[0].rIn === 5.25 && crown[0].rOut === 10.5 && crown[0].a1 - crown[0].a0 >= 360)
 })
 
 test('everything fits the 96 m scene and under 81 m', (t) => {

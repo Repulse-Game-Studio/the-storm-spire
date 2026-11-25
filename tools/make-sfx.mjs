@@ -223,7 +223,6 @@ const sounds = {
       return v + (t > 0.3 ? chime(t - 0.3, 1046.5, 6) * 0.35 : 0)
     }),
   // Loot dropped: sparkle.
-  loot: () => render(0.48, (t) => chime(t, 1568, 8) * 0.4 + (t > 0.08 ? chime(t - 0.08, 2093, 9) * 0.35 : 0)),
   // Countdown tick (last 10 s).
   tick: () => render(0.14, (t) => Math.sin(TAU * 1200 * t) * Math.exp(-t * 30)),
   // Win: warm arpeggio up.

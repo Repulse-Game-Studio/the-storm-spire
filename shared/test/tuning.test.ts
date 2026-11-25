@@ -4,12 +4,13 @@ import { T } from '../src/spire/tuning.ts'
 
 test('fight constants', () => {
   assert.equal(T.FIGHT_SECONDS, 300)
-  assert.equal(T.BOSS_HP, 3400)
+  assert.equal(T.BOSS_HP, 5600)
   assert.equal(T.PLAYER_HP, 100)
 })
 
 test('storm phases: thresholds and tiers', () => {
-  assert.deepEqual(T.STORM_PHASES.map(p => p.hpFrom), [1, 0.75, 0.5, 0.25])
+  // Phase 1 is short (10 % of the HP) so the fight gets to the climb quickly; later phases get more of it.
+  assert.deepEqual(T.STORM_PHASES.map(p => p.hpFrom), [1, 0.9, 0.64, 0.34])
   assert.deepEqual(T.STORM_PHASES.map(p => p.tier), [0, 1, 2, 3])
 })
 
@@ -37,7 +38,8 @@ test('wisp tuning', () => {
 
 test('ability display names', () => {
   const names = Object.fromEntries(Object.entries(T.ABILITIES).map(([k, v]) => [k, v.name]))
-  assert.deepEqual(names, { ward: 'Grounding Ward', lance: 'Beacon Lance', dash: 'Gale Dash', sunflare: 'Dawnbreak', tonic: 'Storm Tonic' })
+  assert.deepEqual(names, { ward: 'Grounding Ward', lance: 'Beacon Lance', dash: 'Gale Dash', sunflare: 'Dawnbreak' })
+  assert.ok(!('TONIC_HEAL' in T) && !('satchel' in T.TALENTS), 'no potion inventory: potions lie on the tiers')
   assert.deepEqual([...T.ABILITY_ORDER].sort(), Object.keys(T.ABILITIES).sort())
 })
 
@@ -77,7 +79,7 @@ test('the player can\'t shoot and Flare Nova is gone (change set 3)', () => {
 test('wisp talents: the seven, with the briefed caps', () => {
   const wisp = Object.entries(T.TALENTS).filter(([, d]) => d.wisp).map(([id, d]) => [id, d.max])
   assert.deepEqual(Object.fromEntries(wisp), { wisphaste: 3, wispedge: 3, splitspark: 2, keen: 3, piercing: 1, twinwisp: 1, siphon: 2 })
-  assert.equal(T.WISP_DAMAGE, 4)
+  assert.equal(T.WISP_DAMAGE, 7)
   assert.equal(T.WISP_INTERVAL, 1)
 })
 
@@ -87,19 +89,26 @@ test('lightning is a common attack: in every phase\'s bag, a third or more of ph
   assert.ok(p1.filter((m) => m.includes('bolts')).length * 3 >= p1.length)
 })
 
-test('first-minute pacing: a 5 s breather, phase 1 opens with bolts then orb (both in its bag)', () => {
-  assert.equal(T.FIRST_ATTACK_DELAY, 5)
+test('first-minute pacing: a 3 s breather, phase 1 opens with bolts then orb (both in its bag)', () => {
+  assert.equal(T.FIRST_ATTACK_DELAY, 3)
   assert.deepEqual(T.OPENING_MOVES, [['bolts'], ['orb']])
   const p1 = T.STORM_PHASES[0].bag.map((m) => m.join('+'))
   for (const m of T.OPENING_MOVES) assert.ok(p1.includes(m.join('+')))
 })
 
-test('cast bar: every attack casts at least 0.5 s longer than its own telegraph; gaps are slower than before', () => {
+test('cast bar: every attack casts at least 0.5 s longer than its own telegraph; the eye attacks often', () => {
   const kinds = ['bolts', 'orb', 'clap', 'sweep', 'shards', 'skyfall'] as const
-  const tele = { bolts: T.CHARGE_START, orb: T.ORB_WINDUP, clap: T.CLAP_WARN, sweep: T.SWEEP_WARN, shards: 0, skyfall: T.SKYFALL_WARN }
+  const tele = { bolts: T.CHARGE_START, orb: T.ORB_WINDUP, clap: T.CLAP_WARN, sweep: T.SWEEP_WARN, shards: 0, skyfall: T.SKYFALL_CHARGE }
   // At least 0.5 s of cast before even the slowest telegraph starts (time to read the bar and move). Both scale
   // with the phase's chargeMul, so this holds in every phase.
-  for (const k of kinds) assert.ok(T.CAST_SECONDS[k] - tele[k] >= 0.5, k)
-  assert.deepEqual(T.STORM_PHASES.map((p) => p.gap), [3.6, 3.2, 2.8, 2.4])
+  for (const k of kinds) assert.ok(T.CAST_SECONDS[k] - tele[k] >= 0.5 - 1e-9, k)
+  assert.deepEqual(T.STORM_PHASES.map((p) => p.gap), [1.0, 0.9, 0.8, 0.7])
+  // How often it attacks: the average cast + gap per move of each phase's bag (the attack's own run time comes on
+  // top). Phase 1 was ~6.2 s per move before the pacing passes; now ≤ 3.5 s, and every later phase is at least as fast.
+  const cycle = (p: (typeof T.STORM_PHASES)[number]) =>
+    p.bag.reduce((sum, m) => sum + Math.max(...m.map((k) => T.CAST_SECONDS[k] * p.chargeMul)), 0) / p.bag.length + p.gap
+  const cycles = T.STORM_PHASES.map(cycle)
+  assert.ok(cycles[0] <= 3.5, `phase 1: a move every ${cycles[0].toFixed(2)} s`)
+  for (let i = 1; i < cycles.length; i++) assert.ok(cycles[i] <= cycles[0] + 0.3, `phase ${i + 1}: a move every ${cycles[i].toFixed(2)} s`)
   assert.ok(T.CAST_LIVE_MIN > 0)
 })

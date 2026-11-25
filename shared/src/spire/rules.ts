@@ -167,6 +167,100 @@ export function randomPointOnTier(pads: Pad[], tier: number, rnd: () => number, 
   return { x: RULES_CENTER.x + rr * Math.cos(rad(a)), y: pad.y, z: RULES_CENTER.z + rr * Math.sin(rad(a)) }
 }
 
+// ---------------- Skyfall (a lightning storm of red circles) ----------------
+
+/**
+ * Where Skyfall's strikes land on `tier`, in the order they strike. If you stand on the tier, the first is under
+ * your feet and the next `near - 1` are within `nearR` of you; the rest are anywhere on the tier, at least
+ * `margin` from a pad's edge. No two centres are closer than `gap`, so there's always ground between the circles.
+ * Points that find no room after `tries` re-rolls are skipped (a small tier gets fewer). The near ones come first,
+ * the far ones sorted by distance from you, so the strikes ripple outward.
+ */
+export function skyfallPoints(
+  pads: Pad[],
+  tier: number,
+  feet: { x: number; z: number } | null,
+  rnd: () => number,
+  o: { count: number; near: number; nearR: number; gap: number; margin?: number; tries?: number }
+): P[] {
+  const margin = o.margin ?? 0.8
+  const tries = o.tries ?? 30
+  const own = pads.filter((p) => p.tier === tier)
+  const out: P[] = []
+  const roomy = (x: number, z: number) => out.every((q) => Math.hypot(q.x - x, q.z - z) >= o.gap)
+  const onTier = (x: number, z: number) => own.find((p) => padContains(p, x, z, -margin)) ?? null
+  const add = (x: number, z: number, pad: Pad) => out.push({ x, y: pad.y, z })
+  const here = feet ? own.find((p) => padContains(p, feet.x, feet.z)) : undefined
+  if (feet && here) {
+    add(feet.x, feet.z, here)
+    for (let i = 1; i < o.near; i++) {
+      for (let k = 0; k < tries; k++) {
+        const a = rnd() * Math.PI * 2, r = o.gap + rnd() * Math.max(0, o.nearR - o.gap)
+        const x = feet.x + Math.cos(a) * r, z = feet.z + Math.sin(a) * r
+        const pad = onTier(x, z)
+        if (pad && roomy(x, z)) { add(x, z, pad); break }
+      }
+    }
+  }
+  const far: P[] = []
+  for (let i = out.length; i < o.count; i++) {
+    for (let k = 0; k < tries; k++) {
+      const q = randomPointOnTier(pads, tier, rnd, margin)
+      if (roomy(q.x, q.z) && far.every((f) => Math.hypot(f.x - q.x, f.z - q.z) >= o.gap)) { far.push(q); break }
+    }
+  }
+  if (feet) far.sort((a, b) => Math.hypot(a.x - feet.x, a.z - feet.z) - Math.hypot(b.x - feet.x, b.z - feet.z))
+  return [...out, ...far]
+}
+
+// ---------------- Potions (one per tier, placed at fight start) ----------------
+
+/** A circle on a tier that a potion must keep out of. */
+export type KeepOut = { x: number; z: number; r: number }
+
+/** The layout fields potionKeepOut reads (pass the layout module itself). */
+export type PotionLayout = {
+  TIER_Y: number[]
+  VENTS: { tier: number; to: number; x: number; z: number; r: number }[]
+  RUNE_SPOTS: { tier: number; x: number; z: number }[]
+  ENTRIES: { x: number; y: number; z: number }[][]
+  SHELTERS: { tier: number; shape: Blocker; back?: Blocker }[]
+  GATE: { x: number; z: number; w: number; y: number }
+}
+
+/**
+ * Where a potion on `tier` must not lie: vents you board there and vents that drop you off there (their lift
+ * column), rune spots (you'd drink it by accident while stomping), entry pads (where a wash-back lands you),
+ * shelters (it could sit inside a wall) and, on the Terrace, the gate.
+ */
+export function potionKeepOut(L: PotionLayout, tier: number): KeepOut[] {
+  const out: KeepOut[] = []
+  for (const v of L.VENTS) if (v.tier === tier || v.to === tier) out.push({ x: v.x, z: v.z, r: v.r + 1.5 })
+  for (const s of L.RUNE_SPOTS) if (s.tier === tier) out.push({ x: s.x, z: s.z, r: 2 })
+  for (const e of L.ENTRIES[tier] ?? []) out.push({ x: e.x, z: e.z, r: 2 })
+  for (const s of L.SHELTERS) {
+    if (s.tier !== tier) continue
+    for (const b of s.back ? [s.shape, s.back] : [s.shape]) {
+      out.push({ x: b.x, z: b.z, r: (b.kind === 'cyl' ? b.r : Math.hypot(b.w, b.d) / 2) + 0.8 })
+    }
+  }
+  if (tier === 0) out.push({ x: L.GATE.x, z: L.GATE.z, r: L.GATE.w / 2 + 2 })
+  return out
+}
+
+/** True if (x, z) is outside every keep-out circle, with `pad` of extra room. */
+export const clearOf = (p: { x: number; z: number }, keep: KeepOut[], pad = 0) => keep.every((k) => Math.hypot(p.x - k.x, p.z - k.z) > k.r + pad)
+
+/**
+ * A random spot for a tier's potion: on its pads, at least `margin` from an edge, outside every keep-out circle.
+ * Re-rolls up to `tries` times; if nothing clear turns up (it never does for this layout), the last roll stands.
+ */
+export function potionSpot(pads: Pad[], tier: number, rnd: () => number, keep: KeepOut[], margin = 1.5, tries = 60): P {
+  let p = randomPointOnTier(pads, tier, rnd, margin)
+  for (let i = 0; i < tries && !clearOf(p, keep); i++) p = randomPointOnTier(pads, tier, rnd, margin)
+  return p
+}
+
 /** Distance from the eye centre to the pupil zone's centre: the zone ends 0.2 R inside the glass (Ruling L). */
 export const eyeCoreOffset = (r: number, coreR: number) => Math.max(0, 0.8 * r - coreR)
 
@@ -189,9 +283,9 @@ export function eyeHit(a: P, b: P, c: P, facing: P, r: number, coreR: number, co
   return Math.hypot(a.x + dx * t - k.x, a.y + dy * t - k.y, a.z + dz * t - k.z) <= coreR ? 'core' : 'body'
 }
 
-/** Crown shards that should still orbit the eye: `n`, minus `perStep` at each of 75 / 50 / 25 % HP, never below 0. */
-export function crownWant(hpFrac: number, n: number, perStep: number): number {
-  const lost = (hpFrac <= 0.75 ? 1 : 0) + (hpFrac <= 0.5 ? 1 : 0) + (hpFrac <= 0.25 ? 1 : 0)
+/** Crown shards that should still orbit the eye: `n`, minus `perStep` at each HP step it is at or below (`steps`, the phase thresholds in game), never below 0. */
+export function crownWant(hpFrac: number, n: number, perStep: number, steps: number[] = [0.75, 0.5, 0.25]): number {
+  const lost = steps.filter((s) => hpFrac <= s).length
   return Math.max(0, n - lost * perStep)
 }
 

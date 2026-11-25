@@ -49,9 +49,9 @@ function deathTip(): string {
   if (run.timeLeft <= 0) return END.tips.time
   if (s.washBacks >= 2) return END.tips.wash
   if (s.parries === 0 && run.level >= 2) return END.tips.parry
-  if (s.skyfallsSheltered === 0 && run.stage >= 2) return END.tips.skyfall
+  if (s.skyfallsDodged === 0 && run.stage >= 2) return END.tips.skyfall
   if (s.sweepsJumped === 0 && run.stage >= 1) return END.tips.sweep
-  if (s.tonics === 0) return END.tips.tonic
+  if (s.potions === 0) return END.tips.potion
   return END.tips.move
 }
 
@@ -86,9 +86,9 @@ export function EndScreen() {
     [R.spells, `${s.lances} (${s.lanceHits}) / ${s.dashes} / ${s.sunflares}`],
     [R.shards, `${s.shardlings}`],
     [R.jumps, `${s.sweepsJumped} / ${s.ringsJumped}`],
-    [R.shelter, `${s.skyfallsSheltered} / ${s.washBacks}`],
+    [R.skyfalls, `${s.skyfallsDodged} / ${s.washBacks}`],
     [R.hits, `${s.hitsTaken} / ${Math.round(s.damageTaken)}`],
-    [R.tonics, `${s.tonics}`],
+    [R.potions, `${s.potions}`],
     [R.best, run.bestWinLeft >= 0 ? fmt(run.bestWinLeft) : '-'],
     run.god ? [R.god, 'ON'] : ['', '']
   ]

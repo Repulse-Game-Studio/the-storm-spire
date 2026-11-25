@@ -102,15 +102,14 @@ function Slot(props: { key?: string; id: AbilityId }) {
   const A = T.ABILITIES[id]
   const cd = run.cooldowns[id]
   const total = cdTotal(id)
-  const cooling = cd > 0 && id !== 'tonic'
-  const empty = id === 'tonic' && run.tonics <= 0
+  const cooling = cd > 0
   const charging = id === 'lance' && run.lanceCharge >= 0
   const active = charging || (id === 'ward' && run.wardLeft > 0)
   const fresh = screen.newT > 0 && screen.newAbility === id
   const since = fresh ? T.NEW_ABILITY_SECONDS - screen.newT : 9
   const enter = easeOut(since / 0.25)
   const flash = (hud.slotFlash[id] ?? 0) > 0
-  const ready = !cooling && !empty && cd <= 0
+  const ready = !cooling
   let glyph = C.white
   if (cooling) glyph = withA(C.white, 0.32)
   else if (active) glyph = C.white
@@ -120,7 +119,7 @@ function Slot(props: { key?: string; id: AbilityId }) {
   if (charging) stripe = { f: clamp01(run.lanceCharge / T.LANCE_MAX_CHARGE), color: C.yel }
   else if (cooling) stripe = { f: total > 0 ? clamp01(1 - cd / total) : 1, color: C.cyan }
   else if (ready) stripe = { f: 1, color: fresh || active ? mix(C.yel, C.white, wave()) : C.yel }
-  const key = id === 'tonic' ? CHIPS.tonic(A.key, run.tonics) : cooling ? (cd >= 1 ? `${Math.ceil(cd)}` : cd.toFixed(1)) : A.key
+  const key = cooling ? (cd >= 1 ? `${Math.ceil(cd)}` : cd.toFixed(1)) : A.key
   const inner = SQ - 6
   return (
     <UiEntity uiTransform={{ flexDirection: 'column', alignItems: 'center', flexShrink: 0, margin: { left: 14, bottom: Math.round(-24 * (1 - enter)) }, opacity: enter }}>

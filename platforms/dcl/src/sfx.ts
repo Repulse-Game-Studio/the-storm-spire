@@ -32,7 +32,6 @@ const SOUNDS = {
   overload: { seconds: 1.4, volume: 1, voices: 1 },
   stomp: { seconds: 0.8, volume: 1, voices: 2 },
   tonic: { seconds: 0.7, volume: 0.9, voices: 1 },
-  loot: { seconds: 0.5, volume: 0.8, voices: 1 },
   tick: { seconds: 0.15, volume: 0.7, voices: 1 },
   win: { seconds: 2.6, volume: 1, voices: 1 },
   lose: { seconds: 1.8, volume: 1, voices: 1 },

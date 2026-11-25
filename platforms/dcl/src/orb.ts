@@ -3,7 +3,7 @@
 // `run.wardLeft > 0`, driven by player.ts exactly as for Tallow's glob) as it reaches you to send it back
 // into the eye (stormHooks.parry), or sidestep. The eye holds still for the wind-up.
 import { Entity, Transform } from '@dcl/sdk/ecs'
-import { glintBurst, shardBurst } from './fx'
+import { orbTrailFor, popFx, setOrbTrail } from './vfx'
 import { clamp, cylinder, dist2d, dist3, hide, norm, paint, playerChest, playerFeet, sphere, v3, V3 } from './lib'
 import { surfaceAt } from './level'
 import { eye, eyePos } from './sentinel'
@@ -22,6 +22,7 @@ const COL = {
 
 type Orb = {
   e: Entity
+  trail: Entity[] // comet trail emitters, children of e (vfx.ts)
   state: 'off' | 'wait' | 'windup' | 'fly' | 'back'
   t: number
   wait: number
@@ -35,8 +36,10 @@ let targetRing: Entity
 
 export function setupOrb() {
   for (let i = 0; i < 4; i++) {
+    const e = sphere(v3(0, -20, 0), v3(0, 0, 0), COL.orb, { glow: true, intensity: 2.5 })
     orbs.push({
-      e: sphere(v3(0, -20, 0), v3(0, 0, 0), COL.orb, { glow: true, intensity: 2.5 }),
+      e,
+      trail: orbTrailFor(e),
       state: 'off',
       t: 0,
       wait: 0,
@@ -56,6 +59,7 @@ export function resetOrb() {
   for (const o of orbs) {
     o.state = 'off'
     hide(o.e)
+    setOrbTrail(o.trail, false)
   }
   if (targetRing) hide(targetRing)
   hold('orb', false)
@@ -112,6 +116,7 @@ export function updateOrb(dt: number, clock: number) {
         o.travel = 0
         o.dir = norm(chest.x - o.pos.x, chest.y - o.pos.y, chest.z - o.pos.z)
         paint(o.e, COL.orb, true, 2.5)
+        setOrbTrail(o.trail, true)
         sfx('glob')
       }
     } else if (o.state === 'fly') {
@@ -128,7 +133,8 @@ export function updateOrb(dt: number, clock: number) {
         o.state = 'back'
         o.t = 0
         paint(o.e, COL.orbBack, true, 3)
-        glintBurst(o.pos, 8, 2.5)
+        setOrbTrail(o.trail, true, HUE.you)
+        popFx(o.pos)
         sfx('parry')
         popSkill('parry')
         stormHooks.parried()
@@ -149,10 +155,12 @@ export function updateOrb(dt: number, clock: number) {
       if (eye.dead || o.t > 4) {
         o.state = 'off'
         hide(o.e)
+        setOrbTrail(o.trail, false)
       } else if (dist3(o.pos, h) <= T.EYE_RADIUS * eye.scale) {
         o.state = 'off'
         hide(o.e)
-        glintBurst(h, 10, 3)
+        setOrbTrail(o.trail, false)
+        popFx(h)
         stormHooks.parry(h)
       }
     }
@@ -172,8 +180,8 @@ export function updateOrb(dt: number, clock: number) {
 function burst(o: Orb, direct: boolean) {
   o.state = 'off'
   hide(o.e)
-  shardBurst(o.pos, 8, 2)
-  glintBurst(o.pos, 4, 1.5)
+  setOrbTrail(o.trail, false)
+  popFx(o.pos, HUE.orb)
   sfx('pop')
   const f = playerFeet()
   const chest = playerChest()

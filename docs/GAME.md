@@ -32,17 +32,18 @@ npm run preview:art               # write tools/.cache/preview.html (three.js st
 
 ## Art
 
-All models are **CC0 Quaternius** models, downloaded from their [poly.pizza](https://poly.pizza/u/Quaternius) mirror
-(the quaternius.com Google Drive packs were over their download quota). `tools/make-models.mjs` recolours each one to
-the night palette, resizes it to a unit size and writes `assets/models/*.glb` (1.2 MB for 41 files) and
-`assets/CREDITS.md`. The recipes (source, colour, size, pivot) are in `tools/models.recipes.mjs`, and the
-GLB reader/writer is `tools/glb.mjs` (no dependencies, no Blender).
+The boss is our own model, the **Tempest Titan** (see below). Everything else is a **CC0 Quaternius** model, downloaded
+from their [poly.pizza](https://poly.pizza/u/Quaternius) mirror (the quaternius.com Google Drive packs were over their
+download quota). `tools/make-models.mjs` recolours each one to the night palette, resizes it to a unit size and writes
+`assets/models/*.glb` (1.7 MB for 25 files, the Titan 0.6 MB of it) and `assets/CREDITS.md`. The recipes (source,
+colour, size, pivot) are in `tools/models.recipes.mjs`, and the GLB reader/writer is `tools/glb.mjs` (no dependencies,
+no Blender).
 
 | What | Model | Notes |
 |---|---|---|
-| **The Sentinel** | Gem Pink (a faceted diamond) for the body, three Big Crystals hanging under it, six Gem Blue prisms for the crown | One pre-coloured copy per look (phase 1–4, hit flash, Overload dim), all loaded at start; `lib.look` shows one. The iris and pupil stay primitives, so the cast glow still takes any attack colour |
+| **The Sentinel** | The **Tempest Titan** (`tempest_titan.glb`): our own model, built in Blender from `docs/concepts/boss/tempest-titan/` and copied unchanged. A slate-plated storm giant with a cyan chest core, glowing eye slits and plate seams, its lower body a funnel of spinning rings with orbiting rocks | One GLB with 25 clips (idle, a wind-up / charge / fire per attack, hit, Overload, death). Its glow nodes (core, eyes, seams) are recoloured at runtime with `GltfNodeModifiers`; at rest in phase 1 it shows its own baked cyan. Details below |
 | **Shardlings** | Crystal (small cluster) | Blue, white on a hit, red while the fuse burns |
-| **Tonic vial** | Potion Bottle | Green, spinning |
+| **Potions** | Potion Bottle | Green, bobbing and spinning, with a thin green light above it |
 | **Under every tier** | Rock ×2 | The Terrace stands on a rocky peak; the upper tiers have broken rock hanging under them (inside their footprint, at most 2.2 m) |
 | **Ruins** | Column ×2, Wall, Arch, Fox / Stag Statue, Mineral (as dim storm glass) | Colonnades on the Terrace and Gallery rims, wall tiles on every shelter wall and parapet, columns on the lean-to pillars, the arch is the Terrace gate |
 | **Base camp** | Bonfire, Torch, Rock Large, Fox Statue | The only lit decoration (and the gate torches) |
@@ -62,6 +63,34 @@ How it fits the game:
   Sentinel assembly (`look.ts`) and models, so `npm run web` is a quick way to look at it outside the client.
 - A dark stone plane covers the parcels' default grass (visual only).
 
+### The boss model (Tempest Titan)
+
+- **Files**: the model, its build scripts and renders are in `docs/concepts/boss/tempest-titan/` (`MODELING.md`), and
+  the model ↔ game contract (node names, materials, the 25 clips, rest pose) is `CONTRACT.md` there.
+  `npm run models` copies the GLB to `assets/models/` and writes `shared/src/spire/titanglb.ts` (the clips and nodes
+  it really has); `npm run check:titan` checks it against the contract and `look.ts` (strict).
+- **Size** (`look.ts` `TITAN.scale` 1.05, up from 0.9 after the first playtest: it should loom): 11.3 m tall (head
+  3.2 m above the core, funnel tip 8.1 m below), 9.6 m from fist to fist. Its **core** sits where the eye always
+  hovered (over the centre, 9.5 m above the fight tier, 4.75 m in an Overload), and it turns about the vertical axis
+  through the core (yaw only, 140°/s). Its idle silhouette (5.1 m from that axis at most) rises through the Crown's
+  5.25 m open centre; `shared/test/look.test.ts` checks that, that nothing pokes into any tier's slab while it hovers
+  and that the funnel stays out of the ground in a Terrace Overload. Going bigger means widening the Crown's centre
+  again; a higher hover puts the sweep arms into the Crown's underside over the Ramparts (`npm run check:titan`).
+- **Hit volume** (unchanged numbers): the body sphere is still `T.EYE_RADIUS` 2 m, now centred 0.9 m behind the core,
+  so the weak-spot zone (`T.EYE_CORE_RADIUS` 0.7 m) lands exactly on the core, which is also where the wisp aims and
+  where the beams start (`eyePos`).
+- **Clips** (`sentinel.ts`): idle (idle_enraged in phase 4); a cast plays `windup_<attack>` (0.6 s), then
+  `charge_<attack>` until the bar fills, then `fire_<attack>` and back to idle (a combo uses its first attack's clips;
+  the tall clap uses the clap ones); a big hit while idle plays `hit`; the Overload plays `overload_in`, `overload`,
+  `overload_out`; beaten, it plays `death` and shrinks away over its last 0.5 s. A clip the GLB lacks plays idle.
+  Clips crossfade over 0.15 s (the Platform adapter steps the Animator weights).
+- **Glow** (`GltfNodeModifiers`, emissive PBR, `look.ts` colour plan): core and eyes glow the **attack's colour**
+  while it casts and are **white-hot in phase 4**; the seams take the **phase colour** (cyan, blue, violet, red),
+  flash **white** on a hit and go **dim** in the Overload (with the eyes; the core keeps glowing: it's the weak
+  spot). At rest in phase 1 no modifier is set, so a client without `GltfNodeModifiers` still shows the cyan look.
+- **Known clip reach** (`npm run check:titan` notes): over the Ramparts the clap, skyfall and shards wind-ups/fires
+  reach up to 2.2 m into the Crown's ring above (arms spread or raised wide); the death debris falls through the Crown.
+
 `npm run preview:art` writes a three.js stand-in of the scene (pads, shelters, vents, the Sentinel, every
 decoration) to check the look without the client. Open it in Chrome with `--allow-file-access-from-files`;
 `#view=0` to `#view=5` pick the camera (overview, base camp, Terrace, Gallery, Crown, the Sentinel up close).
@@ -71,11 +100,11 @@ decoration) to check the look without the client. Open it in Chrome with `--allo
 A ruined observatory on a mountain peak, at night, in a thunderstorm: four broken stone rings stacked
 12 m apart around an open shaft of sky. You're a **Beacon-keeper**, and a little sunfire **wisp** (warm gold against
 the Sentinel's cold cyan) floats at your shoulder. Over the open centre hangs the **Stormglass Sentinel**, a
-crystal eye with a crown of orbiting glass shards. **You can't shoot: the wisp does all the shooting.** It
+storm giant of slate plates with a glowing crystal core, its lower body a whirling funnel of rings and rocks. **You can't shoot: the wisp does all the shooting.** It
 starts weak, and **levels and wisp talents are what make it strong**. Your job is to survive, keep the wisp in
 sight of the eye, **read its cast bar and dodge**, parry its Storm Orb with the ward, stomp the runes, and charge
 the Beacon Lance. You level up
-inside the run, unlock abilities and pick talents. It has **3400 HP**, you have **100 HP** to start, and there's a **5:00
+inside the run, unlock abilities and pick talents. It has **5600 HP**, you have **100 HP** to start, and there's a **5:00
 clock**. At 0:00 the storm breaks: an unblockable Skyfall that kills you.
 
 ### Controls
@@ -85,12 +114,11 @@ Movement is the stock avatar: walk/run, **jump**, **double jump**, **glide** (ho
 
 | Key | Input action | Ability | Unlocks | Cooldown | Does |
 |---|---|---|---|---|---|
-| – (passive) | – | **Wisp** | Lv 1 | 1.0 s | Fires a Sunspark on its own (4 dmg at Lv 1). See **The wisp** below. The HUD slot shows its damage per bolt and shots per second |
+| – (passive) | – | **Wisp** | Lv 1 | 1.0 s | Fires a Sunspark on its own (7 dmg at Lv 1). See **The wisp** below. The HUD slot shows its damage per bolt and shots per second |
 | **F** | `IA_SECONDARY` | Grounding Ward | Lv 2 | 5 s | 0.45 s ward. A Storm Orb reaching you while it's up is **parried** back for 25 dmg, staggers the eye and **refunds the ward**. Other hits taken under it deal 50 % |
 | **1** (hold, release) | `IA_ACTION_3` | Beacon Lance | Lv 3 | 16 s | Charge 0.25–1.4 s: a piercing beam for 10–40 dmg along the crosshair, snapping onto the eye within 14° (Shardlings on the line take 60 %) |
 | **2** | `IA_ACTION_4` | Gale Dash | Lv 4 | 6 s | Impulse along the camera, 0.45 s untouchable |
 | **3** | `IA_ACTION_5` | Dawnbreak | Lv 6 | 45 s | A sun falls on the eye: 120 dmg, 80 to every Shardling |
-| **4** | `IA_ACTION_6` | Storm Tonic | Lv 1 | 1.5 s | Drink: heal 35 % max HP. Start with 1, carry 3. Shardlings drop more |
 | **E** (tap / hold) | `IA_PRIMARY` | Talent tray | | | Tap: highlight the next card. Hold 0.4 s: take it. End screen: Retry (F: Back to start) |
 
 LMB is unbound and E only drives the talent tray: **you can't shoot**, and Flare Nova is gone. Lance, Dawnbreak, parries
@@ -105,8 +133,8 @@ camera's ray, so it follows the crosshair despite the third-person camera, and s
 shoulder (0.9 m right, 1.5 m above your feet, 0.3 m behind, relative to the avatar's facing). It trails
 you with an eased follow and bobs gently. It's there in the lobby too, but it only fires during the fight,
 on fight time (it keeps firing while the talent tray is open). **It is your only Sunspark**: a
-homing bolt every **1.0 s for 4 dmg** at level 1 (about 4 dps, a fifth of the old hand-fired Sunspark). Base
-crit is 5 %, and a hit on the pupil is a **WEAK SPOT** crit while the eye charges an attack or is
+homing bolt every **1.0 s for 7 dmg** at level 1 (about 7 dps, a third of the old hand-fired Sunspark). Base
+crit is 5 %, and a hit on its chest **core** is a **WEAK SPOT** crit while the eye charges an attack or is
 overloaded. It shoots the **nearest Shardling within 10 m of you** first, else the eye, and only if the
 target is within 60 m and nothing is in the way (a shelter or a pad's slab). No target, no shot: it waits
 and fires the moment one is in the clear.
@@ -131,14 +159,14 @@ deal no Sunspark damage). The end screen counts its shots and hits (**Wisp hits*
 - You spawn at a base camp at the south foot, with a short trail (three steps and one updraft vent)
   to the **Terrace gate**. The lobby title and a gold beam with the gate marker tell you what to do
   (see **Onboarding and HUD**). **Walk through the gate** (or press **Start**) and the clock starts.
-- **The first minute is fixed**: 5 s before the first move, then phase 1 always opens with **lightning**
+- **The first minute is fixed**: 3 s before the first move, then phase 1 always opens with **lightning**
   (step off the red disc), then a **Storm Orb**. After that the bag is shuffled.
 - **The eye attacks in moves** drawn from a shuffled bag for the current phase, with a gap
   after each one resolves. **Every move starts with a cast bar** (see **The cast bar** below): its name, what to
   do, and a bar that fills in the attack's colour. The attack fires the moment the bar is full. Every attack is
-  also warned in the world (a marker, and the eye's iris glows the attack's colour) and with a sound. The eye stays over the arena centre the whole fight: it only
+  also warned in the world (a marker, and its core and eyes glow the attack's colour while it winds up) and with a sound. The eye stays over the arena centre the whole fight: it only
   moves up, when a new phase starts, and turns to face you.
-- **Your wisp hits it.** Damage gives XP (0.15 per point), and **XP gives levels**. At each phase break the eye
+- **Your wisp hits it.** Damage gives XP (0.085 per point), and **XP gives levels**. At each phase break the eye
   **Overloads**: it stalls for 6.5 s, dims, takes ×1.5 damage, and **3 storm runes** light up on
   your tier. **Jump and land on a rune** (from at least 0.9 m up) to stomp it: 20 dmg and +25 XP.
 - **The fight climbs.** When the Overload ends, the eye rises 12 m to hover over the next tier (2.5 s)
@@ -171,9 +199,9 @@ so each climbing vent lifts you 14 m (12 m plus 2 m of overshoot). The shelters 
 | 0 | Terrace | y 4 | broad broken ring, r 19.5–36, three arcs (gaps of about 4.5 m centred on 30°, 150° and 210°) | 3 stone **arch lean-tos** (roof 3 m up, back wall towards the centre) | 3, at r 27.75, just outside the Gallery edge |
 | 1 | Gallery | y 16 | narrower ring, r 13.5–25.5, four arcs joined by 2 m-wide bridges | 3 collapsed roof **slabs** leaning on a back wall (roof 2.5 m up) | 4, at r 20.75 |
 | 2 | Ramparts | y 28 | six separate 10.5×9 m platforms around r 13.5, with jumpable gaps (about 3 m) | 2 **parapet** walls (2.5 m high, 6.75 m wide, set in at r 15.75) | 2, at r 12.6, just outside the Crown ring |
-| 3 | Crown | y 40 | a ring around the open centre, r 4.5–10.5 | 2 **stub** walls (2.5 m high, 4.8 m wide) | – |
+| 3 | Crown | y 40 | a ring around the open centre, r 5.25–10.5 | 2 **stub** walls (2.5 m high, 4.8 m wide) | – |
 
-The eye hovers 10 m above the fight tier (50 m over the Crown) and nothing goes above 81 m.
+The eye hovers 9.5 m above the fight tier (49.5 m over the Crown) and nothing goes above 81 m.
 Each tier also has 4–5 rune spots and 2–3 entry pads where a wash-back lands you.
 
 ### Phases (by the Sentinel's HP)
@@ -185,16 +213,16 @@ and are never shorter than 0.8 s.
 
 | # | Name | Tier | Starts at | Gap | Bag (one move per slot) | Forks | Orbs | Shardlings (HP) | Sweep | Gusts | Telegraph × | Eye |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| 1 | Overcast | Terrace | 100 % | 3.6 s | bolts ×2, orb ×2, clap | 0 | 1 | – | – | – | 1.00 | pale blue |
-| 2 | Squall | Gallery | 75 % | 3.2 s | + **sweep**, **shards** | 1 | 2 | 3 (12) | 80°/s | every 17 s | 0.95 | blue |
-| 3 | Tempest | Ramparts | 50 % | 2.8 s | **skyfall** ×2, clap, bolts, sweep, shards, orb+clap | 2 | 2 | 4 (15) | 90°/s | every 14 s | 0.90 | violet |
-| 4 | Eye of the Storm | Crown | 25 % | 2.4 s | skyfall, sweep+clap, bolts, orb+shards, clap, sweep | 2 + trailing | 2 | 5 (16) | 105°/s, **twin** | every 12 s | 0.85 | red |
+| 1 | Overcast | Terrace | 100 % | 1.0 s | bolts ×3, orb ×2, clap, bolts+clap | 0 | 1 | – | – | – | 1.00 | pale blue |
+| 2 | Squall | Gallery | 90 % | 0.9 s | + **sweep**, **shards** | 1 | 2 | 3 (12) | 80°/s | every 17 s | 0.95 | blue |
+| 3 | Tempest | Ramparts | 64 % | 0.8 s | **skyfall** ×2, clap, bolts, sweep, shards, orb+clap | 2 | 2 | 4 (15) | 90°/s | every 14 s | 0.90 | violet |
+| 4 | Eye of the Storm | Crown | 34 % | 0.7 s | skyfall, sweep+clap, bolts, orb+shards, clap, sweep | 2 + trailing | 2 | 5 (16) | 105°/s, **twin** | every 12 s | 0.85 | red |
 
 Claps per phase: single (1); single, double (2); double, cascade, tall (3 and 4). In every phase the
-eye hovers **over the arena centre**, 10 m above the fight tier. It never moves sideways: it rises to
-the next tier (2.5 s) only when a new phase starts, sinks to 3.5 m above the tier during an Overload,
+eye hovers **over the arena centre**, 9.5 m above the fight tier. It never moves sideways: it rises to
+the next tier (2.5 s) only when a new phase starts, sinks to 4.75 m above the tier during an Overload,
 and always turns to face you. So a shelter that covers you from the centre keeps covering you.
-**Skyfall never shares a move with bolts**, so you're never asked to dodge a disc while you hide.
+**Skyfall never shares a move with bolts**: both draw red discs, so one storm of circles at a time.
 
 ### The cast bar
 
@@ -204,23 +232,24 @@ seconds left, then a thin **bar that fills** in that colour. A combo joins both 
 
 The attack's own telegraph (the disc, the pillar, the ghost beam, the white sky) starts during the cast, timed so that
 **the attack fires the moment the bar is full** (`castPlan` in `shared/src/spire/stormrules.ts`). When it's full, the bar blinks
-"NOW!" while the attack runs (at least 1.2 s). The gap before the next cast only starts once the move has resolved.
-While it casts, the eye holds still, its **iris glows the attack's colour**, and its pupil is a weak spot.
+"NOW!" while the attack runs (at least 0.6 s). The gap before the next cast only starts once the move has resolved.
+While it casts, the eye holds still, winds up (a pose per attack), its **core and eyes glow the attack's colour**, and its
+core is a weak spot.
 
 | Attack | Cast at phase 1 (s) | Own telegraph inside it | Cast bar says |
 |---|---|---|---|
-| Lightning | 2.4 | the disc: 1.8 s, down to 1.1 s late in the fight | Step off the red disc |
-| Storm Orb | 2.8 | 0.9 s wind-up, then it flies | Run sideways (with the Ward: Press F as it hits, or run sideways) |
-| Thunderclap | 2.8 | 1.5 s pillar | Jump the cyan ring / Jump both rings / Jump every ring / DOUBLE jump the violet ring |
-| Prism Sweep | 3.0 | 1.7 s ghost beam | Jump the beam, or take cover |
-| Shardlings | 2.4 | none: they rise as it fills | Keep moving |
-| Skyfall | 3.8 | 3 s white sky | Hide under a roof! |
+| Lightning | 2.3 | the disc: 1.8 s, down to 1.1 s late in the fight | Step off the red disc |
+| Storm Orb | 2.0 | 0.9 s wind-up, then it flies | Run sideways (with the Ward: Press F as it hits, or run sideways) |
+| Thunderclap | 2.2 | 1.5 s pillar | Jump the cyan ring / Jump both rings / Jump every ring / DOUBLE jump the violet ring |
+| Prism Sweep | 2.4 | 1.7 s ghost beam | Jump the beam, or take cover |
+| Shardlings | 1.8 | none: they rise as it fills | Keep moving |
+| Skyfall | 2.3 | 1.8 s for the first circle, the rest strike over the next 1.1 s | Step out of every red circle |
 
 Casts scale with the phase's telegraph multiplier (1.00 / 0.95 / 0.90 / 0.85) and are never shorter than the attack's
 own telegraph. A combo casts as long as the longer of the two, and both fire together. Every number is
 `CAST_SECONDS` / `CAST_LIVE_MIN` in `shared/src/spire/tuning.ts`. Gusts aren't cast: they're a timer with a status line.
 
-**Dodging pays.** When a move has fully resolved and you weren't hit during it, you get **"DODGED" and +12 XP**
+**Dodging pays.** When a move has fully resolved and you weren't hit during it, you get **"DODGED" and +8 XP**
 (`DODGE_XP`; a Shardlings-only move doesn't count, they haven't attacked yet). The end screen counts your dodges.
 
 ### Its attacks
@@ -235,11 +264,11 @@ See **Colours** below for the world colours.
 | **Prism Sweep** | P2 | An orange ghost beam on the start angle with a blinking direction arrow, 1.7 s · beep, then a hum. The beam flashes white before it reverses | **Jump it** (feet 0.9 m up), or be **out of the eye's sight** behind a shelter. It starts about 1.3 s of travel behind you. Reversals are announced and brake first | 25 + knockback |
 | **Shardlings** | P2 | Blue crystals rise out of the floor (0.7 s) · chimes | Your wisp shoots the ones within 10 m of you first; the Lance pierces them, Dawnbreak and Thunderstep burn them. 12 / 15 / 16 HP in phases 2 / 3 / 4. They chase you, then **light a 1 s fuse** within 1.9 m and burst. Feet 1.6 m above them are out of reach. At most 8 alive | 15 + knockback |
 | **Gust** | P2 | Wind streaks and a bearing, 2.2 s · whoosh · `GUST from the NE in 2` | Brace or move inward. It pushes you for 3 s and can shove you off a bridge | force 14 |
-| **Skyfall** | P3 | The eye charges for 3 s, the sky goes white, an edge glow · a rising whine, a tick per second | Be **out of the eye's line of sight**: duck under an arch or slab lean-to, or get behind a parapet or stub wall (on the side away from the centre). Open ground takes the full hit | 45 + knockback |
+| **Skyfall** | P3 | A lightning storm: up to 16 red circles across the fight tier (5.5 m apart), one under your feet and three more within 8 m. The first strikes after 1.8 s, the rest ripple outward over 1.1 s · warning tone, thunder | **Step out of every circle** and stand on the ground between them. Shelters don't help | 22 + knockback per strike |
 
 **The shelter rule** (one rule for the whole game): *if the eye can't see you, its beams can't hit
-you.* Prism Sweep and Skyfall test the line from the eye to your chest through the shelter volumes.
-Bolts, orbs and rings ignore shelter. The 0:00 Skyfall ignores it too.
+you.* The Prism Sweep tests the line from the eye to your chest through the shelter volumes.
+Bolts, orbs, rings and Skyfall's lightning storm ignore shelter. The 0:00 finale ignores it too.
 
 With the eye always over the centre and 10 m up, cover means **putting the shelter between you and the
 centre**. The Terrace arches and Gallery slabs are **lean-tos**: a roof with a solid back wall on the
@@ -265,16 +294,16 @@ ward.
 
 | Source | XP |
 |---|---|
-| Damage to the Sentinel | 0.15 per point (≈ 510 over a full kill) |
+| Damage to the Sentinel | 0.085 per point (≈ 480 over a full kill) |
 | Shardling burned | 14 |
-| A move dodged (no hit during it) | 12 |
+| A move dodged (no hit during it) | 8 |
 | Parry | 15 |
 | Rune stomped | 25 |
 | Overload (each phase break) | 50 |
 
 | Level | Total XP | Unlocks |
 |---|---|---|
-| 1 | 0 | the wisp, Storm Tonic |
+| 1 | 0 | the wisp |
 | 2 | 60 | **Grounding Ward** (F) |
 | 3 | 150 | **Beacon Lance** (1) |
 | 4 | 270 | **Gale Dash** (2) |
@@ -294,8 +323,8 @@ talent offer, and a coarse 5-minute fight simulation. `shared/test/balance.test.
 that **never takes a wisp talent** over 40 seeded talent offers and checks the curve. The typical run's
 assumptions are listed at the top of the test:
 - the wisp has a clear line 70 % of the time;
-- 25 % of its eye hits land on the pupil;
-- 5 moves dodged a minute, 3 parries, 2 stomps per Overload;
+- 25 % of its eye hits land on the core (the weak spot);
+- 8 moves dodged a minute (a move comes every ~5 s), 3 parries, 2 stomps per Overload;
 - half of every Shardling wave burned;
 - the Lance (at 75 % charge) and Dawnbreak used on cooldown;
 - the best wisp card taken at every level-up.
@@ -304,10 +333,23 @@ Current result (40 seeds):
 
 | | 1:00 | 2:00 | 3:00 | 4:00 | 5:00 |
 |---|---|---|---|---|---|
-| Typical run: level · eye HP | 2.0 · 3142 | 3.3 · 2574 | 4.5 · 1668 | 5.6 · 562 | dead (mean kill 4:11, 34/40 seeds) |
-| No wisp talents: level · eye HP | 2.0 · 3173 | 3.0 · 2807 | 4.0 · 2262 | 5.0 · 1820 | 1201 left (65 % dealt, 0/40 kill it) |
+| Typical run: level · eye HP | 2.0 · 5147 | 4.0 · 3919 | 5.1 · 2226 | 5.9 · 603 | dead (mean kill 3:55, 35/40 seeds) |
+| No wisp talents: level · eye HP | 2.0 · 5202 | 4.0 · 4489 | 4.0 · 3835 | 5.0 · 2987 | 2182 left (61 % dealt, 0/40 kill it) |
 
-Typical levels: 2 at 0:39, 4 at 2:05, 6 at 3:52. Base wisp: 4.2 dps (with base crits).
+Typical levels: 2 at 0:37, 4 at 1:22, 6 at 3:27. Typical phase breaks (Overload starts): 1:11, 2:22, 3:22.
+Base wisp: 7.35 dps (with base crits).
+
+**Second pacing pass (2026-11-24).** More hectic: the gaps between moves are cut again to 1.0 / 0.9 / 0.8 / 0.7 s,
+and the cast bar's "NOW" hold to 0.6 s, so a move comes about every 3.2 s in phase 1 (2.6 s in phase 4), plus the
+attack's own run time. Skyfall became a lightning storm of red circles instead of a hide-under-a-roof strike.
+
+**Pacing pass (2026-11-24).** Phase 1 used to last until about 2:07, over 40 % of the fight, with a move every
+~6 s. Now: the wisp starts at 7 dmg (was 4), phase 1 is 10 % of the HP (was 25 %), the gaps are halved
+(1.8 / 1.6 / 1.4 / 1.2 s), every cast is trimmed to its telegraph + 0.5 s, the first move comes after 3 s, and
+phase 1 ends on a bolts + clap combo. To keep the 4:00 kill, the eye has 5600 HP (was 3400), with more of it in the
+later phases, and dodge XP (8, was 12) and damage XP (0.085, was 0.15) are scaled so levels keep their pace.
+`shared/test/tuning.test.ts` checks the attack rate (average cast + gap: phase 1 ≤ 4.5 s), and
+`shared/test/balance.test.ts` checks that phase 1 ends by ~1:20 and no phase drags past 1:30.
 
 ### Talents (1 of 3 on every level-up)
 
@@ -329,22 +371,28 @@ Typical levels: 2 at 0:39, 4 at 2:05, 6 at 3:52. Base wisp: 4.2 dps (with base c
 
 | Talent | Max | Effect per rank |
 |---|---|---|
-| Quickflash | 3 | −12 % to all cooldowns (not the tonic or the wisp) |
+| Quickflash | 3 | −12 % to all cooldowns (not the wisp) |
 | Stormhide | 3 | +25 max HP and a full heal |
 | Perfect Ground | 2 | Ward lasts +0.15 s, parries deal +50 % |
 | Prismheart | 2 | Parries deal +40 % and heal 10 HP |
 | Featherlight | 1 | Jump +0.6 m higher (all jumps), glide falls 40 % slower |
 | Second Wind | 1 | Once per run, a lethal hit leaves you at 1 HP (1.5 s untouchable) |
 | Thunderstep | 2 | Rune stomps deal +75 % and send a ring that burns Shardlings within 6 m for 40 |
-| Tinker's Satchel | 2 | +1 tonic now, +1 tonic capacity, +15 % tonic drop chance |
 
 With everything maxed, a level-up gives one more (uncapped) rank of Wisp Edge. Sunforged (redundant with Wisp
 Edge) and Flareburst (Nova) are gone. Internal ids still say `quickwick`, `tallowskin` etc. in the code.
 
-### Loot
+### Potions
 
-Shardlings drop a **Storm Tonic vial** 30 % of the time (bobbing, 20 s). Walk over it to pick it
-up. When you're full it heals 15 HP instead.
+There's no potion inventory. **One green potion lies on each tier** (Terrace, Gallery, Ramparts, Crown), at a
+random spot that's re-rolled at every fight start and Retry. Walk over it to drink it: it heals **35 % of your max
+HP**. At full HP it stays where it is ("FULL HP"), so you can come back for it. Each one can be drunk once per
+run. A thin green light above it marks it across the tier, and the low-HP hint points at it while the fight
+tier's potion is still there.
+
+Where it may lie (`potionSpot` / `potionKeepOut` in `shared/src/spire/rules.ts`, `shared/test/potions.test.ts`):
+on the tier's pads, at least 1.5 m from an edge, and clear of the vents that board or land on that tier, the rune
+spots, the entry pads, the shelters and the Terrace gate. Shardlings don't drop anything.
 
 ### Grade
 
@@ -375,32 +423,33 @@ gate · 5:00 on the clock". It shows for 6 s and goes early once you walk 2.5 m 
 - Lobby: a soft gold beam over the gate with the gold gate marker bobbing inside it.
 - Below the fight tier: a mint light pillar and an updraft marker over every live updraft out of your tier.
 - Overload: a stomp marker over each active rune until your first stomp of the run.
-- Skyfall cast: a white shelter marker over every shelter of the fight tier, pulsing until the cast ends.
+- Skyfall: the red circles themselves (no shelter markers: shelters don't help against it).
 
 **Fight HUD** (fixed 1920 x 1080 virtual canvas):
 - **Top centre, the boss block**: the name, the phase chip (yellow; it becomes the Overload countdown during an
   Overload; cyan WEAK SPOT / STAGGERED chips join it), and the phase bar. `T.HUD.bossBar` picks the bar:
   `'split'` (four slanted segments, HP drains right to left, a yellow bolt between each) or `'connected'` (one
-  slanted bar with the bolts on it at 75 / 50 / 25 %). A passed phase greys its bolt; a hit leaves a white chip.
+  slanted bar with the bolts on it at the phase thresholds, 90 / 64 / 34 %). A passed phase greys its bolt; a hit leaves a white chip.
 - **Top right**: the clock in a violet slab (yellow and pulsing in the last 30 s).
 - **The cast slot** under the boss: a magenta slab with the attack name and a violet slab with what to do (the key,
   if any, in yellow), sliding in from both sides, with a drain line under them. When nothing is casting it carries a
   warning (gust, Overload, tier charging: the first one of each kind per run with its FIRST TIME line), a status
-  line (`say()`: unlocks, talents taken, tonics, "can't use that yet") or the urgent objective (charged stone,
+  line (`say()`: unlocks, talents taken, potions, "can't use that yet") or the urgent objective (charged stone,
   climb to the fight tier, stomp the runes). It moves up while the level-up cards are open.
 - **Bottom left**: the yellow level block, the big HP number "81 / 112", the slanted HP bar (magenta and pulsing
   under 30 %) and the yellow XP line.
 - **Bottom right, the kit**: the wisp's round gold badge (a ring pulses out with each shot) with its real damage
   rate under it ("WISP 4.4/S"), then one upright violet square per unlocked ability (a slot appears when it
   unlocks). A stripe on the bottom edge gives the state: yellow ready, cyan filling while cooling, grey otherwise.
-  The key, the cooldown seconds (cyan) or "4 x2" for the tonic sits under the slot, never on the icon.
+  The key or the cooldown seconds (cyan) sits under the slot, never on the icon.
 - **Phase change**: a lightning bolt draws across the screen left to right, one soft white flash, then the phase
   name pops in (thick outline, hard shadow, violet glow) over a yellow subtitle; it holds about 1.5 s. Overload and
   the win use the same treatment without the flash.
 - **Level-up**: centred "Level 4!", three violet cut-corner cards rising in (yellow name, white description, rank
   pips), the selected one yellow with near-black text and lifted. Tap E moves it, hold E takes it, it's taken for
   you after 20 s; the fight keeps running. Cards are clickable.
-- **Centre**: the skill pop over the avatar (DODGED, JUMPED, PARRY, STOMP, SHELTERED) and the lance charge line.
+- **Centre**: the skill pop over the avatar (DODGED, JUMPED, PARRY, STOMP, SHELTERED for a sweep hidden from) and the
+  lance charge line.
 - **Edges**: a vignette, red on a hit, green on a heal, gold on a level-up, white ramping up during a Skyfall cast,
   faint magenta held under 30 % HP.
 - **Top left (dev only)**: the **Debug** button at left 360, only when `world.json` `debug.hud` is true.
@@ -418,18 +467,19 @@ module and the cast bar use):
 | red | **Lightning**: the strike discs and the aim beam (a Shardling's fuse too) |
 | orange | **Prism Sweep** (it flashes white before it reverses) |
 | gold | **You**: the wisp, its sparks, the Lance, the Ward, a parried orb, the gate and its marker; also the **runes** to stomp |
-| green | heal: tonic vials, heal numbers |
+| green | heal: the potions on the tiers (and their light), heal numbers |
 | mint | **updrafts**: live vents, their air columns and the guide pillars |
 | cyan | **Thunderclap** ring and pillar (jump) |
 | violet | **tall Thunderclap** ring and pillar (double jump) |
 | magenta | **Storm Orb** and the ring under you |
 | blue | **Shardlings** |
-| white | **Skyfall** (the sky turns white) |
+| white | **Skyfall**'s cast bar (its strikes are red circles, like lightning) and the 0:00 finale's white sky |
 | orange → red floor | a tier **charging**, then **charged** |
 | dim steel | decoration only (shelter trim, the storm glass on the rims) |
 | night stone | all the models around the arena (only the base-camp fire and the gate torches are lit) |
 
-The Sentinel keeps its per-phase colours (ice blue, blue, violet, red) on its crystal; while it casts, its iris glows the attack's colour.
+The Sentinel keeps its per-phase colours (cyan, blue, violet, red) on its plate seams (white on a hit, dim in the Overload);
+while it casts, its core and eyes glow the attack's colour, and in phase 4 they burn white-hot.
 
 ## Debug panel (starts hidden: the **Debug** button top left opens it, **Hide** closes it)
 
@@ -469,7 +519,10 @@ small screen.
 | `AvatarLocomotionSettings` | jump heights and glide for the whole scene, and the slow on charged stone |
 | `InputModifier` | brief stun effects on hits |
 | `TriggerArea` | the Terrace gate and the vent columns |
-| `Tween` | particles, the bolt-disc rings, wind streaks, the crown shards and the eye's shatter |
+| `ParticleSystem` | the boss-fight effects (`vfx.ts`): strike impacts, the core charge, the storm aura, orb trails, parry pops, Overload and the death |
+| `Tween` | the small primitive bursts, wind streaks, the rune circles' spin and the boss shrinking away after its death clip |
+| `Animator` | the boss's 25 clips (crossfaded by stepping state weights in `adapter.ts`) |
+| `GltfNodeModifiers` | the boss's glow: core, eyes and plate seams recoloured per cast, phase, hit and Overload |
 | `SkyboxTime` / `EnvironmentFog` | the night sky and storm fog |
 | `AudioSource` | every sound effect (global, round-robin voices) |
 | `movePlayerTo` | restart, retry and wash-back teleports |
@@ -483,31 +536,38 @@ small screen.
 - `shared/src/spire/stormrules.ts`: pure helpers for the attacks (bolt aim, rings, sweep, gusts).
 - `shared/src/spire/arena.ts`: the pads and shelters cut into boxes (both builds use it).
 - `shared/src/spire/decor.ts`: where every decoration model goes (pure data from `layout.ts`); `tools/make-models.mjs` builds the models.
-- `shared/src/spire/look.ts`: how the Sentinel is put together from its models (both builds use it).
+- `shared/src/spire/look.ts`: the boss model's data: scale, clips, glow nodes and colour plan, its measured silhouette (both builds and the tools use it). `shared/src/spire/titanglb.ts` is generated: what the shipped GLB holds.
 - `shared/src/level.ts`: the arena through Platform (the web build; the start of the three.js port).
 - `platforms/dcl/src/level.ts`: builds the pads, shelters, vents, runes, the gate, sky, fog and lightning, and places the decoration.
 - `platforms/dcl/src/fight.ts`: flow, phases, the Overload, the attack scheduler, damage to the Sentinel, stats and grade, restart, debug hooks.
 - `platforms/dcl/src/climb.ts`: tier charging, the storm chasing you up, charged-stone damage and slow, wash-back.
-- `platforms/dcl/src/sentinel.ts`: the eye (hovers over the centre, rises and sinks, faces you, crown shards, phase colours).
+- `platforms/dcl/src/sentinel.ts`: the boss (hovers over the centre, rises and sinks, turns to face you, the clip state machine, the glow, the hit test).
 - `platforms/dcl/src/storm.ts`: facade over the attacks and the cast (`beginCast`: the bar, then each attack fires as it fills); `platforms/dcl/src/stormkit.ts` holds what they share, including the cast state the HUD draws.
 - `platforms/dcl/src/bolts.ts`, `platforms/dcl/src/orb.ts`, `platforms/dcl/src/rings.ts`, `platforms/dcl/src/beams.ts`, `platforms/dcl/src/gusts.ts`: one attack each.
-- `platforms/dcl/src/adds.ts`: Shardlings and tonic vials.
+- `platforms/dcl/src/adds.ts`: Shardlings.
+- `platforms/dcl/src/potions.ts`: the potions (one per tier, drunk by walking over them).
 - `platforms/dcl/src/player.ts`: input, aim (Lance, Dash), the five abilities, the Sunspark projectiles the wisps fire (`fireSunspark`), damage taken, the rune stomp.
 - `platforms/dcl/src/companion.ts`: the wisps (follow, bob, auto-fire on their own fight-time timers through `fireSunspark`, Twin Wisp).
 - `shared/src/spire/balance.ts`: pure balance model: the wisp formulas (used by the game), the talent offer, the fight simulation for `shared/test/balance.test.ts`.
 - `platforms/dcl/src/progression.ts`: XP, levels, talents (the offer always has a wisp talent) and every derived stat, including the wisp's.
-- `platforms/dcl/src/fx.ts`: pooled particles. `platforms/dcl/src/sfx.ts`: sound playback (`tools/make-sfx.mjs` makes the wavs).
+- `platforms/dcl/src/vfx.ts`: the boss-fight particle effects (native `ParticleSystem`, Kenney CC0 textures), built from the recipes in `shared/src/spire/fx.ts` by `platforms/dcl/src/particles.ts`. `tools/make-fx.mjs` builds the textures; `platforms/dcl-fxlab` shows every effect in both texture sets (research: `docs/research/boss-vfx.md`).
+- `platforms/dcl/src/fx.ts`: the small pooled primitive bursts (the player's sparks, glass, motes). `platforms/dcl/src/sfx.ts`: sound playback (`tools/make-sfx.mjs` makes the wavs).
 - `platforms/dcl/src/palette.ts`: the colour language (every gameplay colour, and the cast bar's colour per attack).
 - `platforms/dcl/src/state.ts`: shared run state. `platforms/dcl/src/lib.ts`: helpers (`place()`, `model()`, `look()` for pre-coloured model sets, `tuning.push`).
 - `platforms/dcl/src/ui.tsx`: HUD root. `platforms/dcl/src/hud/`: `shapes.ts` (every shape's numbers, shared with `tools/make-hud.mjs`), `theme.ts` (palette, easing), `parts.tsx` (text with hard shadow, slabs, fills, boxes, glyphs, key caps), `art.ts` (which art and fonts exist), `boss.tsx` (boss block, clock, cast slot), `player.tsx` (player block, kit), `levelup.tsx` (cards), `banner.tsx` (phase change, pops, vignette), `screens.tsx` (lobby, end screen), `debug.tsx`. The glyph atlas map is `shared/src/spire/uiatlas.ts`.
 - `shared/src/spire/onboarding.ts`: every onboarding string, plus the pure rules (`objective`, first-time lines, `castLine`).
-- `platforms/dcl/src/guide.ts`: world guidance (gate beam and marker, updraft pillars and markers, stomp and shelter markers) and the live objective state.
-- `shared/test/`: `node --test` suites for layout (including the gate beam), rules, storm rules (including the opening bag), balance, onboarding and the art placement (`decor.test.ts`).
+- `platforms/dcl/src/guide.ts`: world guidance (gate beam and marker, updraft pillars and markers, stomp markers) and the live objective state.
+- `shared/test/`: `node --test` suites for layout (including the gate beam), rules, storm rules (including the opening bag), balance, onboarding, the art placement (`decor.test.ts`) and the boss's size and hit volume (`look.test.ts`).
 
 ## What to check in the client
 
-- **The art** (new): does the crystal Sentinel read as the eye from every tier, and do its phase colours, hit flash
-  and Overload dim swap cleanly (no flicker when a copy is shown)? Are the Shardlings (blue → white → red) still
+- **The particle effects** (new, `vfx.ts`; the FX lab looked right, the fight hasn't been played with them): lightning impacts (bolts, Skyfall, the finale), the spinning rune circles on every strike disc (do they end exactly when the strike lands?), the core charge pulling motes into the chest in the cast's colour then flashing, the storm aura up the Titan's funnel (blue, then the phase colour, white in phase 4), Thunderclap sparks, the orb's magenta trail (gold once parried), the Overload burst and the death (crackle, a swelling white core, then the blast as the model shrinks). Watch the frame rate during Skyfall (16 strikes) and the explorer's particle counter (`n / 1000`). Do they still read with bloom off (the Low preset)?
+- **The Tempest Titan** (new): does it read from every tier, and is the core easy to see and aim at? Do the
+  `GltfNodeModifiers` recolours apply at all (the log says `GLTF Node path '…' not found` if a path is wrong), and
+  do the cast colours, phase seams, hit flash, Overload dim and white-hot phase 4 glow at night? Do the clips play
+  and crossfade without pops (wind-up → charge → fire → idle, hit, Overload, death)? What does a one-shot clip do when
+  it ends (hold its last frame or snap to the bind pose)? Is the 140°/s turn right? Does the frame rate hold?
+- **The art**: are the Shardlings (blue → white → red) still
   easy to spot against the stone? Do the glTF colours and glow match the preview (emissive strength differs between
   renderers)? Do the gate torches face out from the arch, and are the statues facing the eye (the glTF handedness
   flip can mirror them)? Is the frame rate fine with about 250 models?
@@ -516,11 +576,14 @@ small screen.
   `[storm-spire] feet offset measured: …`. The debug panel's Feet line says `(measured)`. Then check the two bugs it
   should fix: a Thunderclap ring hurts you when you don't jump it (and says JUMPED! when you do), and standing on
   charged stone burns 5 HP every 0.5 s and slows you.
-- **The cast bar** (now in the boss panel, under the HP bar): readable at a glance mid-fight? Is a 2.4 s Lightning
-  cast with a 1.8 s disc fair, now that it's the most common move? Does the pace (casts plus gaps of 3.6 / 3.2 /
-  2.8 / 2.4 s) feel right? Do the "DODGED +12 XP" pops feel rewarding or noisy?
+- **The cast bar** (now in the boss panel, under the HP bar): readable at a glance mid-fight? Is a 2.3 s Lightning
+  cast with a 1.8 s disc fair, now that it's the most common move? Does the pace (casts plus gaps of 1.0 / 0.9 /
+  0.8 / 0.7 s) feel right? Do the "DODGED +8 XP" pops feel rewarding or noisy?
+- **The pacing pass** (see Balance): does phase 1 feel exciting now, and is it over in about a minute? Is the
+  faster attack rate still readable, or does the cast bar flicker from one move to the next? Do you take too much
+  damage now that moves come about twice as often as before the pacing passes (watch HP and potions in phases 3 and 4)?
 - **The new colours**: can you tell the magenta orb, mint updrafts, gold runes, blue Shardlings, orange sweep and
-  cyan / violet rings apart at a glance? Does the iris glow read as "it's casting this"?
+  cyan / violet rings apart at a glance? Does the core and eye glow read as "it's casting this"?
 
 Most of this hasn't been run in a client yet. Run it with the Explorer MCP or `npm run dcl` (see above).
 
@@ -533,22 +596,22 @@ Most of this hasn't been run in a client yet. Run it with the Explorer MCP or `n
 - **Ring heights** against a single and a double jump: the cyan ring (0.8 m) and the violet tall ring (1.7 m).
 - **Updraft strength for the 14 m lifts** (the Push knob): tiers are now 12 m apart, and `VENT_IMPULSE` / `VENT_FORCE` went from 12 / 30 to 18 / 45 (×1.5) as a first guess. Do the vents carry you all the way up in a few seconds without launching you far past the tier? The short base-camp vent (1.3 m → 4 m) has its own `APPROACH_VENT_IMPULSE` / `APPROACH_VENT_FORCE` at the old 12 / 30, so it should feel as before.
 - **Dropping 12 m** to a lower tier (a missed jump, a gust): does it read as a fall rather than a teleport, and is the way back up obvious?
-- **Aiming at the eye from a lower tier**: it hovers 10 m above the fight tier, 22 m above the tier below, so does the camera and aim assist reach it?
+- **Aiming at the eye from a lower tier**: it hovers 9.5 m above the fight tier, 21.5 m above the tier below, so does the camera and aim assist reach it?
 - **Does the open centre read well?** With no column, is the shaft of sky readable as "the eye's space", is the eye easy to keep in view while climbing, and do players try to jump into the hole?
 - **How sheltering feels** with the eye always at the centre: do the arch and slab lean-tos read as "duck in here" (open side outward, back wall towards the eye)? Is the back wall in the way when you climb or dodge a ring on the Terrace and Gallery? Are the parapets and stub walls (now wider, and the stubs taller) easy to get behind in time?
 - **Fall wash-back**: the fade, the 15 HP, landing on an entry pad of the fight tier.
 - **Restart mid-climb**: start the fight, let a tier reach CHARGING or charged, stand on charged stone (slowed), then press Restart and the end-screen Retry, also inside a vent column and during a gust. No tier should keep flickering, no updraft or gust should push you, you should not be slowed, the screen should fade in from black, and the timer tick should restart.
-- **The talent tray**: press Level up mid-fight. The clock keeps running, the Sentinel keeps casting and 1 / 2 / 3 / 4 / F still work. Tap E moves the highlight, holding E 0.4 s takes it (a gold bar fills), a click takes a card, and after 20 s it takes the highlighted card.
-- On a win or death with Shardlings alive, they vanish (none frozen behind the end screen). The Skyfall whine plays ahead of the strike, the vent whoosh plays when the tiers rise, plus the clap ring sound.
+- **The talent tray**: press Level up mid-fight. The clock keeps running, the Sentinel keeps casting and 1 / 2 / 3 / F still work. Tap E moves the highlight, holding E 0.4 s takes it (a gold bar fills), a click takes a card, and after 20 s it takes the highlighted card.
+- On a win or death with Shardlings alive, they vanish (none frozen behind the end screen). The 0:00 finale's thunder plays, the vent whoosh plays when the tiers rise, plus the clap ring sound.
 - **Terrace → Gallery vents** sit tangent to the Gallery's outer edge (r 27.75 with a 1.5 m radius, edge 0.75 m outside the Gallery): a rising player may graze the slab.
 - **Gallery → Ramparts vents** are at r 20.75, so you need about a 1.25 m step inward to land on the platforms (outer faces at r ≈ 18).
 - **The 3 s wash-back grace** against the real teleport delay: can a second wash-back slip in, or is 3 s too long?
 - **The wisp's feel and position**: is 0.9 m right, 1.5 m up, 0.3 m behind a good spot for the third-person camera (visible, not in the way of the crosshair)? Does the follow (`COMPANION_FOLLOW` 6) trail nicely or lag when you run, and does it swing too much when the avatar turns? Is the bob (0.12 m) noticeable?
-- **Wisp-only damage** (change set 3): does the fight feel active enough without shooting, with dodging, parries, stomps and the Lance as your inputs? Is the level-1 wisp (4 dmg/s) readable as "weak but growing", and does a good run feel like it snowballs from about 3:00? The balance model says a typical run kills at about 4:00 and a run with no wisp talents can't. Check that against a real run's end screen (time, Wisp hits, level).
+- **Wisp-only damage** (change set 3): does the fight feel active enough without shooting, with dodging, parries, stomps and the Lance as your inputs? Is the level-1 wisp (7 dmg/s) readable as "weak but growing", and does a good run feel like it snowballs from about 3:00? The balance model says a typical run kills at about 4:00 and a run with no wisp talents can't. Check that against a real run's end screen (time, Wisp hits, level).
 - **Shardlings without Nova**: 12 / 15 / 16 HP and the wisp only shoots ones within 10 m of you. Do they get to you too often in phases 3 and 4 at low level?
 - **Twin Wisp**: does a second, smaller wisp on the left shoulder read well and stay out of the camera's way?
 - **The wisp and cover**: it floats 0.9 m to your right, so it can peek past a wall you're hiding behind and keep shooting, or be blocked while you aren't.
-- **Pupil-window readability**: pupil crits only count while the eye casts or charges an attack, or is overloaded. Can you tell when the pupil is live (the iris glow)?
+- **Weak-spot readability**: core crits only count while the eye casts or charges an attack, or is overloaded. Can you tell when the core is live (it glows the attack's colour while casting; in the Overload the seams and eyes go dim but the core keeps glowing)?
 - **New sound clips** (thunder, shatter, clap, skyfall, gust, vent, crackle) are untuned by ear.
 - **The taller debug panel** on your screen size.
 - **Player height**: the chest-to-feet offset starts at a 0.88 m guess and is measured in play (see the first item). The Feet offset buttons switch to manual if the measurement is ever wrong.

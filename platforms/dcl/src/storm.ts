@@ -1,6 +1,6 @@
 // The Stormglass Sentinel's attacks: the facade over bolts.ts, orb.ts, rings.ts, beams.ts and gusts.ts
 // (replaces Tallow's attacks). Every move starts with a CAST: the boss panel shows a cast bar with the attack's name
-// and a few words on what to do, in the attack's colour (palette.ts), and the eye's iris glows that colour. Each attack's own world
+// and a few words on what to do, in the attack's colour (palette.ts), and the boss's core and eyes glow that colour. Each attack's own world
 // telegraph (disc, pillar, ghost beam, white sky) starts during the cast so that it fires the moment the bar is
 // full (stormrules.castPlan). Driven by fight time; every
 // entity is pooled at setup. A move you come through without being hit gives DODGE_XP.
@@ -15,7 +15,8 @@
 //
 // Combo rule: Skyfall never runs at the same time as bolts (the bags never pair them; beginCast and fire() refuse too).
 import { boltChargeLen, setupBolts, boltsBusy, resetBolts, startBolts, updateBolts } from './bolts'
-import { beamNames, finalSkyfall, resetBeams, setupBeams, skyfallBusy, startSkyfall, startSweep, sweepBusy, updateBeams } from './beams'
+import { beamNames, finalSkyfall, resetBeams, setupBeams, startSweep, sweepBusy, updateBeams } from './beams'
+import { resetSkyfall, setupSkyfall, skyfallBusy, skyfallCharge, startSkyfall, updateSkyfall } from './skyfall'
 import { readyForAttacks } from './climb'
 import { forceGust, gustName, resetGusts, setupGusts, updateGusts } from './gusts'
 import { orbBusy, resetOrb, setupOrb, startOrb, updateOrb } from './orb'
@@ -24,7 +25,7 @@ import { playerChest, v3 } from './lib'
 import { grantXp } from './progression'
 import { castLine, FIRST_TIME } from '@shared/spire/onboarding'
 import { castHue } from './palette'
-import { setCastGlow } from './sentinel'
+import { sentinelCast, sentinelCastOff, sentinelFire } from './sentinel'
 import { popSkill, run, say, seenWarnings, warning } from './state'
 import { sfx } from './sfx'
 import { cast, casting, hold, phase, releaseAllHolds, resetStormFx, setupStormFx, stormHooks, teleT } from './stormkit'
@@ -40,6 +41,7 @@ export function setupStorm() {
   setupOrb()
   setupRings()
   setupBeams()
+  setupSkyfall()
   setupGusts()
 }
 
@@ -51,7 +53,7 @@ function teleFor(kind: StormAttack): number {
   if (kind === 'orb') return teleT(T.ORB_WINDUP)
   if (kind === 'clap') return teleT(T.CLAP_WARN)
   if (kind === 'sweep') return teleT(T.SWEEP_WARN)
-  if (kind === 'skyfall') return teleT(T.SKYFALL_WARN)
+  if (kind === 'skyfall') return skyfallCharge()
   return 0 // Shardlings rise the moment the bar fills
 }
 
@@ -93,8 +95,8 @@ export function beginCast(move: StormAttack[], clapPattern?: ClapPattern): boole
     hitsAtStart: run.stats.hitsTaken,
     teach: firstTimeLine(kinds)
   })
-  hold('cast', true) // the eye holds still (and its pupil is a weak spot) while it casts
-  setCastGlow(cast.color)
+  hold('cast', true) // the eye holds still (and its core is a weak spot) while it casts
+  sentinelCast(kinds[0], cast.color) // core + eyes glow the colour; windup_<kind>, then charge_<kind> (a combo: the first kind's clips)
   sfx('charge')
   return true
 }
@@ -112,7 +114,7 @@ function fire(kind: StormAttack, tele: number) {
   if (kind === 'bolts') {
     if (!skyfallBusy()) startBolts(tele)
   } else if (kind === 'skyfall') {
-    if (!boltsBusy()) startSkyfall()
+    if (!boltsBusy()) startSkyfall(tele)
   } else if (kind === 'orb') startOrb()
   else if (kind === 'clap') startClap(cast.clap)
   else if (kind === 'sweep') startSweep()
@@ -139,7 +141,7 @@ function updateCast(dt: number) {
     cast.state = 'live'
     cast.liveT = 0
     hold('cast', false)
-    setCastGlow(null)
+    sentinelFire() // fire_<kind>, then idle
     return
   }
   cast.liveT += dt
@@ -156,7 +158,7 @@ function updateCast(dt: number) {
 function resetCast() {
   cast.state = 'off'
   cast.kinds = []
-  setCastGlow(null)
+  sentinelCastOff()
 }
 
 /** Debug: cast a clap with a given pattern (the "Tall clap" button). */
@@ -205,6 +207,7 @@ export function resetStorm() {
   resetOrb()
   resetRings()
   resetBeams()
+  resetSkyfall()
   resetGusts()
   resetStormFx()
   releaseAllHolds()
@@ -218,6 +221,7 @@ export function updateStorm(dt: number, clock: number) {
   updateOrb(dt, clock)
   updateRings(dt, clock)
   updateBeams(dt)
+  updateSkyfall(dt)
   updateGusts(dt, skyfallBusy(), readyForAttacks())
 }
 

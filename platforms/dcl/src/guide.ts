@@ -3,23 +3,21 @@
 // (docs/GAME.md, "World cues"):
 //  - lobby: a soft gold beam over the GATE with the gate marker bobbing inside it;
 //  - fight: a mint light pillar + an updraft marker over each live updraft out of the tier you stand on while you're
-//    below the fight tier; a stomp marker over active runes until you've stomped one; a shelter marker over every
-//    shelter of the fight tier while a Skyfall is on the cast bar.
+//    below the fight tier; a stomp marker over active runes until you've stomped one. (Skyfall draws its own red
+//    circles: skyfall.ts.)
 // Everything is created at setup (after setupLevel: the runes and vents must exist).
 import { Entity, Transform } from '@dcl/sdk/ecs'
 import { climb } from './climb'
-import { GATE_BEAM, SHELTERS, TIER_NAMES, TIER_Y } from '@shared/spire/layout'
-import { shelterParts } from '@shared/spire/arena'
+import { GATE_BEAM, TIER_NAMES } from '@shared/spire/layout'
 import { padUnderPlayer, runes, ventStates } from './level'
 import { cylinder, hide, marker, markerTexture, v3 } from './lib'
 import { objective, Objective } from '@shared/spire/onboarding'
 import { alpha, HUE } from './palette'
 import { run } from './state'
-import { cast } from './stormkit'
 import { ui } from './hud/art'
 import { T } from '@shared/spire/tuning'
 
-// palette.ts: gold = your path (gate, runes), mint = updrafts, white = Skyfall shelter.
+// palette.ts: gold = your path (gate, runes), mint = updrafts.
 const GOLD_SOFT = alpha(HUE.you, 0.14)
 const MINT = HUE.updraft
 const UPDRAFT_POOL = 4 // the most vents out of any one tier
@@ -30,9 +28,6 @@ let gateMark: Marker
 const pillars: Entity[] = []
 const updraftMarks: Marker[] = []
 const stompMarks: Marker[] = []
-/** Per tier: the shelter tops (x, roof top y, z). */
-const shelterTops: { x: number; y: number; z: number }[][] = []
-const shelterMarks: Marker[] = []
 let textured = false
 let shownUpdrafts = '' // key of the vents currently marked (only moved on change)
 let clock = 0
@@ -54,34 +49,23 @@ export function setupGuide() {
     updraftMarks.push(marker(1.4))
   }
   runes.forEach(() => stompMarks.push(marker(1.2)))
-  TIER_Y.forEach((_y, t) => {
-    shelterTops[t] = SHELTERS.filter((s) => s.tier === t).map((s) => {
-      const parts = shelterParts(s, TIER_Y)
-      const roof = parts.filter((p) => p.part === 'roof')
-      const top = (roof.length ? roof : parts).reduce((a, p) => (p.y + p.h / 2 > a.y + a.h / 2 ? p : a))
-      return { x: top.x, y: top.y + top.h / 2, z: top.z }
-    })
-  })
-  const most = Math.max(0, ...shelterTops.map((l) => l.length))
-  for (let i = 0; i < most; i++) shelterMarks.push(marker(1.6))
   resetGuide()
 }
 
 export function resetGuide() {
   shownUpdrafts = ''
   for (const e of pillars) hide(e)
-  for (const m of [...updraftMarks, ...stompMarks, ...shelterMarks]) hide(m.e)
+  for (const m of [...updraftMarks, ...stompMarks]) hide(m.e)
 }
 
 /** Give the markers their textures once the scene's content list says the art is there. */
 function applyTextures() {
   if (textured) return
-  const tex = { gate: ui('mark_gate'), updraft: ui('mark_updraft'), stomp: ui('mark_stomp'), shelter: ui('mark_shelter') }
-  if (!tex.gate || !tex.updraft || !tex.stomp || !tex.shelter) return
+  const tex = { gate: ui('mark_gate'), updraft: ui('mark_updraft'), stomp: ui('mark_stomp') }
+  if (!tex.gate || !tex.updraft || !tex.stomp) return
   markerTexture(gateMark.e, tex.gate)
   for (const m of updraftMarks) markerTexture(m.e, tex.updraft)
   for (const m of stompMarks) markerTexture(m.e, tex.stomp)
-  for (const m of shelterMarks) markerTexture(m.e, tex.shelter)
   textured = true
   shownUpdrafts = '' // re-place the updraft markers with their art
 }
@@ -109,15 +93,6 @@ export function updateGuide(dt: number) {
     const m = stompMarks[i]
     if (!r.active || run.stats.stomps > 0 || run.flow !== 'fight') return hide(m.e)
     showMark(m, v3(r.x, r.y + 2.4 + 0.1 * Math.sin(clock * 8), r.z))
-  })
-  // Shelter markers while a Skyfall is on the cast bar, pulsing at 2 Hz.
-  const sky = run.flow === 'fight' && cast.state !== 'off' && cast.kinds.includes('skyfall')
-  const tops = sky ? shelterTops[climb.fightTier] ?? [] : []
-  const k = 1 + 0.12 * Math.sin(clock * Math.PI * 4)
-  shelterMarks.forEach((m, i) => {
-    const p = tops[i]
-    if (!p || !textured) return hide(m.e)
-    show(m.e, v3(p.x, p.y + 1.2, p.z), m.size * k)
   })
 }
 

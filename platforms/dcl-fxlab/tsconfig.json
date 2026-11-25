@@ -1,0 +1,22 @@
+{
+  "compilerOptions": {
+    "allowJs": true,
+    "strict": true,
+    "resolveJsonModule": true,
+    "baseUrl": ".",
+    "paths": {
+      "@shared": [
+        "../../shared/src/index.ts"
+      ],
+      "@shared/*": [
+        "../../shared/src/*"
+      ]
+    }
+  },
+  "include": [
+    "src/**/*.ts",
+    "src/**/*.tsx",
+    "../../shared/src/**/*.ts"
+  ],
+  "extends": "@dcl/sdk/types/tsconfig.ecs7.json"
+}

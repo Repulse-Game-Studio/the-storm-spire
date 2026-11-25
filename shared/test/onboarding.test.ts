@@ -44,7 +44,7 @@ test('HUD strings: no dashes, no decorative Unicode (the middle dot is allowed),
       if (typeof r === 'string') check(r, where)
     } else if (o && typeof o === 'object') for (const [k, v] of Object.entries(o)) walk(v, `${where}.${k}`)
   }
-  for (const k of ['LOBBY', 'FIRST_TIME', 'UNLOCK_LINE', 'POP', 'BOSS', 'CHIPS', 'TRAY', 'BANNERS', 'END'] as const)
+  for (const k of ['LOBBY', 'FIRST_TIME', 'UNLOCK_LINE', 'POTION', 'POP', 'BOSS', 'CHIPS', 'TRAY', 'BANNERS', 'END'] as const)
     walk((O as Record<string, unknown>)[k], k)
   for (const st of [{ onCharged: true }, { belowFightTier: true, crackleLeft: 9 }, { overload: true }]) {
     const o = obj(st)!
@@ -104,5 +104,5 @@ test('castLine: every attack has a name and a few words on what to do', () => {
   const tall = O.castLine('clap', { ...ctx, clap: 'tall' })
   assert.ok(tall.todo.includes('DOUBLE') && tall.todo.includes('VIOLET'))
   assert.ok(O.castLine('clap', ctx).todo.includes('CYAN'))
-  assert.ok(O.castLine('skyfall', ctx).todo.includes('ROOF'))
+  assert.ok(O.castLine('skyfall', ctx).todo.includes('RED CIRCLE'))
 })

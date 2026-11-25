@@ -9,12 +9,14 @@ import { aliveShards, clearShardlings, resetAdds, updateAdds } from './adds'
 import { advanceTo, armWashGrace, climb, climbHooks, nearestEntry, readyForAttacks, resetClimb, setTierImmediate, updateClimb } from './climb'
 import { resetCompanion, updateCompanion } from './companion'
 import { resetGuide, updateGuide } from './guide'
-import { emberBurst, glassBurst, resetFx, shardBurst } from './fx'
+import { glassBurst, resetFx } from './fx'
+import { deathFx, overloadFx, resetVfx } from './vfx'
 import { CENTER, SPAWN, TERRACE_START, TIER_NAMES, TIER_Y } from '@shared/spire/layout'
 import { clearRunes, onGateEnter, resetLevel, spawnRunes, updateFeetCalibration, updateRunes } from './level'
 import { after, clearTimers, playerChest, playerFeet, shuffle, v3, V3 } from './lib'
 import { applyLocomotion, closePicker, computeMaxHp, dmgMul, grantXp, parryMul, prismMul, resetProgression, updatePicker } from './progression'
 import { fallDamage, heal, playerHooks, resetPlayer, updatePlayer } from './player'
+import { resetPotions, updatePotions } from './potions'
 import {
   eyePos,
   resetSentinel,
@@ -94,7 +96,9 @@ export function restart() {
   stopAllSfx()
   resetStorm()
   resetAdds()
+  resetPotions()
   resetFx()
+  resetVfx()
   resetPlayer()
   resetCompanion()
   resetSentinel()
@@ -117,7 +121,6 @@ export function restart() {
     maxHp: T.PLAYER_HP,
     level: 1,
     xp: 0,
-    tonics: T.TONIC_START,
     cooldowns: freshCooldowns(),
     talents: freshTalents(),
     talentOrder: [],
@@ -183,10 +186,7 @@ function win() {
   const h = eyePos()
   shatterSentinel()
   sfx('shatter')
-  shardBurst(h, 14, 8)
-  glassBurst(h, 14, 6)
-  after(0.5, () => emberBurst(h, 12, 6))
-  after(1.0, () => glassBurst(v3(h.x, h.y - 2, h.z), 12, 7))
+  deathFx(h, TIER_Y[climb.fightTier])
   banner(BANNERS.win, BANNERS.winSub, Color4.create(0.6, 0.95, 1, 1), 3, BANNERS.winKicker)
   void triggerEmote({ predefinedEmote: 'fistpump' }).catch(() => undefined)
   recordGrade(true)
@@ -230,7 +230,7 @@ function startOverload(toStage: number) {
   clearShardlings() // they don't follow you up: no stale adds on the old tier taking pool slots or aim assist
   setOverload(true)
   sfx('overload')
-  glassBurst(eyePos(), 10, 4)
+  overloadFx(eyePos(), TIER_Y[climb.fightTier])
   spawnRunes(climb.fightTier, T.OVERLOAD_RUNES, T.OVERLOAD_SECONDS)
   banner(BANNERS.overload, BANNERS.overloadSub(T.OVERLOAD_DAMAGE_MUL), Color4.create(0.6, 0.95, 1, 1), 3)
   warnFor('overload', 'OVERLOAD', 'Free hits! Stomp the glowing runes', T.OVERLOAD_SECONDS, 'gold')
@@ -395,6 +395,7 @@ function update(dt: number) {
   updateStorm(fdt, clock)
   updateRunes(fdt, clock)
   updateAdds(fdt, clock)
+  updatePotions(fdt, clock)
 }
 
 export function setupFight() {

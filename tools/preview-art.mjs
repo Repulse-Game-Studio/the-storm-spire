@@ -3,12 +3,15 @@
 // Run: npm run preview:art (or node tools/preview-art.mjs), then open the file with Chrome's --allow-file-access-from-files, or screenshot it:
 //   google-chrome --headless=new --allow-file-access-from-files --window-size=1280,720 \
 //     --screenshot=out.png "file://$PWD/tools/.cache/preview.html#view=0"
-// Views (#view=N): 0 overview, 1 base camp, 2 Terrace looking at the eye, 3 Gallery, 4 Crown, 5 the Sentinel close up.
+// Views (#view=N): 0 overview, 1 base camp, 2 Terrace looking at the boss, 3 Gallery, 4 Crown, 5 the boss close up.
+// The boss is the Tempest Titan GLB (look.ts TITAN) at its idle clip's first frame, turned to face the camera.
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import * as L from '../shared/src/spire/layout.ts'
 import { buildDecor, SLAB } from '../shared/src/spire/decor.ts'
+import { TITAN } from '../shared/src/spire/look.ts'
+import { T } from '../shared/src/spire/tuning.ts'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const models = join(here, '..', 'assets', 'models')
@@ -41,10 +44,8 @@ for (const s of L.SHELTERS) {
 }
 const vents = L.VENTS.map((v) => ({ x: v.x, y: v.y, z: v.z, r: v.r, on: v.tier < 0 }))
 const runes = L.RUNE_SPOTS.filter((s) => s.tier === 0).slice(0, 3).map((s) => ({ x: s.x, y: L.TIER_Y[0], z: s.z }))
-const eye = { x: L.CENTER.x, y: L.TIER_Y[0] + 10, z: L.CENTER.z, d: 4 }
-// Keep in step with sentinel.ts BODY_SIZE and CLUSTER.
-const BODY = 1.45
-const CLUSTER = [[0, -0.42, -0.05, 0.45, Math.PI], [0.28, -0.3, -0.1, 0.32, Math.PI * 0.8], [-0.28, -0.3, -0.1, 0.32, -Math.PI * 0.8]]
+// The boss's core hovers over the Terrace (sentinel.ts / level.ts).
+const eye = { x: L.CENTER.x, y: L.TIER_Y[0] + T.EYE_ABOVE, z: L.CENTER.z, scale: TITAN.scale, model: TITAN.model }
 
 const data = { boxes, vents, runes, decor, clouds, eye, center: L.CENTER, tierY: L.TIER_Y, spawn: L.SPAWN, gate: L.GATE, models: `file://${models}/` }
 
@@ -54,7 +55,6 @@ const html = `<!doctype html><html><head><meta charset="utf-8"><style>body{margi
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 const D = ${JSON.stringify(data)}
-const BODY = ${BODY}, CLUSTER = ${JSON.stringify(CLUSTER)}
 const view = Number((location.hash.match(/view=(\\d+)/) || [0, 0])[1])
 const W = innerWidth, H = innerHeight
 const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true })
@@ -91,22 +91,12 @@ async function put(d, parent = sc, off = { x: 0, y: 0, z: 0 }) {
 }
 await Promise.all(D.decor.map((d) => put(d)))
 await Promise.all(D.clouds.map((d) => put(d, sc, { x: D.center.x, y: 0, z: D.center.z })))
-// The Sentinel (sentinel.ts): crystal body 1.15 x diameter, iris + pupil in front, six crown prisms at 0.75 x diameter.
-const eyeRoot = new THREE.Group(); eyeRoot.position.set(D.eye.x, D.eye.y, D.eye.z); sc.add(eyeRoot)
-const d = D.eye.d
-const body = (await load('sentinel_s0')).clone(); body.scale.setScalar(d * BODY); eyeRoot.add(body)
-for (const [x, y, z, k, rz] of CLUSTER) {
-  const c = (await load('sentinel_cluster_s0')).clone(); c.scale.setScalar(d * k); c.position.set(x * d, y * d, z * d); c.rotation.z = rz; eyeRoot.add(c)
-}
-const iris = new THREE.Mesh(new THREE.SphereGeometry(0.5, 24, 16), new THREE.MeshStandardMaterial({ color: 0x1a2666 }))
-iris.scale.set(d * 0.45, d * 0.45, d * 0.2); iris.position.z = d * 0.5; eyeRoot.add(iris)
-const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.5, 24, 16), new THREE.MeshStandardMaterial({ color: 0x050514 }))
-pupil.scale.set(0.84, 0.84, d * 0.1); pupil.position.z = d * 0.58; eyeRoot.add(pupil)
-for (let i = 0; i < 6; i++) {
-  const a = (i / 6) * Math.PI * 2
-  const c = (await load('crown_s0')).clone(); c.scale.setScalar(1.6)
-  c.position.set(Math.cos(a) * d * 0.75, Math.sin(a) * d * 0.75, -d * 0.1); c.rotation.z = a - Math.PI / 2; eyeRoot.add(c)
-}
+// The boss (sentinel.ts): the Tempest Titan, its core (the model's origin) at the hover point, its idle clip at frame 0.
+const titanGltf = await new Promise((res) => loader.load(D.models + D.eye.model + '.glb', res, undefined, (e) => { console.log('ERR', D.eye.model, e.message); res(null) }))
+const eyeRoot = titanGltf ? titanGltf.scene : new THREE.Group()
+eyeRoot.position.set(D.eye.x, D.eye.y, D.eye.z); eyeRoot.scale.setScalar(D.eye.scale); sc.add(eyeRoot)
+const idle = titanGltf?.animations.find((a) => a.name === 'idle')
+if (idle) { const mixer = new THREE.AnimationMixer(eyeRoot); mixer.clipAction(idle).play(); mixer.update(0) }
 for (let i = 0; i < 3; i++) {
   const s = (await load(i === 1 ? 'shardling_fuse' : 'shardling')).clone(); s.scale.setScalar(1.2)
   const a = 300 + i * 6; s.position.set(D.center.x + 26 * Math.cos(a * Math.PI / 180), D.tierY[0], D.center.z + 26 * Math.sin(a * Math.PI / 180)); sc.add(s)
@@ -124,7 +114,7 @@ const views = [
   [P(14, 280, 15), eyeV, 40]
 ]
 const [pos, at, fov] = views[view] ?? views[0]
-eyeRoot.lookAt(pos)
+eyeRoot.lookAt(pos.x, eyeRoot.position.y, pos.z) // yaw only, like the game
 const cam = new THREE.PerspectiveCamera(fov, W / H, 0.1, 600); cam.position.copy(pos); cam.lookAt(at)
 r.render(sc, cam)
 console.log('rendered view', view)

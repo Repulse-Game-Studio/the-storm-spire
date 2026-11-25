@@ -55,7 +55,7 @@ export const FIRST_TIME: Record<WarnKind, string> = {
   overload: 'FIRST TIME: the eye is stunned. Jump and land on the glowing runes to stomp them',
   charging: 'FIRST TIME: this tier is about to burn. Ride a glowing updraft up after the eye',
   cast: 'The cast bar names the attack and what to do',
-  skyfall: "If the eye can't see you, it can't hit you. Get under a marked roof"
+  skyfall: 'Lightning strikes every red circle. One lands under your feet: step out, stand between them'
 }
 
 /** The warning's sub-line: the first-time line the first time `kind` shows this run, else the short one. */
@@ -89,7 +89,7 @@ export function castLine(kind: CastKind, c: CastCtx): CastLine {
   }
   if (kind === 'sweep') return { name: c.twinSweep ? 'TWIN PRISM SWEEP' : 'PRISM SWEEP', todo: 'JUMP THE BEAM OR HIDE' }
   if (kind === 'shards') return { name: 'SHARDLINGS', todo: 'KEEP MOVING' }
-  return { name: 'SKYFALL', todo: 'HIDE UNDER A ROOF' }
+  return { name: 'SKYFALL', todo: 'STEP OUT OF THE RED CIRCLES' }
 }
 
 // ---------------- Ability unlocks ----------------
@@ -99,10 +99,13 @@ export const UNLOCK_LINE: Record<string, string> = {
   ward: 'Grounding Ward: press F as an orb reaches you',
   lance: 'Beacon Lance: hold 1, release it at the eye',
   dash: 'Gale Dash: press 2 to dash where you look',
-  sunflare: 'Dawnbreak: press 3 to drop a sun on the eye',
-  tonic: 'Storm Tonic: press 4 to heal'
+  sunflare: 'Dawnbreak: press 3 to drop a sun on the eye'
 }
-export const TONIC_LINE = 'Storm Tonic +1'
+/** The status lines for the tier potions (potions.ts). */
+export const POTION = {
+  drunk: (pct: number) => `Potion: +${pct} % HP`,
+  full: 'Full HP: the potion stays here'
+}
 
 // ---------------- Feedback words ----------------
 
@@ -116,11 +119,10 @@ export const BOSS = {
   weakSpot: 'WEAK SPOT',
   overload: (left: number, mul: number) => `OVERLOAD ${left.toFixed(1)} S  x${mul}`
 }
-/** Short labels: the wisp badge, the tonic key cap. */
+/** Short labels: the wisp badge. */
 export const CHIPS = {
   wisp: (dps: string) => `WISP ${dps}/S`,
   wispOff: 'WISP OFF',
-  tonic: (key: string, n: number) => `${key} x${n}`,
   god: 'GOD'
 }
 
@@ -138,7 +140,7 @@ export const TRAY = {
 export const BANNERS = {
   phase: (n: number) => `PHASE ${n}`,
   /** One short line per phase under its name (the slab is one line). */
-  phaseSub: ['READ THE CAST, THEN DODGE', 'SWEEPS AND SHARDLINGS JOIN THE FIGHT', 'SKYFALL: HIDE UNDER A ROOF', 'EVERYTHING AT ONCE. FINISH IT!'],
+  phaseSub: ['READ THE CAST, THEN DODGE', 'SWEEPS AND SHARDLINGS JOIN THE FIGHT', 'SKYFALL: STEP OUT OF THE RED CIRCLES', 'EVERYTHING AT ONCE. FINISH IT!'],
   overload: 'OVERLOAD',
   overloadSub: (mul: number) => `STOMP THE RUNES: IT TAKES x${mul} DAMAGE`,
   climbKicker: 'THE STORM CLIMBS',
@@ -166,9 +168,9 @@ export const END = {
     spells: 'Lances (hits) / dashes / suns',
     shards: 'Shardlings shattered',
     jumps: 'Sweeps / rings jumped',
-    shelter: 'Skyfalls hidden / wash-backs',
+    skyfalls: 'Skyfalls dodged / wash-backs',
     hits: 'Hits / damage taken',
-    tonics: 'Tonics drunk',
+    potions: 'Potions drunk',
     best: 'Best win this session',
     god: 'God mode'
   },
@@ -176,9 +178,9 @@ export const END = {
     time: 'The storm breaks at 0:00. Your wisp is your damage: take wisp talents and keep it in sight of the eye.',
     wash: 'Ride the updrafts, not the edges. A fall washes you back and costs HP.',
     parry: 'Press F just as a Storm Orb reaches you. A parry sends it back into the eye.',
-    skyfall: "For Skyfall, get out of the eye's sight: under a roof, or behind a parapet or wall.",
+    skyfall: 'Skyfall drops lightning on red circles, one under your feet. Step out of it and stand between them.',
     sweep: "Jump the prism sweep as the beam reaches you, or get out of the eye's sight.",
-    tonic: 'Press 4 to drink a Storm Tonic (heals 35 %).',
+    potion: 'Every tier has one green potion (a green light marks it). Walk over it to heal 35 %.',
     move: 'Keep moving. Jump the rings, stay off charged stone, stomp the runes in an Overload.'
   }
 }
