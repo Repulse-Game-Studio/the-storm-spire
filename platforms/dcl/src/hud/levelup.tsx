@@ -22,6 +22,8 @@ const LINE = 25
 const descLines = (desc: string) => Math.max(1, Math.ceil((textW(desc, DESC, 'sans') * 1.08) / (CW - PAD * 2)))
 /** One height for the three cards: the tallest description decides. */
 const cardH = () => 22 + 64 + 10 + 32 + 8 + Math.max(...run.picks.map((id) => descLines(T.TALENTS[id].desc))) * LINE + 10 + 20 + 20
+/** The aspects, path cards, evolutions and risky cards say so in a small line at the top of the card. */
+const TAG_COL = { aspect: C.cyan, path: C.cyan, evolution: C.yel, risky: C.magenta } as Record<string, typeof C.yel>
 
 function Card(props: { key?: string; i: number; h: number }) {
   const CH = props.h
@@ -55,6 +57,11 @@ function Card(props: { key?: string; i: number; h: number }) {
         uiBackground={bg}
         onMouseDown={() => pickTalent(props.i)}
       >
+        {D.tag ? (
+          <UiEntity uiTransform={{ positionType: 'absolute', position: { top: 2, left: 0 }, width: CW, height: 20, justifyContent: 'center' }}>
+            <Txt v={TRAY.tag[D.tag]} size={15} w={CW - PAD * 2} h={20} face="archivo" color={on ? C.ink : TAG_COL[D.tag]} />
+          </UiEntity>
+        ) : null}
         <Glyph id={id} size={64} color={ink} />
         <UiEntity uiTransform={{ width: 1, height: 10 }} />
         <Txt v={name} size={fitSize(name, 28, CW - PAD * 2, 'archivo')} w={CW - PAD * 2} h={32} face="archivo" color={ink} />
@@ -101,7 +108,7 @@ export function LevelUp() {
   // A banner (phase change, Overload) owns the middle of the screen for a moment; the cards wait under it (the
   // timer keeps running).
   if (screen.bannerT > 0 && screen.banner) return null
-  const title = TRAY.title(run.level)
+  const title = run.picks.every((id) => T.TALENTS[id].tag === 'aspect') ? TRAY.aspectTitle : TRAY.title(run.level)
   const tw = Math.ceil(textW(title, 76, 'anton') + 20)
   const enter = easeOut(hud.trayT / H.cardRise)
   const h = cardH()

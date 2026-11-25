@@ -113,13 +113,20 @@ export const BOSS = {
 export const CHIPS = {
   wisp: (dps: string) => `WISP ${dps}/S`,
   wispOff: 'WISP OFF',
-  god: 'GOD'
+  god: 'GOD',
+  /** Over the wisp badge: Sunfire stacks, stored Lightning Rod charges, Stormbound stacks ('' = none of them). */
+  wispState: (s: { burn: number; rod: number; storm: number; stormOn: boolean }) =>
+    [s.burn > 0 ? `BURN ${s.burn}` : '', s.rod > 0 ? `ROD x${s.rod}` : '', s.stormOn ? `STORM ${s.storm}` : ''].filter(Boolean).join(' \u00b7 ')
 }
 
 // ---------------- Level-up cards ----------------
 
 export const TRAY = {
   title: (n: number) => `Level ${n}!`,
+  /** The first level-up: the three aspects. */
+  aspectTitle: 'Choose your wisp',
+  /** The small line over a card's name (plain talents have none). */
+  tag: { aspect: 'WISP PATH', path: 'PATH CARD', evolution: 'EVOLUTION', risky: 'RISKY' } as Record<string, string>,
   more: (n: number) => `+${n}`,
   next: 'NEXT \u00b7 HOLD',
   take: (s: number) => `TO TAKE \u00b7 ${s} S`

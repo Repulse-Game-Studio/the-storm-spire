@@ -19,7 +19,9 @@ export const stormHooks = {
   hurt: (_amount: number, _from: V3 | null, _knock: number, _reason: string, _dot?: boolean) => {},
   parried: () => {}, // the ward caught an orb (parry moment): stats, ward refund, XP (player.ts)
   parry: (_at: V3) => {}, // the parried orb reached the eye → damageBoss(PARRY_DAMAGE…, 'parry'), damage only
-  spawnShards: (_n: number, _hp: number, _speed: number) => {}
+  spawnShards: (_n: number, _hp: number, _speed: number) => {},
+  /** A lightning strike at `at` is about to hit you: true = Lightning Rod grounded it (no damage). player.ts */
+  ground: (_at: V3): boolean => false
 }
 
 /** The current phase (T.STORM_PHASES[run.stage], clamped). */

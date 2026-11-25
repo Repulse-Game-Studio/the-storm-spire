@@ -2,9 +2,12 @@
 // line) and the kit (bottom right: the wisp's round badge, then one violet square per ability with its key
 // or cooldown under it).
 import ReactEcs, { UiEntity } from '@dcl/sdk/react-ecs'
+import { Color4 } from '@dcl/sdk/math'
 import { CHIPS } from '@shared/spire/onboarding'
 import { AbilityId, T } from '@shared/spire/tuning'
 import { cdTotal, wispDpsNow } from '../progression'
+import { wispHues } from '../companion'
+import { wispPath } from '@shared/spire/wisplook'
 import { hud, maxLevel, run, screen, xpToNext } from '../state'
 import { BarFill, Box, Glyph, Img, KeyCap, SlabBox, slabBoxW, slabH, textW, Txt } from './parts'
 import { BADGE, SLABS } from './shapes'
@@ -80,11 +83,21 @@ function WispBadge() {
   const rs = Math.round(ring * (1 + 0.35 * easeOut(k)))
   const label = off ? CHIPS.wispOff : CHIPS.wisp(num(wispDpsNow()))
   const lw = Math.ceil(textW(label, 18, 'archivo') + 24)
+  const state = CHIPS.wispState({ burn: run.burnStacks, rod: run.rodCharges, storm: run.stormStacks, stormOn: run.talents.stormbound > 0 })
+  const sw = Math.ceil(textW(state, 16, 'archivo') + 12)
+  // The badge's flame takes the wisp's path colour (gold before the level-2 pick).
+  const hc = wispHues().core
+  const flame = wispPath(run.talents) === 'base' ? C.yel : Color4.create(hc[0], hc[1], hc[2], 1)
   return (
     <UiEntity uiTransform={{ flexDirection: 'column', alignItems: 'center', margin: { right: 10 }, flexShrink: 0 }}>
+      {state ? (
+        <UiEntity uiTransform={{ positionType: 'absolute', position: { top: -28, left: Math.round((Math.max(BADGE.d + 5, lw) - sw) / 2) }, width: sw, height: 24 }}>
+          <Txt v={state} size={16} w={sw} h={24} face="archivo" color={C.yel} shadow={2} />
+        </UiEntity>
+      ) : null}
       <UiEntity uiTransform={{ width: BADGE.d + 5, height: BADGE.d + 5 }}>
         <Img name="badge" w={BADGE.d + 5} h={BADGE.d + 5} abs={{ top: 0, left: 0 }} fallback={C.violet} />
-        <Glyph id="wisp" size={46} color={off ? withA(C.yel, 0.35) : C.yel} abs={{ top: (BADGE.d - 46) / 2, left: (BADGE.d - 46) / 2 }} />
+        <Glyph id="wisp" size={46} color={off ? withA(flame, 0.35) : flame} abs={{ top: (BADGE.d - 46) / 2, left: (BADGE.d - 46) / 2 }} />
         {!off && k < 1 ? (
           <Img name="ring" w={rs} h={rs} color={withA(C.yel, 0.9 * (1 - k))} abs={{ top: BADGE.d / 2 - rs / 2, left: BADGE.d / 2 - rs / 2 }} />
         ) : null}

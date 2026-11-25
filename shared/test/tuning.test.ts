@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { T } from '../src/spire/tuning.ts'
+import { T, type TalentId } from '../src/spire/tuning.ts'
 
 test('fight constants', () => {
   assert.equal(T.FIGHT_SECONDS, 300)
@@ -63,11 +63,10 @@ test('storm talents replace the Tallow ones; legacy phase and candle keys are go
   assert.ok(!('CANDLES' in T))
 })
 
-test('tier vents are boosted for the 14 m lifts; the base-camp vent keeps the old strength', () => {
+test('tier vents are boosted for the 14 m lifts; the base-camp vent is gone', () => {
   assert.equal(T.VENT_IMPULSE, 18)
   assert.equal(T.VENT_FORCE, 45)
-  assert.equal(T.APPROACH_VENT_IMPULSE, 12)
-  assert.equal(T.APPROACH_VENT_FORCE, 30)
+  assert.ok(!('APPROACH_VENT_IMPULSE' in T) && !('APPROACH_VENT_FORCE' in T))
 })
 
 test('the player can\'t shoot and Flare Nova is gone (change set 3)', () => {
@@ -76,11 +75,36 @@ test('the player can\'t shoot and Flare Nova is gone (change set 3)', () => {
     assert.ok(!(k in T), k)
 })
 
-test('wisp talents: the seven, with the briefed caps', () => {
+test('wisp talents: the seven, the path, the evolutions and the risky ones, with the briefed caps', () => {
   const wisp = Object.entries(T.TALENTS).filter(([, d]) => d.wisp).map(([id, d]) => [id, d.max])
-  assert.deepEqual(Object.fromEntries(wisp), { wisphaste: 3, wispedge: 3, splitspark: 2, keen: 3, piercing: 1, twinwisp: 1, siphon: 2 })
+  assert.deepEqual(Object.fromEntries(wisp), {
+    wisphaste: 3, wispedge: 3, splitspark: 2, keen: 3, piercing: 1, twinwisp: 1, siphon: 2,
+    sunfire: 1, kindle: 2, prism: 1, refract: 2, swarm: 1, hive: 2,
+    chainspark: 1, constellation: 1,
+    glasswisp: 1, stormbound: 1
+  })
   assert.equal(T.WISP_DAMAGE, 7)
   assert.equal(T.WISP_INTERVAL, 1)
+})
+
+test('the path: three aspects (rank 1), each with one path card that needs it; evolutions need maxed talents', () => {
+  const tagged = (tag: string) => (Object.keys(T.TALENTS) as TalentId[]).filter((id) => T.TALENTS[id].tag === tag)
+  assert.deepEqual(tagged('aspect'), ['sunfire', 'prism', 'swarm'])
+  for (const id of tagged('aspect')) assert.equal(T.TALENTS[id].max, 1)
+  const paths = tagged('path')
+  assert.equal(paths.length, 3)
+  for (const id of paths) {
+    const needs = Object.keys(T.TALENTS[id].needs ?? {}) as TalentId[]
+    assert.equal(needs.length, 1, id)
+    assert.equal(T.TALENTS[needs[0]].tag, 'aspect', id)
+  }
+  for (const id of tagged('evolution')) {
+    const needs = Object.entries(T.TALENTS[id].needs ?? {}) as [TalentId, number][]
+    assert.equal(needs.length, 2, id)
+    for (const [k, n] of needs) assert.equal(n, T.TALENTS[k].max, `${id} needs ${k} maxed`)
+  }
+  assert.deepEqual(tagged('risky'), ['glasswisp', 'stormbound'])
+  assert.ok(T.GLASS_HP > 0 && T.STORMBOUND_LOSS > 0, 'risky cards cost something')
 })
 
 test('lightning is a common attack: in every phase\'s bag, a third or more of phase 1', () => {

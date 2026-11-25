@@ -2,7 +2,7 @@
 // functions, so the HUD, the wisp and the balance test can't drift apart), the talent offer, and a coarse
 // fight simulation for test/balance.test.ts. No runtime imports: `node --test` loads it directly, and every number
 // comes in as a parameter (the game and the tests pass `T` from tuning.ts).
-import type { StormPhase, TalentId } from './tuning'
+import type { StormPhase, TalentId, TalentTag } from './tuning'
 
 export type Ranks = Partial<Record<TalentId, number>>
 const rk = (r: Ranks, id: TalentId) => r[id] ?? 0
@@ -21,12 +21,48 @@ export type WispParams = {
   CRIT_BASE: number
   KEEN_CRIT: number
   CRIT_MUL: number
+  // the path, evolutions and risky cards
+  SUNFIRE_STACKS: number
+  SUNFIRE_BURN: number
+  KINDLE_STACKS: number
+  KINDLE_BURN: number
+  PRISM_SPLITS: number
+  PRISM_SPLIT_DMG: number
+  SWARM_MOTES: number
+  SWARM_MOTE_DMG: number
+  CHAIN_DMG: number
+  CONSTELLATION_DAMAGE: number
+  GLASS_DMG: number
+  STORMBOUND_DMG: number
+  STORMBOUND_MAX: number
 }
 
-/** Damage of one main wisp bolt: base × (1 + per-level growth) × (1 + Wisp Edge). The generic spell multiplier doesn't apply. */
-export function wispDamage(level: number, r: Ranks, P: WispParams): number {
-  return P.WISP_DAMAGE * (1 + P.WISP_DMG_PER_LEVEL * (level - 1)) * (1 + P.WISP_EDGE_DMG * rk(r, 'wispedge'))
+/** Stormbound's damage multiplier with `stacks` stacks (1 without the talent). */
+export const stormboundMul = (r: Ranks, P: Pick<WispParams, 'STORMBOUND_DMG' | 'STORMBOUND_MAX'>, stacks: number) =>
+  rk(r, 'stormbound') > 0 ? 1 + P.STORMBOUND_DMG * Math.max(0, Math.min(P.STORMBOUND_MAX, stacks)) : 1
+
+/**
+ * Damage of one main wisp bolt: base × (1 + per-level growth) × (1 + Wisp Edge) × Glass Wisp × Stormbound (`stacks`).
+ * The generic spell multiplier doesn't apply. Swarm motes deal SWARM_MOTE_DMG of this, Forkspark bolts SPLIT_DAMAGE.
+ */
+export function wispDamage(level: number, r: Ranks, P: WispParams, stacks = 0): number {
+  return (
+    P.WISP_DAMAGE *
+    (1 + P.WISP_DMG_PER_LEVEL * (level - 1)) *
+    (1 + P.WISP_EDGE_DMG * rk(r, 'wispedge')) *
+    (1 + P.GLASS_DMG * rk(r, 'glasswisp')) *
+    stormboundMul(r, P, stacks)
+  )
 }
+
+/** Swarm: motes per volley (0 without Swarm: the volley has one main bolt). */
+export const swarmMotes = (r: Ranks, P: Pick<WispParams, 'SWARM_MOTES'>) => (rk(r, 'swarm') > 0 ? P.SWARM_MOTES + rk(r, 'hive') : 0)
+/** Prism: shards split off every wisp hit on the eye (0 without Prism). */
+export const prismSplits = (r: Ranks, P: Pick<WispParams, 'PRISM_SPLITS'>) => (rk(r, 'prism') > 0 ? P.PRISM_SPLITS + rk(r, 'refract') : 0)
+/** Sunfire: the most burn stacks on the eye (0 without Sunfire). */
+export const sunfireStacks = (r: Ranks, P: Pick<WispParams, 'SUNFIRE_STACKS' | 'KINDLE_STACKS'>) => (rk(r, 'sunfire') > 0 ? P.SUNFIRE_STACKS + P.KINDLE_STACKS * rk(r, 'kindle') : 0)
+/** Sunfire: one stack's burn per second, as a fraction of a main bolt's damage. */
+export const sunfireBurn = (r: Ranks, P: Pick<WispParams, 'SUNFIRE_BURN' | 'KINDLE_BURN'>) => P.SUNFIRE_BURN * (1 + P.KINDLE_BURN * rk(r, 'kindle'))
 
 /** Seconds between wisp shots: base × (1 − per-level)^(level − 1) × (1 − Wisp Haste × ranks), never below the minimum. */
 export function wispInterval(level: number, r: Ranks, P: WispParams): number {
@@ -36,28 +72,43 @@ export function wispInterval(level: number, r: Ranks, P: WispParams): number {
 
 export const critChanceOf = (r: Ranks, P: Pick<WispParams, 'CRIT_BASE' | 'KEEN_CRIT'>) => Math.min(0.9, P.CRIT_BASE + P.KEEN_CRIT * rk(r, 'keen'))
 
-/** Bolt-damage multiplier of one volley: the main bolt plus Forkspark side bolts (they home onto the same target). */
-export const volleyMul = (r: Ranks, P: Pick<WispParams, 'SPLIT_DAMAGE'>) => 1 + P.SPLIT_DAMAGE * Math.min(2, rk(r, 'splitspark'))
+/**
+ * Bolt-damage multiplier of one volley: the main bolt (or Swarm's motes) plus Forkspark side bolts (they home onto the
+ * same target).
+ */
+export const volleyMul = (r: Ranks, P: Pick<WispParams, 'SPLIT_DAMAGE' | 'SWARM_MOTES' | 'SWARM_MOTE_DMG'>) => {
+  const motes = swarmMotes(r, P)
+  return (motes > 0 ? motes * P.SWARM_MOTE_DMG : 1) + P.SPLIT_DAMAGE * Math.min(2, rk(r, 'splitspark'))
+}
+/** Bolts in one volley (each hit adds a Sunfire stack). */
+export const volleyBolts = (r: Ranks, P: Pick<WispParams, 'SWARM_MOTES'>) => Math.max(1, swarmMotes(r, P)) + Math.min(2, rk(r, 'splitspark'))
 
-/** Number of wisps firing and their summed damage weight (Twin Wisp adds one at TWIN_WISP_DAMAGE). */
-export const wispsMul = (r: Ranks, P: Pick<WispParams, 'TWIN_WISP_DAMAGE'>) => 1 + (rk(r, 'twinwisp') > 0 ? P.TWIN_WISP_DAMAGE : 0)
+/** Number of wisps firing and their summed damage weight (Twin Wisp and Constellation add one each at 50 %). */
+export const wispsMul = (r: Ranks, P: Pick<WispParams, 'TWIN_WISP_DAMAGE' | 'CONSTELLATION_DAMAGE'>) =>
+  1 + (rk(r, 'twinwisp') > 0 ? P.TWIN_WISP_DAMAGE : 0) + (rk(r, 'constellation') > 0 ? P.CONSTELLATION_DAMAGE : 0)
+export const wispCountOf = (r: Ranks) => 1 + (rk(r, 'twinwisp') > 0 ? 1 : 0) + (rk(r, 'constellation') > 0 ? 1 : 0)
 
 /**
- * Expected wisp damage per second against the eye while it has a clear line: damage × volley × wisps × crits / interval.
- * `weakShare` is the fraction of eye hits that land on the exposed pupil (they always crit); 0 = base crit chance only.
+ * Expected wisp damage per second against the eye while it has a clear line: damage × volley × wisps × crits / interval,
+ * × Prism's shards, + Chain Spark's arcs, + Sunfire's burn at full stacks (it keeps the stacks topped up as long as it
+ * hits every few seconds). `weakShare` is the fraction of eye hits that land on the exposed pupil (they always crit);
+ * 0 = base crit chance only. `stacks` = Stormbound stacks.
  */
-export function wispDps(level: number, r: Ranks, P: WispParams, weakShare = 0): number {
+export function wispDps(level: number, r: Ranks, P: WispParams, weakShare = 0, stacks = 0): number {
   const c = critChanceOf(r, P)
   const critFrac = c + (1 - c) * Math.max(0, Math.min(1, weakShare))
   const critMul = 1 + critFrac * (P.CRIT_MUL - 1)
-  return (wispDamage(level, r, P) * volleyMul(r, P) * wispsMul(r, P) * critMul) / wispInterval(level, r, P)
+  const d = wispDamage(level, r, P, stacks)
+  const perHit = critMul * (1 + P.PRISM_SPLIT_DMG * prismSplits(r, P)) + (rk(r, 'chainspark') > 0 ? critFrac * P.CRIT_MUL * P.CHAIN_DMG : 0)
+  const bolts = (d * volleyMul(r, P) * wispsMul(r, P) * perHit) / wispInterval(level, r, P)
+  return bolts + sunfireStacks(r, P) * sunfireBurn(r, P) * d
 }
 
 /** Seconds for the wisp (on its own, every shot landing, no crits) to shatter `count` Shardlings of `hp` each. */
 export function waveSeconds(level: number, r: Ranks, P: WispParams, count: number, hp: number): number {
   const perVolley = wispDamage(level, r, P) * volleyMul(r, P)
   const shotsEach = Math.ceil(hp / perVolley)
-  const shotsPerSecond = (1 + (rk(r, 'twinwisp') > 0 ? 1 : 0)) / wispInterval(level, r, P)
+  const shotsPerSecond = wispCountOf(r) / wispInterval(level, r, P)
   return (count * shotsEach) / shotsPerSecond
 }
 
@@ -84,6 +135,35 @@ export function offerTalents(open: TalentId[], isWisp: (id: TalentId) => boolean
   return offer
 }
 
+/** The talent fields the offer reads (a structural subset of T.TALENTS). */
+export type TalentRules = Record<TalentId, { max: number; wisp: boolean; tag?: TalentTag; needs?: Partial<Record<TalentId, number>> }>
+
+const ids = (defs: TalentRules) => Object.keys(defs) as TalentId[]
+const needsMet = (r: Ranks, defs: TalentRules, id: TalentId) => Object.entries(defs[id].needs ?? {}).every(([k, n]) => rk(r, k as TalentId) >= (n ?? 0))
+/** The aspect taken ('' = none yet). */
+export const aspectOf = (r: Ranks, defs: TalentRules): TalentId | '' => ids(defs).find((id) => defs[id].tag === 'aspect' && rk(r, id) > 0) ?? ''
+
+/** Talents that may be offered now: not maxed, their needs met, and no aspect once one is taken (they exclude each other). */
+export function openTalents(r: Ranks, defs: TalentRules): TalentId[] {
+  const chosen = aspectOf(r, defs) !== ''
+  return ids(defs).filter((id) => rk(r, id) < defs[id].max && needsMet(r, defs, id) && !(chosen && defs[id].tag === 'aspect'))
+}
+
+/**
+ * The level-up offer. Until an aspect is taken, it's the aspects (the wisp's path: the first level-up). After that, an
+ * evolution whose needs are met is card 1 and the rest is offerTalents (a wisp talent first while one is open).
+ * `rnd` returns [0, 1).
+ */
+export function talentOffer(r: Ranks, defs: TalentRules, rnd: () => number, n = 3): TalentId[] {
+  const open = openTalents(r, defs)
+  const aspects = open.filter((id) => defs[id].tag === 'aspect')
+  if (aspects.length) return aspects.slice(0, n)
+  const isWisp = (id: TalentId) => defs[id].wisp
+  const evo = open.find((id) => defs[id].tag === 'evolution')
+  if (!evo) return offerTalents(open, isWisp, rnd, n)
+  return [evo, ...offerTalents(open.filter((id) => id !== evo), isWisp, rnd, n - 1)]
+}
+
 // ---------------- Fight simulation (coarse; for the balance test) ----------------
 
 /** The tuning keys the simulation reads (a structural subset of T). */
@@ -106,7 +186,7 @@ export type SimParams = WispParams & {
   RUNE_XP: number
   THUNDERSTEP_DMG: number
   SHARD_XP: number
-  TALENTS: Record<TalentId, { max: number; wisp: boolean }>
+  TALENTS: TalentRules
 }
 
 /** How a simulated player plays (see test/balance.test.ts for the "typical run" numbers and why). */
@@ -120,6 +200,7 @@ export type RunPlan = {
   shardWaveEvery: number // seconds between Shardling waves in phases that have them
   pick: (offer: TalentId[], ranks: Ranks, level: number) => TalentId | null // null = take nothing
   rnd: () => number // seeded, for the talent offers
+  stormStacks?: number // Stormbound stacks held on average (default 4)
 }
 
 export type SimResult = {
@@ -162,8 +243,7 @@ export function simulateRun(P: SimParams, plan: RunPlan): SimResult {
       xp -= P.XP_TO_NEXT[level - 1]
       level++
       levelAt[level] = t
-      const open = (Object.keys(P.TALENTS) as TalentId[]).filter((id) => rk(ranks, id) < P.TALENTS[id].max)
-      const id = plan.pick(offerTalents(open, (k) => P.TALENTS[k].wisp, plan.rnd), ranks, level)
+      const id = plan.pick(talentOffer(ranks, P.TALENTS, plan.rnd), ranks, level)
       if (id) {
         ranks[id] = rk(ranks, id) + 1
         picks.push(id)
@@ -223,7 +303,8 @@ export function simulateRun(P: SimParams, plan: RunPlan): SimResult {
       }
     }
     // The wisp.
-    let out = wispDps(level, ranks, P, plan.weakShare) * plan.uptime * dt
+    const stacks = plan.stormStacks ?? 4
+    let out = wispDps(level, ranks, P, plan.weakShare, stacks) * plan.uptime * dt
     if (shardDebt > 0) {
       const pay = Math.min(shardDebt, out)
       const xpShare = shardDebtXp * (pay / shardDebt)

@@ -22,7 +22,7 @@ import { forceGust, gustName, resetGusts, setupGusts, updateGusts } from './gust
 import { orbBusy, resetOrb, setupOrb, startOrb, updateOrb } from './orb'
 import { clapName, resetRings, ringsBusy, setupRings, startClap, updateRings } from './rings'
 import { playerChest, v3 } from './lib'
-import { grantXp } from './progression'
+import { grantXp, stormboundGain } from './progression'
 import { castLine, FIRST_TIME } from '@shared/spire/onboarding'
 import { castHue } from './palette'
 import { sentinelCast, sentinelCastOff, sentinelFire } from './sentinel'
@@ -151,6 +151,7 @@ function updateCast(dt: number) {
     run.stats.dodges++
     popSkill('dodged')
     grantXp(T.DODGE_XP, playerChest())
+    stormboundGain()
   }
 }
 

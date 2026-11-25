@@ -61,9 +61,7 @@ test('vents sit on their tier', () => {
     assert.ok(v.length >= 2, `tier ${i} vents`)
     for (const e of v) assert.ok(onTier(i, e.x, e.z), `vent ${i} at ${e.x},${e.z}`)
   }
-  const a = VENTS.filter((x) => x.tier === -1 && x.to === 0)
-  assert.ok(a.length >= 1)
-  for (const e of a) assert.ok(onTier(-1, e.x, e.z))
+  assert.ok(!VENTS.some((x) => x.tier < 0), 'no base-camp vent: the trail is walked')
 })
 
 test('entries and runes are on pads of their tier', () => {
@@ -90,12 +88,13 @@ test('approach leads from SPAWN to GATE', () => {
   }
   for (let i = 1; i < boxes.length; i++) {
     const g = gap(boxes[i - 1], boxes[i])
-    assert.ok(g === 0 || (g <= 3 && boxes[i].y - boxes[i - 1].y <= 1.5), `step ${i}: gap ${g}`)
+    assert.ok(g === 0 || g <= 3, `step ${i}: gap ${g}`)
+    assert.ok(boxes[i].y - boxes[i - 1].y <= 0.8 + 1e-9, `step ${i}: a single jump up`)
   }
   // spawn pad is the lowest; last step reaches the terrace
   assert.equal(padUnder(PADS, SPAWN, 0.3)?.tier, -1)
   const last = boxes[boxes.length - 1]
-  assert.ok(TIER_Y[0] - last.y <= 1.5, 'last step to terrace is a jump')
+  assert.ok(TIER_Y[0] - last.y <= 0.8 + 1e-9, 'last step to terrace is a single jump')
   const edge = { x: last.x, z: last.z + last.d / 2 - 0.2 }
   assert.ok(onTier(0, edge.x, edge.z), 'last approach pad overlaps terrace')
 })
@@ -131,8 +130,7 @@ test('every climbing vent clears its destination pads but sits within 2 m of one
         assert.ok(!hit, `vent ${v.tier}->${v.to} at ${v.x.toFixed(1)},${v.z.toFixed(1)} overlaps a destination pad at ${x.toFixed(1)},${z.toFixed(1)}`)
       }
     }
-    // The approach vent feeds the stepped trail into the Terrace gate, so it has no pad to step onto.
-    if (v.to >= 1) assert.ok(PADS.some((p) => p.tier === v.to && padContains(p, v.x, v.z, v.r + 2)), `vent ${v.tier}->${v.to} too far from tier ${v.to}`)
+    assert.ok(PADS.some((p) => p.tier === v.to && padContains(p, v.x, v.z, v.r + 2)), `vent ${v.tier}->${v.to} too far from tier ${v.to}`)
   }
 })
 
