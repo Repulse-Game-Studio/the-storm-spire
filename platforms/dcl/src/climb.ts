@@ -101,7 +101,7 @@ export function nearestEntry(tier: number, p: V3): V3 {
   return v3(best.x, best.y, best.z)
 }
 
-/** fdt = fight time (the talent tray no longer stops it). */
+/** fdt = fight time (0 while the talent tray pauses the fight). */
 export function updateClimb(fdt: number) {
   clock += fdt
   washCd = Math.max(0, washCd - fdt)
@@ -139,7 +139,7 @@ export function updateClimb(fdt: number) {
     climb.dotT += fdt
     if (climb.dotT >= T.CHARGE_TICK) {
       climb.dotT -= T.CHARGE_TICK
-      climbHooks.hurt(T.CHARGE_TICK_DAMAGE, null, 0, 'Charged stone', true)
+      climbHooks.hurt(T.CHARGE_TICK_DAMAGE * (run.talents.grounded > 0 ? T.GROUNDED_BURN : 1), null, 0, 'Charged stone', true)
     }
   } else climb.dotT = 0
 

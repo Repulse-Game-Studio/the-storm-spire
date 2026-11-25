@@ -1,15 +1,23 @@
-// Adds: Shardlings (little storm-glass crystals that rise out of the fight tier, chase you and burst).
+// Adds: Shardlings (little stone cousins of the Tempest Titan that rise out of the fight tier, chase you and burst).
 // Everything is pooled at startup and moved by our own code on fight time. Shardlings walk on the pads of the tier they spawned
 // on and can't cross a gap: a step that would leave the pads is cancelled.
-// Art: a Shardling is a small crystal model (assets/models/shardling*.glb): blue, white on a hit, red while its
-// fuse burns (lib.look swaps the pre-coloured copies). Healing comes from the potions on the tiers (potions.ts).
-import { Entity, Transform } from '@dcl/sdk/ecs'
-import { Quaternion } from '@dcl/sdk/math'
+// Art: the "Titan Pup" (assets/models/shardling.glb, one GltfContainer each; shared/src/spire/shardlook.ts and
+// docs/concepts/shardling/titan-pup/CONTRACT.md). All its motion is in the clips: emerge -> chase (loops), a hit while
+// chasing -> hit -> chase, in range -> fuse -> burst, shot dead -> burst. The game only places it on the surface, turns
+// it to face you and recolours its glow nodes: white on a hit, red while the fuse burns and as it bursts.
+// Healing comes from the potions on the tiers (potions.ts).
+import { Animator, engine, Entity, GltfContainer, GltfNodeModifiers, Transform } from '@dcl/sdk/ecs'
+import { Color3, Color4, Quaternion } from '@dcl/sdk/math'
+import type { EntityId } from '@shared'
+import { Assets } from '@shared'
+import { SHARD_CLIPS, SHARD_GLOW, ShardClip, ShardGlow, SHARDLING } from '@shared/spire/shardlook'
+import { dclPlatform } from './adapter'
 import { climb } from './climb'
 import { glassBurst, glintBurst, pulse } from './fx'
 import { PADS } from '@shared/spire/layout'
 import { surfaceAt } from './level'
-import { cylinder, dist2d, hide, Look, look, playerFeet, showLook, v3, V3 } from './lib'
+import { cylinder, dist2d, hide, place, playerFeet, v3, V3, wrapDeg, yawTo } from './lib'
+import { ASSET_ROOT } from './paths'
 import { grantXp } from './progression'
 import { randomPointOnTier } from '@shared/spire/rules'
 import { run } from './state'
@@ -23,12 +31,11 @@ const COL = {
   fuseDisc: alpha(HUE.lightning, 0.35)
 }
 const SPAWN_TRIES = 6
-const LOOKS = ['', 'hit', 'fuse'] // shardling.glb, shardling_hit.glb, shardling_fuse.glb
-const HEIGHT = 1.2 // model height (m) when fully risen
 
-export type ShardState = 'off' | 'emerge' | 'walk' | 'fuse'
+// 'burst' = dead, playing its burst clip until it's hidden: no longer alive, can't be hit.
+export type ShardState = 'off' | 'emerge' | 'walk' | 'fuse' | 'burst'
 export type Shardling = {
-  body: Look
+  body: Entity
   disc: Entity
   state: ShardState
   x: number
@@ -39,6 +46,10 @@ export type Shardling = {
   speed: number
   t: number
   flashT: number
+  yaw: number // degrees, 0 = facing +Z
+  clip: ShardClip | ''
+  clipT: number // seconds into `clip`
+  glowKey: string
 }
 export const shardlings: Shardling[] = []
 
@@ -51,7 +62,7 @@ export const addHooks = {
 export function setupAdds() {
   for (let i = 0; i < T.SHARD_POOL; i++) {
     shardlings.push({
-      body: look('shardling', LOOKS, v3(0, -20, 0), v3(0, 0, 0)),
+      body: makeBody(),
       disc: cylinder(v3(0, -20, 0), v3(0, 0, 0), COL.fuseDisc),
       state: 'off',
       x: 0,
@@ -61,14 +72,67 @@ export function setupAdds() {
       maxHp: 1,
       speed: 3,
       t: 0,
-      flashT: 0
+      flashT: 0,
+      yaw: 0,
+      clip: '',
+      clipT: 0,
+      glowKey: ''
     })
   }
   stormHooks.spawnShards = spawnShardlings
 }
 
-export const aliveShards = () => shardlings.filter((s) => s.state !== 'off')
-export const shardCenter = (s: Shardling): V3 => v3(s.x, s.y + 0.7, s.z)
+function makeBody() {
+  const e = engine.addEntity()
+  place(e, v3(0, -20, 0), v3(0, 0, 0))
+  GltfContainer.create(e, { src: ASSET_ROOT + Assets.model(SHARDLING.model), visibleMeshesCollisionMask: 0, invisibleMeshesCollisionMask: 0 })
+  // No playing states: nothing auto-plays; spawnShard starts emerge.
+  Animator.create(e, { states: [] })
+  return e
+}
+
+/** Alive = on the field and not bursting (adds still to deal with: the wisp, Thunderstep, the HUD count). */
+export const aliveShards = () => shardlings.filter((s) => s.state !== 'off' && s.state !== 'burst')
+/** Can a bolt hit it? Not while it rises out of the stone or once it's bursting. */
+export const hittable = (s: Shardling) => s.state === 'walk' || s.state === 'fuse'
+export const shardCenter = (s: Shardling): V3 => v3(s.x, s.y + SHARDLING.coreY, s.z)
+
+function play(s: Shardling, clip: ShardClip) {
+  s.clip = clip
+  s.clipT = 0
+  dclPlatform.playAnimation(s.body as unknown as EntityId, clip, { loop: SHARD_CLIPS[clip].loop, fadeSeconds: SHARDLING.fadeSeconds })
+}
+
+/** The glow it shows now; null = the model's own baked cyan. */
+function glowFor(s: Shardling): ShardGlow | null {
+  if (s.state === 'fuse' || s.state === 'burst') return SHARDLING.glow.fuse
+  if (s.flashT > 0) return SHARDLING.glow.hit
+  return null
+}
+
+/** Write GltfNodeModifiers on the glow nodes only when the look changes; none at all = the baked look. */
+function syncGlow(s: Shardling) {
+  const g = glowFor(s)
+  const key = g ? JSON.stringify(g) : ''
+  if (key === s.glowKey) return
+  s.glowKey = key
+  if (!g) {
+    GltfNodeModifiers.deleteFrom(s.body)
+    return
+  }
+  const [r, gr, b] = g.color
+  GltfNodeModifiers.createOrReplace(s.body, {
+    modifiers: SHARD_GLOW.map((n) => ({
+      path: n.path,
+      material: {
+        material: {
+          $case: 'pbr' as const,
+          pbr: { albedoColor: Color4.create(r, gr, b, 1), emissiveColor: Color3.create(r, gr, b), emissiveIntensity: g.intensity, metallic: 0, roughness: 0.4 }
+        }
+      }
+    }))
+  })
+}
 
 /** `n` Shardlings rise at random points on the fight tier's pads. */
 export function spawnShardlings(n: number, hp: number, speed: number) {
@@ -86,8 +150,14 @@ export function spawnShardlings(n: number, hp: number, speed: number) {
 export function spawnShard(x: number, y: number, z: number, hp: number, speed: number) {
   const s = shardlings.find((k) => k.state === 'off')
   if (!s) return false
-  Object.assign(s, { state: 'emerge', x, y, z, hp, maxHp: hp, speed, t: 0, flashT: 0 })
-  showLook(s.body, '')
+  const f = playerFeet()
+  Object.assign(s, { state: 'emerge', x, y, z, hp, maxHp: hp, speed, t: 0, flashT: 0, yaw: yawTo(v3(x, y, z), f) })
+  const b = Transform.getMutable(s.body)
+  b.position = v3(x, y, z)
+  b.rotation = Quaternion.fromEulerDegrees(0, s.yaw, 0)
+  b.scale = v3(1, 1, 1)
+  play(s, 'emerge')
+  syncGlow(s)
   hide(s.disc)
   glintBurst(v3(x, y + 0.2, z), 5, 1.2)
   return true
@@ -95,16 +165,29 @@ export function spawnShard(x: number, y: number, z: number, hp: number, speed: n
 
 function remove(s: Shardling) {
   s.state = 'off'
-  hide(s.body.root)
+  s.clip = ''
+  dclPlatform.stopAnimation(s.body as unknown as EntityId)
+  hide(s.body)
   hide(s.disc)
+}
+
+/** Dead: play the burst clip (red), then remove() when it ends (updateAdds). */
+function burst(s: Shardling) {
+  s.state = 'burst'
+  s.t = 0
+  hide(s.disc)
+  play(s, 'burst')
+  syncGlow(s)
 }
 
 /** Damage a Shardling. Returns true if it died. */
 export function damageShard(s: Shardling, amount: number, crit: boolean): boolean {
-  if (s.state === 'off') return false
+  if (!hittable(s)) return false
   s.hp -= amount
   s.flashT = 0.08
-  showLook(s.body, 'hit')
+  // A knock-back while it chases (the fuse clip keeps going: it's about to burst anyway).
+  if (s.hp > 0 && s.state === 'walk' && s.clip !== 'hit') play(s, 'hit')
+  syncGlow(s)
   if (s.hp > 0) return false
   // Shattered.
   const at = shardCenter(s)
@@ -113,7 +196,7 @@ export function damageShard(s: Shardling, amount: number, crit: boolean): boolea
   sfx('pop')
   run.stats.shardlings++
   grantXp(T.SHARD_XP, v3(s.x, s.y + 1.8, s.z))
-  remove(s)
+  burst(s)
   return true
 }
 
@@ -137,29 +220,30 @@ function explode(s: Shardling) {
   if (dist2d(f, at) <= T.SHARD_BLAST_RADIUS && above <= T.SHARD_BLAST_MAX_FEET && above >= -1) {
     addHooks.hurt(T.SHARD_DAMAGE, at, T.SHARD_KNOCK, 'A Shardling burst in your face.')
   }
-  remove(s)
+  burst(s)
 }
 
-const SPIN = 90 // deg/s, visual
-
 /** Per frame (fight time). */
-export function updateAdds(dt: number, clock: number) {
+export function updateAdds(dt: number, _clock: number) {
   const f = playerFeet()
   for (const s of shardlings) {
     if (s.state === 'off') continue
     s.t += dt
-    if (s.flashT > 0) {
-      s.flashT -= dt
-      if (s.flashT <= 0) showLook(s.body, s.state === 'fuse' ? 'fuse' : '')
+    s.clipT += dt
+    if (s.flashT > 0) s.flashT -= dt
+    if (s.state === 'burst') {
+      if (s.t >= SHARD_CLIPS.burst.seconds) remove(s)
+      else syncGlow(s)
+      continue
     }
-    let up = 1
     if (s.state === 'emerge') {
-      up = Math.min(1, s.t / T.SHARD_EMERGE)
       if (s.t >= T.SHARD_EMERGE) {
         s.state = 'walk'
         s.t = 0
+        play(s, 'chase')
       }
     } else if (s.state === 'walk') {
+      if (s.clip === 'hit' && s.clipT >= SHARD_CLIPS.hit.seconds) play(s, 'chase')
       const dx = f.x - s.x
       const dz = f.z - s.z
       const d = Math.hypot(dx, dz)
@@ -167,7 +251,7 @@ export function updateAdds(dt: number, clock: number) {
         s.state = 'fuse'
         s.t = 0
         sfx('chime')
-        showLook(s.body, 'fuse')
+        play(s, 'fuse')
       } else if (d > 0.01) {
         const step = Math.min(d, s.speed * dt)
         tryMove(s, s.x + (dx / d) * step, s.z + (dz / d) * step)
@@ -191,16 +275,14 @@ export function updateAdds(dt: number, clock: number) {
         continue
       }
     }
-    // Hop, spin and place: the crystal stands on its base and grows out of the stone while it emerges.
-    // While the fuse burns it shakes and swells.
-    const bob = s.state === 'walk' ? Math.abs(Math.sin(clock * 7 + s.x)) * 0.12 : 0
-    const shake = s.state === 'fuse' ? Math.sin(clock * 60) * 0.06 : 0
-    const swell = s.state === 'fuse' ? 1.1 + 0.08 * Math.sin(clock * 40) : 1
-    const k = HEIGHT * up * swell
-    const b = Transform.getMutable(s.body.root)
-    b.position = v3(s.x + shake, s.y + bob, s.z)
-    b.scale = v3(k, k, k)
-    b.rotation = Quaternion.fromEulerDegrees(0, (clock * SPIN + s.z * 40) % 360, 0)
+    // Place it on its surface and turn it toward you (the hops, lean, swell and shaking are in the clips).
+    const want = yawTo(v3(s.x, s.y, s.z), f)
+    const turn = SHARDLING.turnDegPerSec * dt
+    s.yaw = wrapDeg(s.yaw + Math.max(-turn, Math.min(turn, wrapDeg(want - s.yaw))))
+    const b = Transform.getMutable(s.body)
+    b.position = v3(s.x, s.y, s.z)
+    b.rotation = Quaternion.fromEulerDegrees(0, s.yaw, 0)
+    syncGlow(s)
   }
 }
 
@@ -208,7 +290,7 @@ export function updateAdds(dt: number, clock: number) {
 export function clearShardlings() {
   for (const s of shardlings) {
     if (s.state === 'off') continue
-    glassBurst(shardCenter(s), 6, 1.6)
+    if (s.state !== 'burst') glassBurst(shardCenter(s), 6, 1.6)
     remove(s)
   }
 }

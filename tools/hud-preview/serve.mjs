@@ -26,7 +26,7 @@ const SWAP = {
   '@dcl/sdk/math': join(SHIM, 'math.ts'),
   '@shared': join(SHIM, 'shared.ts')
 }
-const GAME_SWAP = { stormkit: 'stormkit.ts', guide: 'guide.ts', progression: 'progression.ts', fight: 'fight.ts', 'hud/debug': 'debug.tsx' }
+const GAME_SWAP = { stormkit: 'stormkit.ts', guide: 'guide.ts', progression: 'progression.ts', fight: 'fight.ts', companion: 'companion.ts', cinema: 'cinema.ts', 'hud/debug': 'debug.tsx' }
 
 const ts = (p) => (existsSync(p) ? p : existsSync(p + '.ts') ? p + '.ts' : p + '.tsx')
 

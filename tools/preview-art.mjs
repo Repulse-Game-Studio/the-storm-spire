@@ -67,9 +67,9 @@ sc.add(new THREE.HemisphereLight(0x8090b8, 0x202430, 1.1))
 const moon = new THREE.DirectionalLight(0xaab8e0, 1.3); moon.position.set(-40, 80, 30); sc.add(moon)
 const C = { stone: 0x45526a, trim: 0x5a7399 }
 const yawQ = (deg) => new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), -deg * Math.PI / 180)
-// Ground (level.ts lays a dark stone plane over the parcels)
-const g = new THREE.Mesh(new THREE.BoxGeometry(96, 0.1, 96), new THREE.MeshStandardMaterial({ color: 0x1a1f29, roughness: 1 }))
-g.position.set(48, -0.03, 48); sc.add(g)
+// Ground (level.ts lays a dark stone plane over the parcels: x 0..96, z -16..96)
+const g = new THREE.Mesh(new THREE.BoxGeometry(96, 0.1, 112), new THREE.MeshStandardMaterial({ color: 0x1a1f29, roughness: 1 }))
+g.position.set(48, -0.03, 40); sc.add(g)
 for (const b of D.boxes) {
   const m = new THREE.Mesh(new THREE.BoxGeometry(b.w, b.h, b.d), new THREE.MeshStandardMaterial({ color: C[b.c], roughness: 0.8, emissive: b.c === 'trim' ? C.trim : 0, emissiveIntensity: 0.5 }))
   m.position.set(b.x, b.y, b.z); m.quaternion.copy(yawQ(b.yaw)); sc.add(m)
@@ -107,7 +107,7 @@ const P = (r, deg, y) => new THREE.Vector3(D.center.x + r * Math.cos(deg * Math.
 const eyeV = new THREE.Vector3(D.eye.x, D.eye.y, D.eye.z)
 const views = [
   [new THREE.Vector3(110, 75, -25), new THREE.Vector3(48, 18, 48), 50],
-  [new THREE.Vector3(D.spawn.x + 1, 2.5, D.spawn.z - 6), new THREE.Vector3(48, 8, 40), 60],
+  [new THREE.Vector3(D.spawn.x + 1, 2.2, D.spawn.z - 2), new THREE.Vector3(48, 7, 30), 60],
   [P(31, 330, 6.5), eyeV, 65],
   [P(22, 200, 18), new THREE.Vector3(48, 22, 48), 70],
   [P(9.5, 300, 41.8), new THREE.Vector3(48, 46, 48), 75],

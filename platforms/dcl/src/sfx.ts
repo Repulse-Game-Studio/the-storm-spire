@@ -1,50 +1,55 @@
-// Sound effects: generated .wav files (tools/make-sfx.mjs) on global AudioSources.
-// Each sound gets a few "voices" (entities) used round-robin, and every voice is switched off when
-// its clip ends, so the next play is a real playing:false → true change for the client.
+// Sound effects: the game's synth voices, softened, which tools/make-audio.mjs builds into assets/sfx/*.mp3
+// (tools/audio.recipes.mjs), on global AudioSources. Each sound gets a few "voices" (entities) used round-robin, and
+// every voice is switched off when its clip ends (SFX_SECONDS), so the next play is a real playing:false → true change
+// for the client.
 import { Assets } from '@shared'
 import { ASSET_ROOT } from './paths'
 import { AudioSource, engine, Entity } from '@dcl/sdk/ecs'
 import { after, place, v3 } from './lib'
 import { CENTER } from '@shared/spire/layout'
+import { SFX_SECONDS, SfxName } from '@shared/spire/audioclips'
 
-// seconds must match (or exceed) the generated clip length in tools/make-sfx.mjs.
-const SOUNDS = {
-  spark: { seconds: 0.25, volume: 0.45, voices: 3 },
-  hit: { seconds: 0.2, volume: 0.6, voices: 3 },
-  crit: { seconds: 0.4, volume: 0.8, voices: 2 },
-  ward: { seconds: 0.5, volume: 0.7, voices: 1 },
-  parry: { seconds: 0.9, volume: 1, voices: 2 },
-  charge: { seconds: 1.4, volume: 0.6, voices: 1 },
-  lance: { seconds: 0.8, volume: 1, voices: 1 },
-  dash: { seconds: 0.45, volume: 0.8, voices: 1 },
-  sunflare: { seconds: 1.8, volume: 1, voices: 1 },
-  warn: { seconds: 0.5, volume: 0.7, voices: 2 },
-  glob: { seconds: 0.6, volume: 0.8, voices: 2 },
-  sweep: { seconds: 2.2, volume: 0.9, voices: 1 },
-  brood: { seconds: 0.8, volume: 0.7, voices: 1 },
-  hiss: { seconds: 1.0, volume: 0.6, voices: 2 },
-  pop: { seconds: 0.5, volume: 0.8, voices: 3 },
-  slam: { seconds: 1.4, volume: 1, voices: 2 },
-  hurt: { seconds: 0.4, volume: 1, voices: 1 },
-  levelup: { seconds: 1.4, volume: 1, voices: 1 },
-  pick: { seconds: 0.6, volume: 0.9, voices: 1 },
-  phase: { seconds: 2.0, volume: 1, voices: 1 },
-  overload: { seconds: 1.4, volume: 1, voices: 1 },
-  stomp: { seconds: 0.8, volume: 1, voices: 2 },
-  tonic: { seconds: 0.7, volume: 0.9, voices: 1 },
-  tick: { seconds: 0.15, volume: 0.7, voices: 1 },
-  win: { seconds: 2.6, volume: 1, voices: 1 },
-  lose: { seconds: 1.8, volume: 1, voices: 1 },
-  chime: { seconds: 0.6, volume: 0.7, voices: 2 },
-  thunder: { seconds: 1.4, volume: 1, voices: 2 },
-  shatter: { seconds: 0.7, volume: 0.8, voices: 2 },
-  clap: { seconds: 1.0, volume: 1, voices: 2 },
-  skyfall: { seconds: 1.8, volume: 1, voices: 1 },
-  gust: { seconds: 1.6, volume: 0.8, voices: 1 },
-  vent: { seconds: 0.7, volume: 0.6, voices: 2 },
-  crackle: { seconds: 0.9, volume: 0.6, voices: 1 }
+// Every clip is peak-normalised to -1 dBFS, so volume here is the mix. voices = how many can overlap.
+// SUBTLE scales every effect so they sit under the fight, not on top of it (0.3, after the 2026-11-25 client tests).
+// MIX is the balance between them, unchanged from before.
+const SUBTLE = 0.3
+const MIX: Record<SfxName, { volume: number; voices: number }> = {
+  spark: { volume: 0.45, voices: 3 },
+  hit: { volume: 0.6, voices: 3 }, // wisp hits on Shardlings only (boss hits are silent unless big)
+  crit: { volume: 0.8, voices: 2 },
+  ward: { volume: 0.7, voices: 1 },
+  parry: { volume: 1, voices: 2 },
+  charge: { volume: 0.3, voices: 1 }, // the boss's wind-ups (charge, hiss, brood) sit lower than the rest
+  dash: { volume: 0.8, voices: 1 },
+  warn: { volume: 0.7, voices: 2 },
+  glob: { volume: 0.8, voices: 2 },
+  sweep: { volume: 0.9, voices: 1 },
+  brood: { volume: 0.35, voices: 1 },
+  hiss: { volume: 0.3, voices: 2 },
+  pop: { volume: 0.8, voices: 3 },
+  hurt: { volume: 1, voices: 1 },
+  levelup: { volume: 1, voices: 1 },
+  pick: { volume: 0.9, voices: 1 },
+  phase: { volume: 1, voices: 1 },
+  overload: { volume: 1, voices: 1 },
+  stomp: { volume: 1, voices: 2 },
+  tonic: { volume: 0.9, voices: 1 },
+  tick: { volume: 0.7, voices: 1 },
+  win: { volume: 1, voices: 1 },
+  lose: { volume: 1, voices: 1 },
+  chime: { volume: 0.7, voices: 2 },
+  thunder: { volume: 1, voices: 2 },
+  shatter: { volume: 0.8, voices: 2 },
+  clap: { volume: 1, voices: 2 },
+  skyfall: { volume: 1, voices: 1 },
+  gust: { volume: 0.8, voices: 1 },
+  vent: { volume: 0.6, voices: 2 },
+  crackle: { volume: 0.6, voices: 1 }
 }
-export type Sound = keyof typeof SOUNDS
+const SOUNDS = Object.fromEntries(
+  Object.entries(MIX).map(([name, d]) => [name, { volume: d.volume * SUBTLE, voices: d.voices }])
+) as Record<SfxName, { volume: number; voices: number }>
+export type Sound = SfxName
 
 const voices = new Map<Sound, { list: Entity[]; next: number; gen: number[] }>()
 export const sfxState = { muted: false }
@@ -74,7 +79,7 @@ export function sfx(name: Sound) {
   const e = v.list[i]
   const gen = ++v.gen[i]
   AudioSource.playSound(e, url(name), true)
-  after(SOUNDS[name].seconds + 0.05, () => {
+  after(SFX_SECONDS[name] + 0.05, () => {
     if (v.gen[i] === gen) AudioSource.stopSound(e, true)
   })
 }

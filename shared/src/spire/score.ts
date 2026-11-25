@@ -7,7 +7,6 @@ export type ScoreStats = {
   dodges: number
   parries: number
   weakSpots: number
-  lanceHits: number
   stomps: number
   shardlings: number
   damageDealt: number
@@ -15,14 +14,13 @@ export type ScoreStats = {
   washBacks: number
 }
 
-export type ScoreRowId = 'dodges' | 'parries' | 'weakSpots' | 'lanceHits' | 'stomps' | 'shardlings' | 'damage' | 'time' | 'hurt' | 'washBacks'
+export type ScoreRowId = 'dodges' | 'parries' | 'weakSpots' | 'stomps' | 'shardlings' | 'damage' | 'time' | 'hurt' | 'washBacks'
 
 /** Points per unit, and the icon (glyph atlas id) for each row. Negative rows are penalties. */
 export const SCORE: Record<ScoreRowId, { each: number; icon: string }> = {
   dodges: { each: 150, icon: 'dash' }, // a move that came through without hitting you
   parries: { each: 400, icon: 'ward' }, // a Storm Orb sent back into the eye
   weakSpots: { each: 50, icon: 'keen' }, // a hit on the eye while it casts
-  lanceHits: { each: 500, icon: 'lance' }, // a Beacon Lance that reached the eye
   stomps: { each: 300, icon: 'thunderstep' }, // a rune stomped in an Overload
   shardlings: { each: 100, icon: 'splitspark' }, // a Shardling shattered
   damage: { each: 1, icon: 'wisp' }, // per point of damage dealt (only when the run was lost)
@@ -51,7 +49,6 @@ export function scoreRows(s: ScoreStats, won: boolean, timeLeft: number): ScoreR
     row('dodges', s.dodges),
     row('parries', s.parries),
     row('weakSpots', s.weakSpots),
-    row('lanceHits', s.lanceHits),
     row('stomps', s.stomps),
     row('shardlings', s.shardlings),
     won ? row('time', Math.max(0, timeLeft)) : row('damage', s.damageDealt),

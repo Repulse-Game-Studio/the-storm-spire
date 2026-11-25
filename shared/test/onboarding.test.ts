@@ -44,7 +44,7 @@ test('HUD strings: no dashes, no decorative Unicode (the middle dot is allowed),
       if (typeof r === 'string') check(r, where)
     } else if (o && typeof o === 'object') for (const [k, v] of Object.entries(o)) walk(v, `${where}.${k}`)
   }
-  for (const k of ['LOBBY', 'FIRST_TIME', 'UNLOCK_LINE', 'POTION', 'POP', 'BOSS', 'CHIPS', 'TRAY', 'BANNERS', 'END'] as const)
+  for (const k of ['LOBBY', 'FIRST_TIME', 'POTION', 'POP', 'BOSS', 'CHIPS', 'TRAY', 'BANNERS', 'END'] as const)
     walk((O as Record<string, unknown>)[k], k)
   for (const st of [{ onCharged: true }, { belowFightTier: true, crackleLeft: 9 }, { overload: true }]) {
     const o = obj(st)!
@@ -66,9 +66,7 @@ test('first-time warning lines: long once per run, short after', () => {
   assert.deepEqual(Object.keys(O.FIRST_TIME).sort(), ['cast', 'charging', 'gust', 'overload', 'skyfall'])
 })
 
-test('every unlockable ability has an unlock line; the lobby title has two lines', () => {
-  for (const id of T.ABILITY_ORDER) if (T.ABILITIES[id].unlock > 1) assert.ok(O.UNLOCK_LINE[id], id)
-  assert.equal(O.UNLOCK_LINE.ward, 'Grounding Ward: press F as an orb reaches you')
+test('the lobby title has two lines', () => {
   assert.equal(O.LOBBY.title.length, 2)
 })
 
@@ -79,17 +77,17 @@ test('the glyph atlas has a cell for every ability and talent; pops all have tex
   assert.equal(new Set(cells).size, cells.length, 'no two ids share a cell')
   for (const [c, r] of Object.values(ICON_CELL)) assert.ok(c >= 0 && c < ATLAS.cols && r >= 0 && r < ATLAS.rows)
   for (const k of ['dodged', 'jumped', 'parry', 'stomp', 'sheltered'] as const) assert.ok(O.POP[k])
-  // UVs: bottom-left, top-left, top-right, bottom-right, inset inside the cell (the atlas is 1024 x 512).
+  // UVs: bottom-left, top-left, top-right, bottom-right, inset inside the cell (the atlas is 1024 x 640).
   const uv = cellUvs('wisp')!
   assert.deepEqual(
     uv.map((x, i) => Math.round(x * (i % 2 ? ATLAS.h : ATLAS.w))),
-    [2, 512 - 126, 2, 510, 126, 510, 126, 512 - 126]
+    [2, 640 - 126, 2, 638, 126, 638, 126, 640 - 126]
   )
   assert.equal(cellUvs('nope'), null)
 })
 
 test('castLine: every attack has a name and a few words on what to do', () => {
-  const ctx = { ward: false, clap: 'single' as const, bolts: 1, orbs: 1, twinSweep: false }
+  const ctx = { clap: 'single' as const, bolts: 1, orbs: 1, twinSweep: false }
   const kinds = ['bolts', 'orb', 'clap', 'sweep', 'shards', 'skyfall'] as const
   for (const k of kinds) {
     const l = O.castLine(k, ctx)
@@ -99,8 +97,7 @@ test('castLine: every attack has a name and a few words on what to do', () => {
   }
   assert.equal(O.castLine('bolts', ctx).todo, 'STEP OFF THE RED DISC')
   assert.equal(O.castLine('bolts', { ...ctx, bolts: 3 }).name, 'LIGHTNING x3')
-  assert.equal(O.castLine('orb', ctx).key, undefined)
-  assert.equal(O.castLine('orb', { ...ctx, ward: true }).key, 'F')
+  assert.equal(O.castLine('orb', ctx).key, 'F') // the ward is there from the start
   const tall = O.castLine('clap', { ...ctx, clap: 'tall' })
   assert.ok(tall.todo.includes('DOUBLE') && tall.todo.includes('VIOLET'))
   assert.ok(O.castLine('clap', ctx).todo.includes('CYAN'))

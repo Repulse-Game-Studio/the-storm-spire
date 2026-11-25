@@ -26,13 +26,12 @@ export type StormPhase = {
   blurb: string
 }
 
-/** The player's active abilities. Sunspark isn't one: the wisp fires it on its own (see WISP_*). */
-export type AbilityId = 'ward' | 'lance' | 'dash' | 'sunflare'
+/** The player's active abilities, both available from the start. Sunspark isn't one: the wisp fires it on its own (see WISP_*). */
+export type AbilityId = 'ward' | 'dash'
 
 export type AbilityDef = {
   name: string
   key: string // shown on the HUD slot
-  unlock: number // player level that unlocks it
   cd: number // base cooldown in seconds (× the player's cooldown multiplier)
   desc: string
 }
@@ -54,9 +53,35 @@ export type TalentId =
   | 'featherflame'
   | 'secondwind'
   | 'thunderstep'
+  // the wisp's path: the first level-up offers the three aspects (take one); each has its own card after that
+  | 'sunfire'
+  | 'kindle'
+  | 'prism'
+  | 'refract'
+  | 'swarm'
+  | 'hive'
+  // evolutions: offered (as card 1) once their two talents are maxed
+  | 'chainspark'
+  | 'constellation'
+  // ability and climbing upgrades
+  | 'slipstream'
+  | 'shatterstep'
+  | 'lightningrod'
+  | 'updraftrider'
+  | 'grounded'
+  // risky: a big upside with a cost
+  | 'glasswisp'
+  | 'stormbound'
 
-/** `wisp`: powers the wisp (every level-up offers at least one while any is still pickable). */
-export type TalentDef = { name: string; max: number; desc: string; wisp: boolean }
+/** What a card is, beyond a plain talent (the level-up card shows it as a small line over the name). */
+export type TalentTag = 'aspect' | 'path' | 'evolution' | 'risky'
+
+/**
+ * `wisp`: powers the wisp (every level-up offers at least one while any is still pickable).
+ * `needs`: ranks of other talents that must be reached before it's offered (an aspect's path card needs the aspect,
+ * an evolution its two talents maxed). `tag`: aspects are the first level-up's choice and exclude each other.
+ */
+export type TalentDef = { name: string; max: number; desc: string; wisp: boolean; tag?: TalentTag; needs?: Partial<Record<TalentId, number>> }
 
 export const T = {
   // ---- Fight timer ----
@@ -67,7 +92,7 @@ export const T = {
   LAST_TICKS: 10, // a tick sound every second for the last 10 s
 
   // ---- The Sentinel ----
-  BOSS_HP: 5600, // with WISP_DAMAGE and the phase thresholds: phase 1 ends ~1:10, a typical run kills it ~4:00 (shared/test/balance.test.ts)
+  BOSS_HP: 5200, // with WISP_DAMAGE and the phase thresholds: phase 1 ends ~1:10, a typical run kills it ~4:00 (shared/test/balance.test.ts). Was 5600 with the Lance and Dawnbreak
   BOSS_FLASH_SECONDS: 0.09,
 
   // ---- Phases (by Sentinel HP). The phase index never goes back down. ----
@@ -118,7 +143,7 @@ export const T = {
   EYE_CORE_RADIUS: 0.7,
   EYE_ABOVE: 9.5, // hovers this far above the fight tier's surface (Crown 40 + 9.5 = 49.5 m, under the 81 m ceiling)
   EYE_RISE_SECONDS: 2.5, // rise to the next tier when a new phase starts (after an Overload)
-  OVERLOAD_HOVER: 4.75, // during an Overload the eye sinks to tier y + this (closer for the wisp and the Lance)
+  OVERLOAD_HOVER: 4.75, // during an Overload the eye sinks to tier y + this (closer for the wisp)
 
   // ---- Phase break: Overload ----
   OVERLOAD_SECONDS: 6.5, // stalled, dim, no attacks; it takes OVERLOAD_DAMAGE_MUL damage
@@ -256,9 +281,6 @@ export const T = {
   // Tier vents: Stormglass had 12 / 30 for 8 m lifts; tiers are now 12 m apart (14 m columns), so ×1.5 as a first guess.
   VENT_IMPULSE: 18, // scaled by Push
   VENT_FORCE: 45, // scaled by Push
-  // The base-camp vent (1.3 m up to the Terrace at 4 m) keeps the old strength.
-  APPROACH_VENT_IMPULSE: 12, // scaled by Push
-  APPROACH_VENT_FORCE: 30, // scaled by Push
 
   // ---- Runes (stomp weak points) ----
   RUNE_RADIUS: 1.5,
@@ -271,7 +293,7 @@ export const T = {
   // ---- Player ----
   PLAYER_HP: 100,
   HP_PER_LEVEL: 12,
-  DMG_PER_LEVEL: 0.03, // +3 % spell damage per level (Lance, Dawnbreak, parries, stomps; NOT the wisp)
+  DMG_PER_LEVEL: 0.03, // +3 % spell damage per level (parries, stomps; NOT the wisp)
   CD_PER_LEVEL: 0.02, // −2 % cooldowns per level
   LEVEL_HEAL: 0.25, // heal this fraction of max HP on level-up
   CRIT_BASE: 0.05,
@@ -284,17 +306,14 @@ export const T = {
   // Checked by test/balance.test.ts: level 2 by ~0:40, 4 by ~1:20, 6 by ~3:30 in a typical run.
   XP_TO_NEXT: [60, 90, 120, 290, 350, 420, 500],
   XP_PER_DAMAGE: 0.085, // XP per damage dealt to the Sentinel (scaled down with the bigger BOSS_HP so levels keep their pace)
-  PICK_SECONDS: 20, // the talent tray takes the highlighted card after this (the fight keeps running)
   PICK_HOLD_SECONDS: 0.4, // hold E this long to take the highlighted card (a tap moves the highlight)
 
-  // ---- Abilities ----
+  // ---- Abilities (both from the start) ----
   ABILITIES: {
-    ward: { name: 'Grounding Ward', key: 'F', unlock: 2, cd: 5, desc: 'Parry a Storm Orb back into the eye.' },
-    lance: { name: 'Beacon Lance', key: '1', unlock: 3, cd: 16, desc: 'Hold to charge, release to pierce.' },
-    dash: { name: 'Gale Dash', key: '2', unlock: 4, cd: 6, desc: 'Dash where you look, untouchable.' },
-    sunflare: { name: 'Dawnbreak', key: '3', unlock: 6, cd: 45, desc: 'Drop a sun on the eye. Burns every Shardling.' }
+    ward: { name: 'Grounding Ward', key: 'F', cd: 5, desc: 'Parry a Storm Orb back into the eye.' },
+    dash: { name: 'Gale Dash', key: '1', cd: 6, desc: 'Dash where you look, untouchable.' }
   } as Record<AbilityId, AbilityDef>,
-  ABILITY_ORDER: ['ward', 'lance', 'dash', 'sunflare'] as AbilityId[],
+  ABILITY_ORDER: ['ward', 'dash'] as AbilityId[],
 
   // Sunspark bolts (fired only by the wisp; its damage and rate are WISP_* below)
   SPARK_SPEED: 34,
@@ -304,24 +323,11 @@ export const T = {
   SPLIT_SPREAD_DEG: 7, // Forkspark side bolts leave at ± this angle
   SPLIT_DAMAGE: 0.5, // … and deal this fraction
 
-  LANCE_MIN_CHARGE: 0.25, // releasing earlier than this fizzles (no cooldown spent)
-  LANCE_MAX_CHARGE: 1.4,
-  LANCE_DAMAGE: [10, 40] as [number, number], // at min … max charge (× spell damage multiplier)
-  LANCE_RANGE: 58,
-  LANCE_WIDTH: 1.2, // Shardlings within this of the beam are pierced
-  LANCE_AUTO_RELEASE: 3, // holding longer than this fires anyway
-
   DASH_IMPULSE: 14, // horizontal impulse along the camera (× Push)
   DASH_UP: 3, // plus a small lift (× Push)
   DASH_IFRAMES: 0.45,
 
-  SUNFLARE_WINDUP: 0.8,
-  SUNFLARE_DAMAGE: 120,
-  SUNFLARE_ADD_DAMAGE: 80,
-  SUNFLARE_FROM: 14, // the sun falls from this far above the eye
-
-  // ---- Aim (Beacon Lance and Gale Dash) ----
-  AIM_ASSIST_DEG: 14, // the Lance snaps onto the eye within this angle of the crosshair
+  // ---- Aim (Gale Dash) ----
   AIM_DISTANCE: 32, // shots leave the muzzle towards the point this far along the camera ray (fixes 3rd-person parallax)
   AIM_FALLBACK: 'camera' as 'camera' | 'avatar', // initial aim source; avatar is used if the camera has no Transform
   MUZZLE_UP: 0.25, // projectiles leave from the chest, this much higher …
@@ -362,7 +368,26 @@ export const T = {
     prismheart: { name: 'Prismheart', max: 2, desc: 'Parries deal +40 % and heal 10 HP.', wisp: false },
     featherflame: { name: 'Featherlight', max: 1, desc: 'Jump +0.6 m higher, glide falls 40 % slower.', wisp: false },
     secondwind: { name: 'Second Wind', max: 1, desc: 'Once per run, a lethal hit leaves you at 1 HP.', wisp: false },
-    thunderstep: { name: 'Thunderstep', max: 2, desc: 'Rune stomps deal +75 % and send a ring that burns Shardlings within 6 m.', wisp: false }
+    thunderstep: { name: 'Thunderstep', max: 2, desc: 'Rune stomps deal +75 % and send a ring that burns Shardlings within 6 m.', wisp: false },
+    // The path (the first level-up offers these three; you take one, and only its own card follows)
+    sunfire: { name: 'Sunfire', max: 1, desc: 'Wisp hits set the eye burning: up to 5 stacks, each burns 9 % of a bolt per second, even out of sight.', wisp: true, tag: 'aspect' },
+    kindle: { name: 'Kindle', max: 2, desc: 'Sunfire: +4 burn stacks and +25 % burn damage.', wisp: true, tag: 'path', needs: { sunfire: 1 } },
+    prism: { name: 'Prism', max: 1, desc: 'Wisp hits on the eye split off a shard for 30 %: it hits a Shardling near you, else the eye.', wisp: true, tag: 'aspect' },
+    refract: { name: 'Refraction', max: 2, desc: 'Prism: +1 shard split off every hit.', wisp: true, tag: 'path', needs: { prism: 1 } },
+    swarm: { name: 'Swarm', max: 1, desc: 'The wisp fires 3 motes of 42 % instead of one bolt. Each rolls its own crit.', wisp: true, tag: 'aspect' },
+    hive: { name: 'Hive', max: 2, desc: 'Swarm: +1 mote in every volley.', wisp: true, tag: 'path', needs: { swarm: 1 } },
+    // Evolutions
+    chainspark: { name: 'Chain Spark', max: 1, desc: 'Wisp crits arc on for half their damage, to a Shardling near the hit, else the eye.', wisp: true, tag: 'evolution', needs: { splitspark: 2, keen: 3 } },
+    constellation: { name: 'Constellation', max: 1, desc: 'A third wisp over your head (50 % damage).', wisp: true, tag: 'evolution', needs: { twinwisp: 1, wisphaste: 3 } },
+    // Ability and climbing upgrades
+    slipstream: { name: 'Slipstream', max: 1, desc: 'Gale Dash leaves a gale trail for 5 s. Wisp bolts through it deal double.', wisp: false },
+    shatterstep: { name: 'Shatterstep', max: 1, desc: 'Gale Dash shatters every Shardling you pass through.', wisp: false },
+    lightningrod: { name: 'Lightning Rod', max: 1, desc: 'Ward a lightning strike to ground it: no damage, and your next wisp bolt deals x4.', wisp: false },
+    updraftrider: { name: 'Updraft Rider', max: 1, desc: 'Riding an updraft fires a free volley of 6 wisp bolts at the eye.', wisp: false },
+    grounded: { name: 'Grounded', max: 1, desc: 'Charged stone no longer slows you and burns for half.', wisp: false },
+    // Risky
+    glasswisp: { name: 'Glass Wisp', max: 1, desc: '+60 % wisp damage, but -30 max HP.', wisp: true, tag: 'risky' },
+    stormbound: { name: 'Stormbound', max: 1, desc: 'Every move you dodge: +6 % wisp damage (up to 10). Every hit you take: lose 3.', wisp: true, tag: 'risky' }
   } as Record<TalentId, TalentDef>,
   QUICKWICK_CD: 0.12,
   TALLOWSKIN_HP: 25,
@@ -375,6 +400,44 @@ export const T = {
   THUNDERSTEP_DMG: 0.75,
   THUNDERSTEP_RADIUS: 6,
   THUNDERSTEP_ADD_DAMAGE: 40,
+  // The path
+  SUNFIRE_STACKS: 5, // burn stacks on the eye (each wisp hit on it adds one and refreshes them all)
+  SUNFIRE_SECONDS: 4, // they burn out this long after the last hit
+  SUNFIRE_BURN: 0.09, // each stack burns this fraction of a main bolt's damage per second
+  SUNFIRE_TICK: 0.5, // burn ticks this often
+  KINDLE_STACKS: 4, // Kindle: + stacks per rank …
+  KINDLE_BURN: 0.25, // … and + burn damage per rank
+  PRISM_SPLITS: 1, // Prism: shards split off every wisp hit on the eye (+1 per Refraction rank) …
+  PRISM_SPLIT_DMG: 0.3, // … each dealing this fraction of the hit
+  PRISM_SHARD_RANGE: 10, // a Shardling within this of you takes the shard, else it hits the eye
+  SWARM_MOTES: 3, // Swarm: motes per volley instead of the main bolt (+1 per Hive rank) …
+  SWARM_MOTE_DMG: 0.42, // … each dealing this fraction of a main bolt
+  SWARM_SPREAD_DEG: 11, // they fan out this far and home back in
+  // Evolutions
+  CHAIN_DMG: 0.5, // Chain Spark: a crit arcs on for this fraction of its damage …
+  CHAIN_RANGE: 8, // … to a Shardling within this of the hit, else the eye
+  CONSTELLATION_DAMAGE: 0.5, // the third wisp deals this fraction
+  CONSTELLATION_OFFSET: { right: 0, up: 2.4, back: 0.45 }, // it floats over your head
+  // Ability and climbing upgrades
+  SLIP_SECONDS: 5, // Slipstream: the gale trail lasts this long …
+  SLIP_RADIUS: 1.8, // … a bolt this close to it is boosted (once) …
+  SLIP_MUL: 2, // … by this much
+  SLIP_POINTS: 10, // trail points (sampled while the dash runs)
+  SLIP_SAMPLE: 0.06, // seconds between trail points
+  SHATTER_RADIUS: 2, // Shatterstep: Shardlings this close while the dash's i-frames run shatter …
+  SHATTER_DAMAGE: 999,
+  ROD_MUL: 4, // Lightning Rod: the next wisp bolt after grounding a strike deals this much …
+  ROD_MAX: 3, // … charges stored at most (one per bolt)
+  UPDRAFT_VOLLEY: 6, // Updraft Rider: bolts in the free volley (each a full main bolt) …
+  UPDRAFT_SPREAD_DEG: 14,
+  UPDRAFT_COOLDOWN: 4, // … at most once this often
+  GROUNDED_BURN: 0.5, // Grounded: charged stone ticks for this fraction
+  // Risky
+  GLASS_DMG: 0.6, // Glass Wisp: + wisp damage …
+  GLASS_HP: 30, // … − max HP
+  STORMBOUND_DMG: 0.06, // Stormbound: + wisp damage per stack …
+  STORMBOUND_MAX: 10,
+  STORMBOUND_LOSS: 3, // … stacks lost per hit taken
 
   // ---- Movement (AvatarLocomotionSettings for the whole scene) ----
   LOCOMOTION: { jumpHeight: 1.8, runJumpHeight: 2.2, doubleJumpHeight: 2.0, glidingSpeed: 9, glidingFallingSpeed: 1.8 },
@@ -389,14 +452,32 @@ export const T = {
   // strike (Skyfall reuses them round-robin), and sky-bolt flashes.
   VFX_STRIKES: 6,
   VFX_SKY_BOLTS: 4,
+  // Glow planes (platforms/dcl/src/glow.ts): how wide each textured plane is drawn. The textures' bright core only
+  // fills the middle, so these are wider than the hit sizes they show (hit sizes are the numbers above).
+  BOLT_RIBBON_WIDTH: 5, // × a bolt's thickness
+  AIM_BEAM_WIDTH: [0.4, 1.4] as [number, number], // the red aim beam from the eye, as the aimed disc fills
+  SWEEP_RIBBON_WIDTH: 2.4, // × SWEEP_THICK: the Prism Sweep
+  CLAP_RIBBON_WIDTH: 1.6, // × the ring's wall height: the Thunderclap rings
+  ORB_GLOW_SIZE: 2.2, // × ORB_SIZE: the orb's glow sprite
+  GUST_STREAK_RATE: [12, 55] as [number, number], // wind streaks per second while a gust warns / blows
+  GUST_STREAK_FORCE: 40, // m/s² along the wind on each streak
   FADE_SECONDS: 0.9,
   END_SCREEN_DELAY: 1.8,
+
+  // ---- Cinematics (platforms/dcl/src/cinema.ts; the videos are Assets.videos) ----
+  CINEMA: {
+    seconds: { intro: 5, outro: 5 }, // each clip's length: the cut back happens then
+    fadeIn: 0.35, // the screen goes black this fast before the cut to the video
+    outroDelay: 1.4, // seconds of the in-game kill (white flash, the death clip starting) before the outro cuts in
+    loadTimeout: 4, // a clip that hasn't started playing by then is skipped (straight on with the game)
+    volume: 1,
+    fov: 60, // the cinema camera's vertical field of view (the screen is sized to fill it)
+    overscan: 1.06 // the screen is drawn this much bigger than the view, so no edge shows on any aspect ratio
+  },
 
   // ---- Onboarding / HUD timing (strings live in onboarding.ts) ----
   TITLE_CARD_SECONDS: 6, // the lobby title (fades; dismissed early when you walk up the trail)
   TITLE_DISMISS_Z: 2.5, // … i.e. once your feet are this far north of the spawn point
-  NEW_ABILITY_SECONDS: 4, // a newly unlocked ability's slot pops in and its stripe pulses this long
-  UNLOCK_LINE_SECONDS: 5, // the unlock line in the cast slot
   TALENT_LINE_SECONDS: 2.5, // the line naming a talent you took
   POTION_LINE_SECONDS: 2, // the line for a potion drunk (or left: full HP)
   POP_SECONDS: 0.8, // the skill pop over the avatar (DODGED, PARRY…)
@@ -438,3 +519,13 @@ export const T = {
   FEET_CAL_AGREE: 0.05,
   FEET_CAL_DRIFT: 0.3
 }
+
+/**
+ * The fight music (platforms/dcl/src/music.ts). Volume is 0..1 on top of the clip's -1 dBFS peak; the sound
+ * effects' own volumes sit with their voices in sfx.ts. Base camp has no music.
+ */
+export const AUDIO = {
+  BOSS_VOLUME: 0.3, // the fight (music/boss): under the telegraphs, not over them
+  FADE_SECONDS: 1.5 // fade in when the fight starts; on a win or death it fades out so the stinger reads
+} as const
+

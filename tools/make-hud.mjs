@@ -15,7 +15,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { promisify } from 'node:util'
 import { crc32, deflateSync, inflateSync } from 'node:zlib'
-import { BADGE, BOLT, BRUSH, COL, INKCARD, INKCLOCK, INKTILE, LANCE_ART, LOGO, STROKE, SEAM, SLABS, SLANT, slabGeom } from '../platforms/dcl/src/hud/shapes.ts'
+import { BADGE, BOLT, BRUSH, COL, INKCARD, INKCLOCK, INKTILE, LOGO, STROKE, SEAM, SLABS, SLANT, slabGeom } from '../platforms/dcl/src/hud/shapes.ts'
 import { ATLAS, ICON_CELL } from '../shared/src/spire/uiatlas.ts'
 import { T } from '../shared/src/spire/tuning.ts'
 
@@ -275,13 +275,7 @@ function boltHtml(spent) {
   return `<div style="position:relative;width:${tex}px;height:${tex}px"><img src="${pathToFileURL(join(REPO, 'assets', src)).href}" style="position:absolute;left:50%;top:50%;height:${px}px;transform:translate(-50%,-50%) rotate(${tilt}deg);${filter}"></div>`
 }
 
-/** The lance art for the charge meter, stretched onto its texture (the client stretches it back to LANCE_ART). */
-function lanceArtHtml() {
-  const [tw, th] = LANCE_ART.tex
-  return `<img src="${pathToFileURL(join(REPO, 'assets', LANCE_ART.src)).href}" style="display:block;width:${tw}px;height:${th}px">`
-}
-
-/** The minimum-charge notch on the lance: an inked wedge pointing down at the shaft (white, tinted), or up (`up`). */
+/** An inked wedge pointing down (white, tinted), or up (`up`, the end screen's YOU FELL HERE marker). */
 function notchHtml(up) {
   const d = up ? 'M16 6 L28 30 L4 30 Z' : 'M4 4 L28 4 L16 28 Z'
   return svg(32, 32, '-2 -2 36 36',
@@ -357,7 +351,28 @@ const GLYPHS = {
     F('M20.5 3.5C13 3.5 6.5 8.5 6.5 16.5v1h1c8 0 13-6 13-14Z', 'mask="url(#vein)"') + S('M8.5 15.5 3.5 20.5', 2.2),
   secondwind: S('M3 9h10.5a3 3 0 1 0-3-3M3 14h15a3 3 0 1 1-3 3M3 19h6', 2.2),
   thunderstep: `<ellipse cx="12" cy="19.5" rx="9" ry="2.8" fill="none" stroke="#fff" stroke-width="2.2"/>` + F('M13.8 1.5 7.8 11h4.2l-2 6.8 7.2-10h-4.6l2.6-6.3Z'),
-  satchel: S('M5 9.5h14l-1.4 11H6.4Z', 2.2) + S('M9 9.5V7a3 3 0 0 1 6 0v2.5', 2.2) + S('M12 12.6v5M9.5 15.1h5', 2)
+  satchel: S('M5 9.5h14l-1.4 11H6.4Z', 2.2) + S('M9 9.5V7a3 3 0 0 1 6 0v2.5', 2.2) + S('M12 12.6v5M9.5 15.1h5', 2),
+  // The wisp's path
+  sunfire: F(FLAME, 'transform="translate(3.6 4.6) scale(0.7)"') + S('M2.5 13.5h2.6M18.9 13.5h2.6M4.6 6.2l1.8 1.8M19.4 6.2l-1.8 1.8M12 1.2v1.6', 2),
+  kindle: F(FLAME, 'transform="translate(6.6 -0.4) scale(0.45)"') + F(FLAME, 'transform="translate(1 10) scale(0.5)"') + F(FLAME, 'transform="translate(11 10) scale(0.5)"'),
+  prism: S('M12 4.5 19.5 18h-15Z', 2.2) + S('M1.5 13.5h7', 2) + S('M16 11.5 22.5 8M16.8 14 23 15.5', 1.8),
+  refract: S('M10 3.5 15.5 12 10 20.5 4.5 12Z', 2) + S('M1 12h3.5M15.5 12h7M14 7.5l6-3.5M14 16.5l6 3.5', 1.8),
+  swarm: [[12, 5, 2.6], [5.5, 10, 2.2], [18.5, 10, 2.2], [8, 17.5, 2.4], [16, 17.5, 2.4], [12, 12, 1.6]].map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#fff"/>`).join(''),
+  hive: S('M12 2.5l8.2 4.75v9.5L12 21.5l-8.2-4.75v-9.5Z', 2.2) + `<circle cx="12" cy="12" r="3.2" fill="#fff"/>`,
+  // Evolutions
+  chainspark: S('M3.5 18.5 8 11.5l3.5 3.5 4.5-8 4.5 3', 2.2) + `<circle cx="3.5" cy="19" r="2.2" fill="#fff"/><circle cx="20.5" cy="10" r="2.2" fill="#fff"/>` + F('M12 1.5l1 2.6 2.6 1-2.6 1-1 2.6-1-2.6-2.6-1 2.6-1Z'),
+  constellation: S('M5 17.5 12 5.5l7 9.5Z', 1.4) + [[5, 17.5], [12, 5.5], [19, 15]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="3" fill="#fff"/>`).join(''),
+  // Ability and climbing upgrades
+  slipstream: S('M2 7.5c4 0 5 3.5 9 3.5s5-3.5 9-3.5M2 14c4 0 5 3.5 9 3.5s5-3.5 9-3.5', 2.2) + F('m19 2.5 3.5 2.5L19 7.5Z'),
+  shatterstep: S('M12 2.5 17 9.5 12 21.5 7 9.5Z', 2) + S('M9.5 11.5l2.5 2 2-3', 1.6) + S('M2 15.5l2.5-1M22 15.5l-2.5-1M3.5 20.5l2-2M20.5 20.5l-2-2', 1.8),
+  lightningrod: S('M12 10v11.5M7.5 21.5h9', 2.4) + F('M14.5 1 9 7.2h3.4L10.6 11l5.6-6.2h-3.4Z'),
+  updraftrider: S('M5 14.5l7-6 7 6M5 21l7-6 7 6', 2.4) + `<circle cx="12" cy="3.5" r="2.3" fill="#fff"/>`,
+  grounded: S('M12 2.5v10M8 9l4 4 4-4', 2.4) + S('M3 17h18M6.5 20.8h11', 2.2),
+  // Risky
+  glasswisp:
+    `<defs><mask id="crack"><rect width="24" height="24" fill="#fff"/><path d="M13.5 4 10.5 10l3.5 2.5-3 7" fill="none" stroke="#000" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></mask></defs>` +
+    F(FLAME, 'mask="url(#crack)"'),
+  stormbound: F('M7 15.5a4.3 4.3 0 0 1-.5-8.6A6 6 0 0 1 17.8 8.2a3.7 3.7 0 0 1-.3 7.3Z') + S('M8 19.5h8M10 22.5h4', 2.2)
 }
 
 
@@ -567,13 +582,11 @@ async function main() {
   jobs.push(() => emit('medal', medalHtml(false), INKCARD.medalTex, INKCARD.medalTex))
   jobs.push(() => emit('medal_ring', medalHtml(true), INKCARD.medalTex, INKCARD.medalTex))
   jobs.push(() => emit('bolt', boltHtml(false), BOLT.tex, BOLT.tex))
-  jobs.push(() => emit('lance_art', lanceArtHtml(), ...LANCE_ART.tex))
   jobs.push(() => emit('logo', logoHtml(), ...LOGO.tex))
   for (const r of ['d', 'c', 'b', 'a', 's', 'ss', 'sss']) {
     const file = join(REPO, 'assets', 'ui-src', 'ranks', `rank_${r}.png`)
     if (existsSync(file)) jobs.push(() => emit(`rank_${r}`, rankArtHtml(file), 512, 512))
   }
-  jobs.push(() => emit('notch_down', notchHtml(false), 32, 32))
   jobs.push(() => emit('notch_up', notchHtml(true), 32, 32))
   jobs.push(() => emit('bolt_spent', boltHtml(true), BOLT.tex, BOLT.tex))
   jobs.push(() => emit('ring', ringHtml(), BADGE.tex, BADGE.tex))

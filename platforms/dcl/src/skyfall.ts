@@ -125,7 +125,7 @@ function strike(c: Circle) {
   }
   const f = playerFeet()
   const above = f.y - c.at.y
-  if (Math.hypot(f.x - c.at.x, f.z - c.at.z) <= T.STRIKE_RADIUS && above <= T.DODGE_HEIGHT && above >= -1.5) {
+  if (Math.hypot(f.x - c.at.x, f.z - c.at.z) <= T.STRIKE_RADIUS && above <= T.DODGE_HEIGHT && above >= -1.5 && !stormHooks.ground(c.at)) {
     hitThisStorm = true
     stormHooks.hurt(T.SKYFALL_DAMAGE, c.at, T.SKYFALL_KNOCK, 'Skyfall: a red circle struck you.')
   }

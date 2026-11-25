@@ -1,11 +1,12 @@
 // Shared pieces for the Sentinel's attack modules (bolts, orb, rings, beams, gusts): the hooks into the
 // fight, the current phase / fight tier, the shared "hold still" counter, the shelter rule and the pooled
-// lightning + wind-streak visuals (ported from stormglass-sentinel/src/fx.ts). storm.ts re-exports the
+// lightning bolts (textured glow ribbons, glow.ts). storm.ts re-exports the
 // public parts. Every entity is pooled at setup.
-import { EasingFunction, Entity, Transform, Tween } from '@dcl/sdk/ecs'
+import { Entity } from '@dcl/sdk/ecs'
 import { Color4, Quaternion, Vector3 } from '@dcl/sdk/math'
 import { BLOCKERS, CENTER, TIER_Y } from '@shared/spire/layout'
-import { after, box, hide, lookAt, playerChest, rand, rgb, v3, V3 } from './lib'
+import { after, hide, playerChest, rand, rgb, v3, V3 } from './lib'
+import { cameraPos, glowPlane, ribbon } from './glow'
 import { climb } from './climb'
 import { segmentBlocked } from '@shared/spire/rules'
 import { eyePos, holdStill } from './sentinel'
@@ -18,7 +19,9 @@ export const stormHooks = {
   hurt: (_amount: number, _from: V3 | null, _knock: number, _reason: string, _dot?: boolean) => {},
   parried: () => {}, // the ward caught an orb (parry moment): stats, ward refund, XP (player.ts)
   parry: (_at: V3) => {}, // the parried orb reached the eye → damageBoss(PARRY_DAMAGE…, 'parry'), damage only
-  spawnShards: (_n: number, _hp: number, _speed: number) => {}
+  spawnShards: (_n: number, _hp: number, _speed: number) => {},
+  /** A lightning strike at `at` is about to hit you: true = Lightning Rod grounded it (no damage). player.ts */
+  ground: (_at: V3): boolean => false
 }
 
 /** The current phase (T.STORM_PHASES[run.stage], clamped). */
@@ -87,23 +90,21 @@ export function centrePolar(p: V3) {
   return { deg: (Math.atan2(dz, dx) * 180) / Math.PI, r: Math.hypot(dx, dz) }
 }
 
-// ---------------- Pooled visuals: jagged bolts and wind streaks ----------------
+// ---------------- Pooled visuals: jagged lightning bolts ----------------
 
 const COL = {
   bolt: rgb(1, 0.95, 0.75),
-  boltHot: rgb(0.55, 0.95, 1),
-  streak: rgb(0.8, 0.9, 1, 0.55)
+  boltHot: rgb(0.55, 0.95, 1)
 }
 
 type Pool = { list: Entity[]; gen: number[]; next: number }
 let bolts: Pool
 let boltsHot: Pool
-let streaks: Pool
-let jitter = 0
 
-function makePool(n: number, color: Color4, intensity: number): Pool {
+/** Glow planes with the lightning texture (glow.ts), one per bolt segment. */
+function makePool(n: number, color: Color4, glow: number): Pool {
   const list: Entity[] = []
-  for (let i = 0; i < n; i++) list.push(box(v3(0, -20, 0), v3(0, 0, 0), color, { glow: true, intensity }))
+  for (let i = 0; i < n; i++) list.push(glowPlane('boltline', color, { glow }))
   return { list, gen: list.map(() => 0), next: 0 }
 }
 
@@ -117,7 +118,6 @@ function take(p: Pool) {
 function releaseLater(p: Pool, i: number, gen: number, seconds: number) {
   after(seconds, () => {
     if (p.gen[i] !== gen) return
-    Tween.deleteFrom(p.list[i])
     hide(p.list[i])
   })
 }
@@ -125,21 +125,23 @@ function releaseLater(p: Pool, i: number, gen: number, seconds: number) {
 export function setupStormFx() {
   bolts = makePool(30, COL.bolt, 4)
   boltsHot = makePool(12, COL.boltHot, 5)
-  streaks = makePool(18, COL.streak, 1.2)
 }
 
 export function resetStormFx() {
-  for (const p of [bolts, boltsHot, streaks]) {
+  for (const p of [bolts, boltsHot]) {
     if (!p) continue
     p.list.forEach((e, i) => {
       p.gen[i]++
-      Tween.deleteFrom(e)
       hide(e)
     })
   }
 }
 
-/** A jagged lightning bolt from `from` to `to` (`segments` boxes). `hot` = the pale-blue pool (parries, the 0:00 strike). */
+/**
+ * A jagged lightning bolt from `from` to `to`: `segments` lightning-textured ribbons between wandering joints, each
+ * turned to face the camera. `thickness` is the old box size; the ribbon is BOLT_RIBBON_WIDTH times wider because the
+ * texture's bolt only fills the middle of it. `hot` = the pale-blue pool (the 0:00 strike on you).
+ */
 export function boltFx(from: V3, to: V3, thickness: number, seconds = T.BOLT_SHOW_SECONDS, segments = 3, hot = false) {
   const pool = hot ? boltsHot : bolts
   const pts: V3[] = [from]
@@ -148,31 +150,13 @@ export function boltFx(from: V3, to: V3, thickness: number, seconds = T.BOLT_SHO
     pts.push(v3(m.x + rand(-1, 1) * T.BOLT_JAG, m.y + rand(-0.5, 0.5) * T.BOLT_JAG, m.z + rand(-1, 1) * T.BOLT_JAG))
   }
   pts.push(to)
+  const eye = cameraPos()
+  const w = thickness * T.BOLT_RIBBON_WIDTH
   for (let k = 0; k < pts.length - 1; k++) {
-    const a = pts[k]
-    const b = pts[k + 1]
     const { e, gen, i } = take(pool)
-    Tween.deleteFrom(e)
-    const t = Transform.getMutable(e)
-    t.position = Vector3.lerp(v3(a.x, a.y, a.z), v3(b.x, b.y, b.z), 0.5)
-    t.rotation = lookAt(a, b)
-    t.scale = v3(thickness, thickness, Vector3.distance(v3(a.x, a.y, a.z), v3(b.x, b.y, b.z)) + thickness)
+    ribbon(e, pts[k], pts[k + 1], w, eye)
     releaseLater(pool, i, gen, seconds)
   }
-}
-
-/** A wind streak: a thin bar that flies along `dir` (unit, horizontal) for `dist` metres. */
-export function streakFx(from: V3, dir: { x: number; z: number }, dist: number, seconds: number) {
-  const { e, gen, i } = take(streaks)
-  jitter = (jitter + 0.0007) % 0.01 // a reused tween always gets different values, so it restarts
-  const start = v3(from.x + jitter, from.y, from.z)
-  const to = v3(from.x + dir.x * dist, from.y, from.z + dir.z * dist)
-  const t = Transform.getMutable(e)
-  t.position = start
-  t.scale = v3(0.07, 0.07, rand(2, 3.5))
-  t.rotation = lookAt(start, to)
-  Tween.setMove(e, start, to, seconds * 1000, EasingFunction.EF_LINEAR)
-  releaseLater(streaks, i, gen, seconds)
 }
 
 /** Yaw that points local +Z along the radius at angle `deg` around CENTER (Tallow's yaw(90 - deg)). */

@@ -2,14 +2,13 @@
 // keep the tuning in the intended shape while numbers change. Run alone with: node --test test/balance.test.ts
 //
 // "Typical run" assumptions (RunPlan below):
-//  - the wisp (and the Lance) has a clear line to the eye 70 % of fight time (cover, climbing, dodging);
+//  - the wisp has a clear line to the eye 70 % of fight time (cover, climbing, dodging);
 //  - 25 % of the wisp's hits on the eye land on the exposed pupil (charge and Overload windows) and always crit;
 //  - 5 moves a minute dodged cleanly (DODGE_XP each; about 2 in 3 of the eye's moves) and 3 parries (1:10, 2:30,
-//    3:50; only once the ward unlocks);
+//    3:50; the ward is there from the start);
 //  - 2 rune stomps per Overload (3 Overloads → 6 stomps), and the Overload XP;
 //  - the player burns half of every Shardling wave (one wave per 35 s in phases with Shardlings), the wisp paying
 //    their HP out of its eye damage (Piercing Light refunds half of it);
-//  - Beacon Lance released at 75 % charge on cooldown from its unlock, Dawnbreak on cooldown from its unlock;
 //  - every level-up shows a real offer (offerTalents, seeded) and the player takes the wisp talent that adds the
 //    most wisp DPS (any wisp card beats any other card).
 // "No-wisp-talent run": the same, but it never takes a wisp talent: it takes Quickflash, Prismheart, Thunderstep or
@@ -48,7 +47,6 @@ const plan = (pick: B.RunPlan['pick'], seed: number): B.RunPlan => ({
   dodgesPerMinute: 8, // moves come every ~5 s; a typical player dodges about two in three
   shardKillShare: 0.5,
   shardWaveEvery: 35,
-  lanceCharge: 0.75,
   pick,
   rnd: seeded(seed)
 })
@@ -78,6 +76,58 @@ test('wisp formulas: growth per level, Wisp Edge, Wisp Haste, Forkspark, Twin Wi
   // Every wisp talent that adds damage adds DPS; levels alone add DPS.
   for (const id of ['wisphaste', 'wispedge', 'splitspark', 'keen', 'twinwisp'] as TalentId[]) assert.ok(B.wispDps(3, { [id]: 1 }, T) > B.wispDps(3, {}, T), id)
   assert.ok(B.wispDps(5, {}, T) > B.wispDps(4, {}, T))
+})
+
+test('wisp formulas: the path, the evolutions and the risky cards', () => {
+  const near = (a: number, b: number) => Math.abs(a - b) < 1e-9
+  const d = B.wispDamage(1, {}, T)
+  assert.ok(near(B.volleyMul({ swarm: 1 }, T), T.SWARM_MOTES * T.SWARM_MOTE_DMG))
+  assert.ok(near(B.volleyMul({ swarm: 1, hive: 2 }, T), (T.SWARM_MOTES + 2) * T.SWARM_MOTE_DMG))
+  assert.equal(B.volleyMul({ hive: 2 }, T), 1, 'Hive does nothing without Swarm')
+  assert.equal(B.prismSplits({ prism: 1, refract: 1 }, T), T.PRISM_SPLITS + 1)
+  assert.equal(B.prismSplits({ refract: 2 }, T), 0)
+  assert.equal(B.sunfireStacks({ sunfire: 1, kindle: 1 }, T), T.SUNFIRE_STACKS + T.KINDLE_STACKS)
+  assert.ok(near(B.wispDamage(1, { glasswisp: 1 }, T), d * (1 + T.GLASS_DMG)))
+  assert.ok(near(B.wispDamage(1, { stormbound: 1 }, T, 99), d * (1 + T.STORMBOUND_DMG * T.STORMBOUND_MAX)), 'Stormbound caps')
+  assert.equal(B.wispDamage(1, {}, T, 5), d, 'stacks do nothing without Stormbound')
+  assert.equal(B.wispCountOf({ twinwisp: 1, constellation: 1 }), 3)
+  // Every aspect, path card, evolution and risky card adds DPS.
+  const base: B.Ranks = { splitspark: 2, keen: 3, twinwisp: 1, wisphaste: 3 }
+  for (const [id, r] of [['sunfire', {}], ['prism', {}], ['swarm', {}], ['kindle', { sunfire: 1 }], ['refract', { prism: 1 }], ['hive', { swarm: 1 }], ['chainspark', {}], ['constellation', {}], ['glasswisp', {}]] as [TalentId, B.Ranks][]) {
+    const before = B.wispDps(4, { ...base, ...r }, T, WEAK)
+    assert.ok(B.wispDps(4, { ...base, ...r, [id]: 1 }, T, WEAK) > before, id)
+  }
+})
+
+test('the offer: the aspects first, then only the chosen one\'s path card; an evolution is card 1 once it is ready', () => {
+  const D = T.TALENTS
+  const aspects = ['sunfire', 'prism', 'swarm']
+  assert.deepEqual(B.talentOffer({}, D, seeded(1)), aspects)
+  for (let s = 1; s <= 200; s++) {
+    const rnd = seeded(s)
+    const o = B.talentOffer({ prism: 1 }, D, rnd)
+    assert.equal(o.length, 3)
+    assert.ok(!o.some((id) => D[id].tag === 'aspect'), 'no second aspect')
+    assert.ok(!o.includes('kindle') && !o.includes('hive'), 'no other path card')
+    assert.ok(o.some((id) => D[id].wisp), 'a wisp card')
+    assert.ok(!o.includes('chainspark') && !o.includes('constellation'), 'no evolution before its talents are maxed')
+    const e = B.talentOffer({ swarm: 1, splitspark: 2, keen: 3 }, D, rnd)
+    assert.equal(e[0], 'chainspark')
+    assert.equal(new Set(e).size, 3)
+  }
+  assert.ok(B.openTalents({ prism: 1 }, D).includes('refract'))
+  assert.ok(!B.openTalents({}, D).includes('refract'))
+  assert.ok(!B.openTalents({ sunfire: 1, chainspark: 1, splitspark: 2, keen: 3 }, D).includes('chainspark'), 'taken')
+})
+
+test('the three aspects are balanced: a typical run kills the eye at about the same time with each', () => {
+  const means = ['sunfire', 'prism', 'swarm'].map((a) => {
+    const pick: B.RunPlan['pick'] = (offer, r, level) => (offer.includes(a as TalentId) ? (a as TalentId) : bestWisp(offer, r, level))
+    const k = runs(pick).map((r) => r.killAt).filter((x): x is number => x !== null)
+    assert.ok(k.length >= SEEDS * 0.85, `${a}: only ${k.length}/${SEEDS} kill it`)
+    return avg(k)
+  })
+  assert.ok(Math.max(...means) - Math.min(...means) <= 15, `mean kills ${means.map((m) => m.toFixed(0)).join(' / ')}`)
 })
 
 test('the picker always offers a wisp talent while one is open', () => {
@@ -123,11 +173,12 @@ test('typical run: the eye dies around 4:00-4:45', () => {
   assert.ok(Math.min(...killed) >= 180, `a typical run killed it at ${Math.min(...killed).toFixed(0)} s`)
 })
 
-test('a run that never takes a wisp talent can NOT kill it before 5:00 (it lands at 60-80 % of its HP)', () => {
+test('a run that never takes a wisp talent can NOT kill it before 5:00 (it lands at 50-80 % of its HP)', () => {
   assert.ok(bare.every((r) => r.killAt === null), 'a no-wisp-talent run killed the eye')
   assert.ok(bare.every((r) => r.picks.every((id) => !isWisp(id))))
   const dealt = avg(bare.map((r) => 1 - r.bossHp / T.BOSS_HP))
-  assert.ok(dealt >= 0.6 && dealt <= 0.8, `no-wisp-talent runs dealt ${(dealt * 100).toFixed(0)} %`)
+  // 50 %, not 60 %: with no Lance or Dawnbreak, every non-wisp damage source is small (parries, stomps).
+  assert.ok(dealt >= 0.5 && dealt <= 0.8, `no-wisp-talent runs dealt ${(dealt * 100).toFixed(0)} %`)
 })
 
 test('the base wisp clears a phase\'s Shardling wave in reasonable time (≤ 15 s, no talents)', () => {

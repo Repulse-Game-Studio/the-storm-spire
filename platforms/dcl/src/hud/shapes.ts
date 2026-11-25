@@ -119,8 +119,6 @@ export const INKCARD = { w: 364, h: 496, inset: 8, tex: 512, medal: 200, medalY:
  * letters start `inkLeft` px in and run from `inkTop` to `inkBottom` (the lobby lines its text up with them).
  */
 export const LOGO = { w: 900, h: 450, tex: [1024, 512] as [number, number], src: 'ui-src/logo.png', inkLeft: 59, inkTop: 53, inkBottom: 446 }
-/** The Beacon Lance charge meter: the hand-inked lance (`src`: white, rough ink outline, 8:1), drawn `w` x `h`. */
-export const LANCE_ART = { w: 520, h: 65, tex: [1024, 128] as [number, number], src: 'ui-src/lance_ink.png' }
 export const BOLT = { box: 104, h: 66, tilt: 14, tex: 128, src: 'ui-src/bolt_ink.png' }
 /** The ring that pulses off the wisp medallion when it fires (drawn for a `d` px circle on a `tex` texture). */
 export const BADGE = { d: 86, tex: 128 }

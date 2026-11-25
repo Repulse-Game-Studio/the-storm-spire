@@ -8,6 +8,7 @@ import { padUnderPlayer } from '../level'
 import {
   debugAttack,
   debugBossHit,
+  debugCinematic,
   debugClapPattern,
   debugGustNow,
   debugKill,
@@ -25,13 +26,18 @@ import {
 import { playerChest, playerFeet, polar, tuning } from '../lib'
 import { airState, debugStomp, getAim } from '../player'
 import { companionTarget } from '../companion'
+import { grantTalent } from '../progression'
 import { run } from '../state'
 import { sfxState } from '../sfx'
+import { musicState } from '../music'
 import { eyeSeesPlayer } from '../stormkit'
-import { T } from '@shared/spire/tuning'
+import { T, TalentId } from '@shared/spire/tuning'
 import { DEBUG_HUD, fmt } from './theme'
 
 let showDebug = false
+const TALENT_IDS = Object.keys(T.TALENTS) as TalentId[]
+let giveI = 0 // the talent the Give button grants (any rank, needs and aspects ignored: it's for testing)
+const giveId = () => TALENT_IDS[giveI]
 
 // ---------------- Debug panel ----------------
 
@@ -97,6 +103,8 @@ export function Debug() {
         <Btn value="Restart" onClick={restart} />
         <Btn value={`To ${fmt(T.DEBUG_SKIP_TO)}`} onClick={skipTimer} />
         <Btn value="Die" width={40} onClick={debugKill} />
+        <Btn value="Intro" width={50} onClick={() => debugCinematic('intro')} />
+        <Btn value="Outro" width={50} onClick={() => debugCinematic('outro')} />
       </UiEntity>
       <UiEntity uiTransform={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center' }}>
         <Label value="Phase" fontSize={12} uiTransform={{ width: 42, height: 24 }} />
@@ -116,12 +124,20 @@ export function Debug() {
         <Btn value="Boss -10%" width={76} onClick={debugBossHit} />
         <Btn value="+50 XP" width={60} onClick={() => debugXp(50)} />
         <Btn value="Level up" width={70} onClick={debugLevel} />
+        <Btn value="<" width={26} onClick={() => (giveI = (giveI + TALENT_IDS.length - 1) % TALENT_IDS.length)} />
+        <Btn value={`Give ${T.TALENTS[giveId()].name} (${run.talents[giveId()]})`} width={170} onClick={() => grantTalent(giveId())} />
+        <Btn value=">" width={26} onClick={() => (giveI = (giveI + 1) % TALENT_IDS.length)} />
         <Btn value={run.noCooldowns ? 'No CD: ON' : 'No CD: off'} width={84} primary={run.noCooldowns} onClick={() => (run.noCooldowns = !run.noCooldowns)} />
         <Btn value={run.wisp ? 'Wisp: on' : 'Wisp: off'} width={74} primary={!run.wisp} onClick={() => (run.wisp = !run.wisp)} />
         <Btn
           value={sfxState.muted ? 'Sound: off' : 'Sound: on'}
           width={84}
           onClick={() => (sfxState.muted = !sfxState.muted)}
+        />
+        <Btn
+          value={musicState.muted ? 'Music: off' : 'Music: on'}
+          width={84}
+          onClick={() => (musicState.muted = !musicState.muted)}
         />
       </UiEntity>
       <UiEntity uiTransform={{ flexDirection: 'row', flexWrap: 'wrap' }}>

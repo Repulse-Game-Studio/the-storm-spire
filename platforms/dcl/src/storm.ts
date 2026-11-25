@@ -22,7 +22,7 @@ import { forceGust, gustName, resetGusts, setupGusts, updateGusts } from './gust
 import { orbBusy, resetOrb, setupOrb, startOrb, updateOrb } from './orb'
 import { clapName, resetRings, ringsBusy, setupRings, startClap, updateRings } from './rings'
 import { playerChest, v3 } from './lib'
-import { grantXp } from './progression'
+import { grantXp, stormboundGain } from './progression'
 import { castLine, FIRST_TIME } from '@shared/spire/onboarding'
 import { castHue } from './palette'
 import { sentinelCast, sentinelCastOff, sentinelFire } from './sentinel'
@@ -71,7 +71,6 @@ export function beginCast(move: StormAttack[], clapPattern?: ClapPattern): boole
   const tele = kinds.map(teleFor)
   const plan = castPlan(kinds.map((k) => T.CAST_SECONDS[k]), tele, P.chargeMul, T.TELEGRAPH_MIN)
   const ctx = {
-    ward: run.level >= T.ABILITIES.ward.unlock,
     clap,
     bolts: 1 + P.forks,
     orbs: Math.max(1, P.orbs),
@@ -152,6 +151,7 @@ function updateCast(dt: number) {
     run.stats.dodges++
     popSkill('dodged')
     grantXp(T.DODGE_XP, playerChest())
+    stormboundGain()
   }
 }
 

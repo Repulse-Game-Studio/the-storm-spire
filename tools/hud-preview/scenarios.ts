@@ -6,7 +6,7 @@ import { cast } from './shim/stormkit'
 import { objectiveState } from './shim/guide'
 import { castTips } from '../../platforms/dcl/src/hud/boss'
 import { banner, hud, hurtFeed, popSkill, run, say, screen, seenWarnings, warnFor, warning } from '../../platforms/dcl/src/state'
-import { BANNERS, castLine, CastCtx, CastKind, UNLOCK_LINE } from '../../shared/src/spire/onboarding'
+import { BANNERS, castLine, CastCtx, CastKind } from '../../shared/src/spire/onboarding'
 import { TIER_NAMES } from '../../shared/src/spire/layout'
 import { AbilityId, T, TalentId } from '../../shared/src/spire/tuning'
 
@@ -80,10 +80,7 @@ const deadStats = () => {
     hitsTaken: 11,
     damageTaken: 214,
     potions: 1,
-    lances: 5,
-    lanceHits: 3,
     dashes: 7,
-    sunflares: 0,
     sweepsJumped: 2,
     ringsJumped: 6,
     skyfallsDodged: 0,
@@ -210,19 +207,16 @@ export const SCENARIOS: Scenario[] = [
   {
     id: 'status',
     group: 'Cast slot',
-    title: 'Status line + new ability',
-    note: 'Level 3 unlocks Beacon Lance: the status line and the new slot popping in with its pulsing stripe.',
+    title: 'Status line',
+    note: 'A status line under the cast slot (here a wash-back), fading out.',
     plate: 'fight',
-    loop: T.NEW_ABILITY_SECONDS + 0.5,
+    loop: 3.5,
     setup: () => {
       fight({ stage: 1, boss: 0.84, level: 3, hp: 0.95, xp: 0.05 })
-      say(UNLOCK_LINE.lance, 3)
-      screen.newAbility = 'lance'
-      screen.newT = T.NEW_ABILITY_SECONDS
+      say(`Washed back to the ${TIER_NAMES[1]} (\u2212${T.WASH_DAMAGE} HP)`, 3)
     },
     hold: (_t, dt) => {
       screen.statusT -= dt
-      screen.newT = Math.max(0, screen.newT - dt)
     }
   },
   {
@@ -258,30 +252,32 @@ export const SCENARIOS: Scenario[] = [
   {
     id: 'cooldowns',
     group: 'Player',
-    title: 'Abilities on cooldown',
-    note: 'Level 6, all four abilities. Ward 2.4 s, Lance 11 s, Dash 0.7 s, Dawnbreak 31 s (held still).',
+    title: 'Abilities on cooldown + wisp state',
+    note: 'Level 6, Sunfire path with Lightning Rod: Ward 2.4 s, Dash 0.7 s (held still); the medallion ring in the Sunfire colour, BURN and ROD over it.',
     plate: 'fight2',
     start: 1,
-    setup: () => fight({ stage: 3, boss: 0.3, level: 6, hp: 0.7, time: 25 }),
+    setup: () => {
+      fight({ stage: 3, boss: 0.3, level: 6, hp: 0.7, time: 25, talents: { sunfire: 1, lightningrod: 1 } })
+      run.burnStacks = 3
+      run.rodCharges = 2
+    },
     hold: () => {
-      const cds: Record<AbilityId, number> = { ward: 2.4, lance: 11, dash: 0.7, sunflare: 31 }
+      const cds: Record<AbilityId, number> = { ward: 2.4, dash: 0.7 }
       Object.assign(run.cooldowns, cds)
     }
   },
   {
-    id: 'pop-lance',
+    id: 'pop',
     group: 'Player',
-    title: 'Skill pop + lance charge',
-    note: 'PARRY over the avatar, and the lance charge line filling past its minimum tick.',
+    title: 'Skill pop',
+    note: 'PARRY over the avatar.',
     plate: 'fight',
     loop: 1.8,
     setup: () => {
       fight({ stage: 2, boss: 0.5, level: 5, hp: 0.8 })
       popSkill('parry')
-      run.lanceCharge = 0
     },
     hold: (t) => {
-      run.lanceCharge = Math.min(T.LANCE_MAX_CHARGE, t)
       hud.pop.t = Math.max(0, T.POP_SECONDS - t)
     }
   },
@@ -328,11 +324,37 @@ export const SCENARIOS: Scenario[] = [
       run.picks = ['wispedge', 'keen', 'perfectward']
       run.pickHighlight = 1
       run.pendingPicks = 2
-      run.pickLeft = T.PICK_SECONDS
     },
-    hold: (t, dt) => {
-      run.pickLeft = Math.max(0, run.pickLeft - dt)
+    hold: (t) => {
       run.pickHold = t > 2 ? t - 2 : -1
+    }
+  },
+  {
+    id: 'levelup-aspect',
+    group: 'Moments',
+    title: 'Level-up: choose your wisp',
+    note: 'The level-2 pick: the three wisp paths (WISP PATH tags) under CHOOSE YOUR WISP!',
+    plate: 'fight',
+    start: 1,
+    setup: () => {
+      fight({ stage: 0, boss: 0.95, level: 2, hp: 1, xp: 0.05 })
+      run.picks = ['sunfire', 'prism', 'swarm']
+      run.pickHighlight = 0
+      run.pendingPicks = 1
+    }
+  },
+  {
+    id: 'levelup-tags',
+    group: 'Moments',
+    title: 'Level-up: tagged cards',
+    note: 'An evolution, a path card and a risky card, each with its tag.',
+    plate: 'fight2',
+    start: 1,
+    setup: () => {
+      fight({ stage: 2, boss: 0.55, level: 6, hp: 0.8, xp: 0.1, talents: { sunfire: 1, splitspark: 3, keen: 3 } })
+      run.picks = ['chainspark', 'kindle', 'glasswisp']
+      run.pickHighlight = 1
+      run.pendingPicks = 1
     }
   },
   {
@@ -359,7 +381,7 @@ export const SCENARIOS: Scenario[] = [
     setup: () => {
       fight({ stage: 3, boss: 0, level: 7, hp: 0.62, time: 54, talents: { wispedge: 3, keen: 2, splitspark: 1, prismheart: 1 } })
       deadStats()
-      Object.assign(run.stats, { damageDealt: T.BOSS_HP, elapsed: 246, phaseReached: 3, parries: 6, hitsTaken: 7, damageTaken: 214, skyfallsDodged: 2, dodges: 14, weakSpots: 38, lanceHits: 3, stomps: 4, shardlings: 9, washBacks: 1 })
+      Object.assign(run.stats, { damageDealt: T.BOSS_HP, elapsed: 246, phaseReached: 3, parries: 6, hitsTaken: 7, damageTaken: 214, skyfallsDodged: 2, dodges: 14, weakSpots: 38, stomps: 4, shardlings: 9, washBacks: 1 })
       run.flow = 'won'
       run.endDelay = 0
       run.bestWinLeft = 54

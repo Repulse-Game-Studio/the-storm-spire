@@ -12,7 +12,7 @@ import { padBoxes, shelterParts, SLAB } from '@shared/spire/arena'
 import { Quaternion } from '@dcl/sdk/math'
 import { glassBurst, shardBurst } from './fx'
 import {
-  BLOCKERS, CENTER, GATE, PADS, RUNE_SPOTS, SCENE_SIZE, SHELTERS, TIER_Y, VENTS
+  BLOCKERS, CENTER, GATE, PADS, RIM_WALL_H, RUNE_SPOTS, SCENE_MIN_Z, SCENE_SIZE, SHELTERS, TIER_Y, VENTS
 } from '@shared/spire/layout'
 import type { Pad } from '@shared/spire/layout'
 import { box, cylinder, hide, isMe, model, paint, place, playerChest, playerFeet, rand, rgb, shuffle, tuning, v3, V3, zone } from './lib'
@@ -42,7 +42,8 @@ const COLORS = {
   beacon: alpha(HUE.you, 0.3),
   flash: rgb(0.8, 0.9, 1, 0.5),
   fog: rgb(0.12, 0.15, 0.22),
-  ground: rgb(0.1, 0.12, 0.16)
+  ground: rgb(0.1, 0.12, 0.16),
+  cliff: rgb(0.11, 0.13, 0.19) // the edge wall behind the crags: close to the fog so its flat face reads as distance
 }
 
 // Level-local constants (visuals only; gameplay numbers are in tuning.ts).
@@ -159,7 +160,10 @@ export function updateFeetCalibration(dt: number) {
 
 // ---------------- Vents ----------------
 
-type VentRt = { base: Entity; column: Entity; trigger: Entity; approach: boolean; to: number; x: number; z: number; y: number; h: number; r: number; active: boolean; inside: boolean }
+/** Set by companion.ts: you started riding a live updraft (Updraft Rider's free volley). */
+export const ventHooks = { ride: () => {} }
+
+type VentRt = { base: Entity; column: Entity; trigger: Entity; to: number; x: number; z: number; y: number; h: number; r: number; active: boolean; inside: boolean }
 const vents: VentRt[] = []
 
 function setupVents() {
@@ -167,7 +171,7 @@ function setupVents() {
     const h = TIER_Y[d.to] - d.y + 2
     const base = cylinder(v3(d.x, d.y + 0.05, d.z), v3(d.r * 2, 0.1, d.r * 2), COLORS.ventOff)
     const column = cylinder(v3(d.x, d.y + h / 2, d.z), v3(0, 0, 0), COLORS.air)
-    const vent = { base, column, trigger: base, approach: d.tier < 0, to: d.to, x: d.x, z: d.z, y: d.y, h, r: d.r, active: false, inside: false } as VentRt
+    const vent = { base, column, trigger: base, to: d.to, x: d.x, z: d.z, y: d.y, h, r: d.r, active: false, inside: false } as VentRt
     vent.trigger = zone(v3(d.x, d.y + h / 2, d.z), v3(d.r * 2, h, d.r * 2), {
       enter: (who) => {
         if (!isMe(who)) return
@@ -185,11 +189,11 @@ function setupVents() {
 }
 
 function pushVent(v: VentRt, kick: boolean) {
-  // The short base-camp vent keeps the old strength; the 14 m tier lifts use the boosted one.
-  const impulse = v.approach ? T.APPROACH_VENT_IMPULSE : T.VENT_IMPULSE
-  const force = v.approach ? T.APPROACH_VENT_FORCE : T.VENT_FORCE
-  if (kick) Physics.applyImpulseToPlayer(v3(0, 1, 0), impulse * tuning.push)
-  Physics.applyForceToPlayer(v.trigger, v3(0, 1, 0), force * tuning.push)
+  if (kick) {
+    Physics.applyImpulseToPlayer(v3(0, 1, 0), T.VENT_IMPULSE * tuning.push)
+    ventHooks.ride()
+  }
+  Physics.applyForceToPlayer(v.trigger, v3(0, 1, 0), T.VENT_FORCE * tuning.push)
 }
 
 function setVent(v: VentRt, on: boolean) {
@@ -211,7 +215,7 @@ export function ventStates(): { tier: number; to: number; x: number; y: number; 
   return vents.map((v, i) => ({ tier: VENTS[i].tier, to: v.to, x: v.x, y: v.y, z: v.z, h: v.h, active: v.active }))
 }
 
-/** Every vent that lifts to `tier` (the approach vent lifts to tier 0). */
+/** Every vent that lifts to `tier`. */
 export function setVentsTo(tier: number, on: boolean) {
   for (const v of vents) if (v.to === tier) setVent(v, on)
 }
@@ -318,7 +322,21 @@ export function updateRunes(dt: number, clock: number) {
 
 function setupDecor() {
   // Dark stone over the parcels' default grass (visual only: the parcel floor is still what you stand on).
-  box(v3(CENTER.x, 0.01, CENTER.z), v3(SCENE_SIZE, 0.02, SCENE_SIZE), COLORS.ground)
+  const depth = SCENE_SIZE - SCENE_MIN_Z
+  box(v3(CENTER.x, 0.01, SCENE_MIN_Z + depth / 2), v3(SCENE_SIZE, 0.02, depth), COLORS.ground)
+  // The scene edge: a dark cliff wall RIM_WALL_H tall (the crags of the rim stand in front of it and hide its flat
+  // face; it closes their gaps so the client's terrain and trees outside never show), and an invisible collider above
+  // it to 90 m so nobody walks, jumps or glides out.
+  const H = 90
+  for (const [x, z, w, d] of [
+    [CENTER.x, SCENE_MIN_Z + 0.25, SCENE_SIZE, 0.5],
+    [CENTER.x, SCENE_SIZE - 0.25, SCENE_SIZE, 0.5],
+    [0.25, SCENE_MIN_Z + depth / 2, 0.5, depth],
+    [SCENE_SIZE - 0.25, SCENE_MIN_Z + depth / 2, 0.5, depth]
+  ]) {
+    box(v3(x, RIM_WALL_H / 2, z), v3(w, RIM_WALL_H, d), COLORS.cliff)
+    box(v3(x, H / 2, z), v3(w, H, d), COLORS.ground, { collider: true, hidden: true })
+  }
   const { decor, clouds } = buildDecor(Layout)
   for (const d of decor) model(d.m, v3(d.x, d.y, d.z), v3(d.sx, d.sy, d.sz), { rotation: rot(d.yaw) })
   // The cloud ring turns slowly around the spire (cloudLimit keeps it inside the scene).
@@ -376,7 +394,6 @@ export function resetLevel() {
     Physics.removeForceFromPlayer(v.trigger)
     v.active = true // force a full repaint and rescale below
     setVent(v, false)
-    if (v.y < TIER_Y[0]) setVent(v, true) // only the approach vent starts on
   }
   clearRunes()
 }

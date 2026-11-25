@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
   PADS, SHELTERS, BLOCKERS, VENTS, RUNE_SPOTS, ENTRIES, SPAWN, GATE, TERRACE_START, GATE_BEAM,
-  TIER_Y, TIER_NAMES, CENTER, SCENE_SIZE, SPREAD,
+  TIER_Y, TIER_NAMES, CENTER, SCENE_SIZE, SCENE_MIN_Z, RIM_WALL_H, SPREAD,
 } from '../src/spire/layout.ts'
 import { padContains, padUnder, segmentBlocked, solidAt } from '../src/spire/rules.ts'
 import { T } from '../src/spire/tuning.ts'
@@ -25,7 +25,7 @@ test('open centre: no pad or blocker at the arena centre, the Crown is still a r
   assert.ok(crown[0].kind === 'arc' && crown[0].rIn === 5.25 && crown[0].rOut === 10.5 && crown[0].a1 - crown[0].a0 >= 360)
 })
 
-test('everything fits the 96 m scene and under 81 m', (t) => {
+test('everything fits the 96 x 112 m scene and under 81 m', (t) => {
   for (const p of PADS) {
     if (p.kind === 'arc') {
       assert.ok(CENTER.x - p.rOut >= 0 && CENTER.x + p.rOut <= SCENE_SIZE, 'arc in scene')
@@ -33,12 +33,12 @@ test('everything fits the 96 m scene and under 81 m', (t) => {
     } else {
       const ext = (Math.abs(p.w * Math.cos((p.yawDeg * Math.PI) / 180)) + Math.abs(p.d * Math.sin((p.yawDeg * Math.PI) / 180))) / 2
       const extz = (Math.abs(p.w * Math.sin((p.yawDeg * Math.PI) / 180)) + Math.abs(p.d * Math.cos((p.yawDeg * Math.PI) / 180))) / 2
-      assert.ok(p.x - ext >= 0 && p.x + ext <= SCENE_SIZE && p.z - extz >= 0 && p.z + extz <= SCENE_SIZE, 'box in scene')
+      assert.ok(p.x - ext >= 0 && p.x + ext <= SCENE_SIZE && p.z - extz >= SCENE_MIN_Z && p.z + extz <= SCENE_SIZE, 'box in scene')
       assert.ok(p.y < 81)
     }
   }
-  // The eye over the Crown, the Dawnbreak sun above it and the Skyfall sky plate all stay under the 81 m ceiling.
-  assert.ok(TIER_Y[3] + T.EYE_ABOVE + T.EYE_RADIUS + T.SUNFLARE_FROM < 81)
+  // The eye over the Crown and the Skyfall sky plate both stay under the 81 m ceiling.
+  assert.ok(TIER_Y[3] + T.EYE_ABOVE + T.EYE_RADIUS < 81)
   assert.ok(T.SKYFALL_SKY_Y < 81)
 })
 
@@ -61,9 +61,7 @@ test('vents sit on their tier', () => {
     assert.ok(v.length >= 2, `tier ${i} vents`)
     for (const e of v) assert.ok(onTier(i, e.x, e.z), `vent ${i} at ${e.x},${e.z}`)
   }
-  const a = VENTS.filter((x) => x.tier === -1 && x.to === 0)
-  assert.ok(a.length >= 1)
-  for (const e of a) assert.ok(onTier(-1, e.x, e.z))
+  assert.ok(!VENTS.some((x) => x.tier < 0), 'no base-camp vent: the trail is walked')
 })
 
 test('entries and runes are on pads of their tier', () => {
@@ -78,6 +76,8 @@ test('entries and runes are on pads of their tier', () => {
 
 test('approach leads from SPAWN to GATE', () => {
   assert.ok(onTier(-1, SPAWN.x, SPAWN.z))
+  assert.ok(SPAWN.z < 0 && SPAWN.z > SCENE_MIN_Z, 'the camp is in the south row')
+  assert.ok(GATE.z - SPAWN.z >= 18, 'a walk up to the trail')
   assert.ok(onTier(0, GATE.x, GATE.z))
   const ap = PADS.filter((p) => p.tier === -1)
   assert.ok(ap.every((p) => p.kind === 'box'))
@@ -90,12 +90,13 @@ test('approach leads from SPAWN to GATE', () => {
   }
   for (let i = 1; i < boxes.length; i++) {
     const g = gap(boxes[i - 1], boxes[i])
-    assert.ok(g === 0 || (g <= 3 && boxes[i].y - boxes[i - 1].y <= 1.5), `step ${i}: gap ${g}`)
+    assert.ok(g === 0 || g <= 3, `step ${i}: gap ${g}`)
+    assert.ok(boxes[i].y - boxes[i - 1].y <= 0.8 + 1e-9, `step ${i}: a single jump up`)
   }
   // spawn pad is the lowest; last step reaches the terrace
   assert.equal(padUnder(PADS, SPAWN, 0.3)?.tier, -1)
   const last = boxes[boxes.length - 1]
-  assert.ok(TIER_Y[0] - last.y <= 1.5, 'last step to terrace is a jump')
+  assert.ok(TIER_Y[0] - last.y <= 0.8 + 1e-9, 'last step to terrace is a single jump')
   const edge = { x: last.x, z: last.z + last.d / 2 - 0.2 }
   assert.ok(onTier(0, edge.x, edge.z), 'last approach pad overlaps terrace')
 })
@@ -131,8 +132,7 @@ test('every climbing vent clears its destination pads but sits within 2 m of one
         assert.ok(!hit, `vent ${v.tier}->${v.to} at ${v.x.toFixed(1)},${v.z.toFixed(1)} overlaps a destination pad at ${x.toFixed(1)},${z.toFixed(1)}`)
       }
     }
-    // The approach vent feeds the stepped trail into the Terrace gate, so it has no pad to step onto.
-    if (v.to >= 1) assert.ok(PADS.some((p) => p.tier === v.to && padContains(p, v.x, v.z, v.r + 2)), `vent ${v.tier}->${v.to} too far from tier ${v.to}`)
+    assert.ok(PADS.some((p) => p.tier === v.to && padContains(p, v.x, v.z, v.r + 2)), `vent ${v.tier}->${v.to} too far from tier ${v.to}`)
   }
 })
 
@@ -222,4 +222,10 @@ test('gate beam sits on the gate, inside the scene and under 81 m', () => {
   assert.equal(GATE_BEAM.z, GATE.z)
   assert.ok(GATE_BEAM.y + GATE_BEAM.h < 81)
   assert.ok(GATE_BEAM.r < GATE.w / 2) // between the gate posts
+})
+
+test('the cliff wall hides the ground outside from every tier', () => {
+  // Eye height on the top tier (feet + 1.8 m) plus a margin for a jump: the wall's top must be above it, so every line
+  // of sight past the edge goes up into the sky.
+  assert.ok(RIM_WALL_H >= TIER_Y[TIER_Y.length - 1] + 1.8 + 3, `wall ${RIM_WALL_H} m vs the Crown eye`)
 })

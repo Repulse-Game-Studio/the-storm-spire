@@ -5,6 +5,7 @@ import { engine } from '@dcl/sdk/ecs'
 import { buildOrientationMarkers, World } from '@shared'
 import { dclPlatform } from './adapter'
 import { setupAdds } from './adds'
+import { setupCinema } from './cinema'
 import { setupCompanion } from './companion'
 import { setupFight } from './fight'
 import { setupFx } from './fx'
@@ -14,12 +15,14 @@ import { setupLevel } from './level'
 import { setupPlayer } from './player'
 import { setupPotions } from './potions'
 import { setupSentinel } from './sentinel'
+import { setupMusic } from './music'
 import { setupSfx } from './sfx'
 import { setupStorm } from './storm'
 import { setupUi, uiTick } from './ui'
 
 export function main() {
   setupSfx()
+  setupMusic()
   setupFx()
   setupVfx()
   setupLevel()
@@ -31,6 +34,7 @@ export function main() {
   setupPlayer()
   setupCompanion()
   setupFight()
+  setupCinema()
   setupUi()
   engine.addSystem(uiTick)
   // Axis/rotation check against the web build (AGENTS.md, Coordinates), through the shared Platform adapter.

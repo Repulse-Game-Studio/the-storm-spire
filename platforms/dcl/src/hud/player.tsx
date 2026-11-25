@@ -1,12 +1,14 @@
 // Bottom of the screen: the player block (bottom left: the level on a yellow ink splat, the big HP number,
 // brush-stroke HP and XP bars) and the kit (bottom right: the wisp's ink medallion, then one inked square per
-// unlocked ability with its key on a tab and its cooldown inside).
+// ability with its key on a tab and its cooldown inside).
 import ReactEcs, { UiEntity } from '@dcl/sdk/react-ecs'
 import { Color4 } from '@dcl/sdk/math'
 import { CHIPS } from '@shared/spire/onboarding'
 import { AbilityId, T } from '@shared/spire/tuning'
-import { cdTotal, unlocked, wispDpsNow } from '../progression'
-import { hud, maxLevel, run, screen, xpToNext } from '../state'
+import { cdTotal, wispDpsNow } from '../progression'
+import { wispHues } from '../companion'
+import { wispPath } from '@shared/spire/wisplook'
+import { hud, maxLevel, run, xpToNext } from '../state'
 import { ui } from './art'
 import { BrushBar, Glyph, Img, SlabBox, slabBoxW, textW, Txt } from './parts'
 import { BRUSH, INKTILE, SLABS } from './shapes'
@@ -91,8 +93,9 @@ const WISP_ICON = 70
 const TAB = 10
 
 /**
- * The wisp: an ink medallion (yellow ring) centred on the ability squares' middle, its damage per second on a yellow
- * chip laid across the medallion's bottom edge (so the circle lines up with the squares).
+ * The wisp: an ink medallion centred on the ability squares' middle, its damage per second on a yellow chip laid
+ * across the medallion's bottom edge (so the circle lines up with the squares). The ring takes the wisp's path colour
+ * (yellow before the level-2 pick); Sunfire / Lightning Rod / Stormbound stacks show on a line over it.
  */
 function WispBadge() {
   const off = !run.wisp
@@ -103,10 +106,15 @@ function WispBadge() {
   const w = Math.max(WISP, lw)
   const top = TAB + TI + SQ / 2 - WISP / 2
   const left = (w - WISP) / 2
+  const state = CHIPS.wispState({ burn: run.burnStacks, rod: run.rodCharges, storm: run.stormStacks, stormOn: run.talents.stormbound > 0 })
+  const sw = Math.ceil(textW(state, 16, 'archivo') + 12)
+  const hc = wispHues().core
+  const path = wispPath(run.talents) === 'base' ? C.yel : Color4.create(hc[0], hc[1], hc[2], 1)
   return (
     <UiEntity uiTransform={{ width: w, height: TAB + TILE, margin: { right: 10 }, flexShrink: 0 }}>
+      {state ? <Txt v={state} size={16} w={sw} h={24} face="archivo" color={C.yel} outline={1} shadow={2} abs={{ top: top - 30, left: (w - sw) / 2 }} /> : null}
       <Img name="medal" w={WISP} h={WISP} abs={{ top, left }} fallback={C.violet} />
-      <Img name="medal_ring" w={WISP} h={WISP} color={off ? withA(C.yel, 0.35) : C.yel} abs={{ top, left }} />
+      <Img name="medal_ring" w={WISP} h={WISP} color={off ? withA(path, 0.35) : path} abs={{ top, left }} />
       <Glyph id="wisp" size={WISP_ICON} color={off ? withA(C.white, 0.35) : C.white} abs={{ top: top + (WISP - WISP_ICON) / 2 - 8, left: left + (WISP - WISP_ICON) / 2 }} />
       {!off && k < 1 ? <Img name="ring" w={rs} h={rs} color={withA(C.yel, 0.9 * (1 - k))} abs={{ top: top + WISP / 2 - rs / 2, left: left + WISP / 2 - rs / 2 }} /> : null}
       <SlabBox name="chip" w={lw} tint={off ? withA(C.yel, 0.5) : C.yel} abs={{ top: top + WISP - 22, left: (w - lw) / 2 }}>
@@ -119,7 +127,7 @@ function WispBadge() {
 /**
  * One ability: an inked square (violet face; white while active), the icon big in it, the key on a tab over the top
  * left corner. Ready: yellow rim and tab. Cooling: a dim rim, a dark ink fill over the icon that sinks as it recharges,
- * the seconds on top. (The lance's charge shows in the middle of the screen: banner.tsx LanceBar.)
+ * the seconds on top.
  */
 function Slot(props: { key?: string; id: AbilityId }) {
   const id = props.id
@@ -127,20 +135,16 @@ function Slot(props: { key?: string; id: AbilityId }) {
   const cd = run.cooldowns[id]
   const total = cdTotal(id)
   const cooling = cd > 0
-  const charging = id === 'lance' && run.lanceCharge >= 0
-  const active = charging || (id === 'ward' && run.wardLeft > 0)
-  const fresh = screen.newT > 0 && screen.newAbility === id
-  const since = fresh ? T.NEW_ABILITY_SECONDS - screen.newT : 9
-  const enter = easeOut(since / 0.25)
+  const active = id === 'ward' && run.wardLeft > 0
   const flash = (hud.slotFlash[id] ?? 0) > 0
   const face = active || flash ? C.white : C.violet
-  const rim = flash || active ? C.white : fresh ? mix(C.yel, C.white, wave()) : C.yel
+  const rim = flash || active ? C.white : C.yel
   const left = total > 0 ? clamp01(cd / total) : 0
   const secs = cd >= 1 ? `${Math.ceil(cd)}` : cd.toFixed(1)
   const tabW = slabBoxW('chip', Math.max(24, Math.ceil(textW(A.key, 18, 'archivo') + 14)))
   const inner = SQ - 10
   return (
-    <UiEntity uiTransform={{ width: TILE, height: TILE + TAB, flexShrink: 0, margin: { left: 10, bottom: Math.round(-24 * (1 - enter)) }, opacity: enter }}>
+    <UiEntity uiTransform={{ width: TILE, height: TILE + TAB, flexShrink: 0, margin: { left: 10 } }}>
       <UiEntity uiTransform={{ positionType: 'absolute', position: { top: TAB, left: 0 }, width: TILE, height: TILE }}>
         <Img name="inktile" w={TILE} h={TILE} color={face} abs={{ top: 0, left: 0 }} fallback={face} />
         <Img name="inktile_rim" w={TILE} h={TILE} color={cooling ? C.slotOff : rim} abs={{ top: 0, left: 0 }} />
@@ -161,7 +165,7 @@ function Slot(props: { key?: string; id: AbilityId }) {
 }
 
 function Kit() {
-  const ids = T.ABILITY_ORDER.filter((id) => unlocked(id))
+  const ids = T.ABILITY_ORDER
   return (
     <UiEntity uiTransform={{ positionType: 'absolute', position: { right: 56, bottom: 40 }, flexDirection: 'row', alignItems: 'flex-end' }}>
       <WispBadge />

@@ -11,7 +11,6 @@ export function freshStats() {
     damageDealt: 0,
     wispShots: 0, // Sunspark bolts the wisps fired
     wispHits: 0, // … that hit something
-    lanceHits: 0, // Beacon Lances that reached the eye
     crits: 0,
     weakSpots: 0,
     parries: 0,
@@ -20,9 +19,9 @@ export function freshStats() {
     hitsTaken: 0,
     damageTaken: 0,
     potions: 0, // potions drunk (one lies on each tier)
-    lances: 0,
+    burnDamage: 0, // Sunfire burn dealt
+    rodStrikes: 0, // lightning strikes grounded by Lightning Rod
     dashes: 0,
-    sunflares: 0,
     sweepsJumped: 0,
     ringsJumped: 0,
     skyfallsDodged: 0, // Skyfalls come through without a strike hitting you
@@ -35,26 +34,13 @@ export function freshStats() {
 export type Stats = ReturnType<typeof freshStats>
 
 export function freshCooldowns(): Record<AbilityId, number> {
-  return { ward: 0, lance: 0, dash: 0, sunflare: 0 }
+  return { ward: 0, dash: 0 }
 }
 
 export function freshTalents(): Record<TalentId, number> {
-  return {
-    wisphaste: 0,
-    wispedge: 0,
-    splitspark: 0,
-    keen: 0,
-    piercing: 0,
-    twinwisp: 0,
-    siphon: 0,
-    quickwick: 0,
-    tallowskin: 0,
-    perfectward: 0,
-    prismheart: 0,
-    featherflame: 0,
-    secondwind: 0,
-    thunderstep: 0
-  }
+  const r = {} as Record<TalentId, number>
+  for (const id of Object.keys(T.TALENTS) as TalentId[]) r[id] = 0
+  return r
 }
 
 export const run = {
@@ -80,14 +66,16 @@ export const run = {
   talents: freshTalents(),
   talentOrder: [] as TalentId[], // in the order picked (for the HUD and end screen)
   secondWindUsed: false,
+  rodCharges: 0, // Lightning Rod: grounded strikes waiting to overcharge the next wisp bolts
+  stormStacks: 0, // Stormbound: dodged moves held (hits take STORMBOUND_LOSS off)
+  burnStacks: 0, // Sunfire: burn stacks on the eye …
+  burnLeft: 0, // … seconds until they burn out
   iframes: 0,
   wardLeft: 0,
-  lanceCharge: -1, // -1 = not charging, else seconds held
   onCharged: false, // standing on a charged tier (slowed; set by climb.ts)
   pendingPicks: 0,
-  picks: [] as TalentId[], // the current offer (empty = tray closed). The fight keeps running while it's open
-  pickLeft: 0,
-  pickHighlight: 0, // the highlighted card (tap E moves it; hold E or the timeout takes it)
+  picks: [] as TalentId[], // the current offer (empty = tray closed). The fight is paused while it's open
+  pickHighlight: 0, // the highlighted card (tap E or a click moves it; hold E or a second click takes it)
   pickHold: -1, // seconds E has been held on the tray (-1 = not held)
 
   // Debug
@@ -147,9 +135,7 @@ export const screen = {
   fade: 0,
   status: '',
   statusT: 0,
-  titleT: 0, // the arrival title card (lobby)
-  newAbility: '' as AbilityId | '', // its slot pulses NEW
-  newT: 0
+  titleT: 0 // the arrival title card (lobby)
 }
 
 /** The edge vignette: a colour that fades out over `len` seconds (red hit, green heal, gold level-up). */

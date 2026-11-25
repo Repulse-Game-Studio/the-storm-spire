@@ -36,7 +36,10 @@ export const FX_TEXTURES = {
   ring: { size: 512, blend: 'alpha' }, // thin ring: floor shockwaves (a decal)
   rune: { size: 512, blend: 'alpha' }, // magic circle: floor telegraphs (a decal)
   bolt: { size: 512, blend: 'add', sheet: { x: 2, y: 2, fps: 14 } }, // 4 lightning bolts: a strike's flash
-  crackle: { size: 512, blend: 'add', sheet: { x: 2, y: 2, fps: 12 } } // 4 small arc clusters: crackling energy
+  crackle: { size: 512, blend: 'add', sheet: { x: 2, y: 2, fps: 12 } }, // 4 small arc clusters: crackling energy
+  // Textures for glow planes (platforms/dcl/src/glow.ts), not particles: stretched along their height (V).
+  boltline: { size: 512, blend: 'add' }, // one lightning bolt, top to bottom: the bolts from the eye and the sky
+  beam: { size: 512, blend: 'add' } // a soft band with a crackling core, top to bottom: beams and the clap rings
 } as const satisfies Record<string, { size: number; blend: FxBlend; sheet?: FxSheet }>
 export type FxTex = keyof typeof FX_TEXTURES
 export const FX_TEX_NAMES = Object.keys(FX_TEXTURES) as FxTex[]
@@ -179,7 +182,21 @@ export const FX = {
     tex: 'streak', hue: 'white', burst: 50, life: 1.1, size: [0.4, 0.8], speed: [9, 15], gravity: 1,
     shape: { sphere: 0.6 }, face: true, max: 50
   },
-  deathFlare: { tex: 'flare', hue: 'white', burst: 1, life: 0.6, size: [12, 13], grow: [0.3, 1.4], speed: [0, 0], max: 1 }
+  deathFlare: { tex: 'flare', hue: 'white', burst: 1, life: 0.6, size: [12, 13], grow: [0.3, 1.4], speed: [0, 0], max: 1 },
+
+  // PRISM SWEEP: sparks shed along the beam (one emitter per beam, a box the beam's length); they stay behind as it
+  // turns, so the beam leaves a glittering wake.
+  sweepSparks: {
+    tex: 'spark', hue: 'sweep', hot: 0.5, rate: 45, life: 0.5, size: [0.2, 0.45], grow: [1, 0], speed: [0.3, 1.2],
+    gravity: -0.2, shape: { box: [0.4, 0.4, 1] }, world: true, max: 25
+  },
+
+  // GUST: wind streaks around you, pushed along the wind (the runtime sets the force from the gust's direction and
+  // raises the rate while it blows).
+  gustStreaks: {
+    tex: 'streak', hue: 'storm', alpha: 0.7, rate: 12, life: 0.7, size: [1.2, 2.2], grow: [1, 1], speed: [0.5, 1],
+    shape: { box: [22, 6, 22] }, face: true, world: true, force: [40, 0, 0], max: 40
+  }
 } as const satisfies Record<string, FxEmitter>
 export type FxName = keyof typeof FX
 

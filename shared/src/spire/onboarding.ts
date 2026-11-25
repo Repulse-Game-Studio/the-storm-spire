@@ -1,5 +1,5 @@
 // Onboarding and HUD text for The Storm Spire: every player-facing string and the pure rules that pick them: the
-// lobby title, the urgent status line, the first-time "how to answer" lines, the cast slab, unlock lines, skill pops,
+// lobby title, the urgent status line, the first-time "how to answer" lines, the cast slab, skill pops,
 // the level-up cards, the phase change and the end screen. No runtime imports: `node --test` loads it directly
 // (test/onboarding.test.ts). The HUD (platforms/dcl/src/hud/) renders what it returns. The HUD draws most text in
 // capitals (the mock's text-transform), so those strings are written in capitals here.
@@ -69,7 +69,6 @@ export const warnSub = (kind: WarnKind, short: string, seen: ReadonlySet<string>
 export type CastKind = 'bolts' | 'orb' | 'clap' | 'sweep' | 'shards' | 'skyfall'
 export type ClapKind = 'single' | 'double' | 'cascade' | 'tall'
 export type CastCtx = {
-  ward: boolean // Grounding Ward unlocked (the orb line says "press F")
   clap: ClapKind // the pattern this clap will use
   bolts: number // bolts in the volley (1 + forks)
   orbs: number
@@ -82,7 +81,7 @@ export function castLine(kind: CastKind, c: CastCtx): CastLine {
   if (kind === 'bolts') return { name: c.bolts > 1 ? `LIGHTNING x${c.bolts}` : 'LIGHTNING', todo: 'STEP OFF THE RED DISC' }
   if (kind === 'orb') {
     const name = c.orbs > 1 ? `STORM ORBS x${c.orbs}` : 'STORM ORB'
-    return c.ward ? { name, key: 'F', todo: 'PARRY OR SIDESTEP' } : { name, todo: 'RUN SIDEWAYS' }
+    return { name, key: 'F', todo: 'PARRY OR SIDESTEP' }
   }
   if (kind === 'clap') {
     if (c.clap === 'tall') return { name: 'TALL THUNDERCLAP', todo: 'DOUBLE JUMP THE VIOLET RING' }
@@ -95,15 +94,6 @@ export function castLine(kind: CastKind, c: CastCtx): CastLine {
   return { name: 'SKYFALL', todo: 'STEP OUT OF THE RED CIRCLES' }
 }
 
-// ---------------- Ability unlocks ----------------
-
-/** The status line when an ability unlocks (keys match tuning AbilityId). Its slot appears at the same moment. */
-export const UNLOCK_LINE: Record<string, string> = {
-  ward: 'Grounding Ward: press F as an orb reaches you',
-  lance: 'Beacon Lance: hold 1, release it at the eye',
-  dash: 'Gale Dash: press 2 to dash where you look',
-  sunflare: 'Dawnbreak: press 3 to drop a sun on the eye'
-}
 /** The status lines for the tier potions (potions.ts). */
 export const POTION = {
   drunk: (pct: number) => `Potion: +${pct} % HP`,
@@ -125,12 +115,6 @@ export const BOSS = {
   weakSpot: (mul: number) => `WEAK SPOT  x${mul}`,
   overload: (left: number, mul: number) => `OVERLOAD ${left.toFixed(1)} S  x${mul}`
 }
-/** The Beacon Lance charge bar in the middle of the screen: under the minimum (a release fizzles), charging, full. */
-export const LANCE = {
-  hold: 'HOLD 1',
-  charging: 'CHARGING',
-  full: 'RELEASE!'
-}
 /** Short labels: the wisp badge. */
 export const CHIPS = {
   wisp: (dps: string) => `WISP ${dps}/S`,
@@ -138,19 +122,27 @@ export const CHIPS = {
   god: 'GOD',
   /** Under the XP bar. */
   xp: (have: number, need: number) => `XP   ${have}  /  ${need}`,
-  xpMax: 'MAX LEVEL'
+  xpMax: 'MAX LEVEL',
+  /** Over the wisp badge: Sunfire stacks, stored Lightning Rod charges, Stormbound stacks ('' = none of them). */
+  wispState: (s: { burn: number; rod: number; storm: number; stormOn: boolean }) =>
+    [s.burn > 0 ? `BURN ${s.burn}` : '', s.rod > 0 ? `ROD x${s.rod}` : '', s.stormOn ? `STORM ${s.storm}` : ''].filter(Boolean).join(' \u00b7 ')
 }
 
 // ---------------- Level-up cards ----------------
 
 export const TRAY = {
   title: 'LEVEL UP!',
+  /** The first level-up: the three aspects. */
+  aspectTitle: 'CHOOSE YOUR WISP!',
   next: 'NEXT \u00b7 HOLD',
-  take: (s: number) => `TO TAKE \u00b7 ${s} S`,
+  take: 'TO TAKE',
+  /** Under the keys: the fight waits for you, and the mouse works too (a stray click never takes a card). */
+  paused: 'PAUSED \u00b7 OR CLICK A CARD TWICE',
   /** The rank line under a card's pips: a talent you don't have yet, or the rank this pick takes it to. */
   isNew: 'NEW!',
   rank: (n: number) => `RANK ${n}`,
-  /** The tag in a card's corner. */
+  /** The tag in a card's corner: the card's kind (aspect, path card, evolution, risky), else WISP or PLAYER. */
+  tag: { aspect: 'WISP PATH', path: 'PATH CARD', evolution: 'EVOLUTION', risky: 'RISKY' } as Record<string, string>,
   wisp: 'WISP',
   player: 'PLAYER'
 }
@@ -171,6 +163,9 @@ export const BANNERS = {
   winSub: 'THE STORM BREAKS APART OVER THE PEAK'
 }
 
+/** The hint in the corner while a cinematic plays. */
+export const CINEMA_SKIP = 'E  SKIP'
+
 // ---------------- End screen ----------------
 
 export const END = {
@@ -184,7 +179,6 @@ export const END = {
       dodges: 'Last-second dodges',
       parries: 'Perfect parries',
       weakSpots: 'Weak-spot hits',
-      lanceHits: 'Lance hits',
       stomps: 'Rune stomps',
       shardlings: 'Shardlings shattered',
       damage: 'Damage dealt',

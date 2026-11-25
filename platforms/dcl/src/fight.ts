@@ -1,20 +1,21 @@
 // Fight flow: lobby → fight (4 phases by the Sentinel's HP, each on the next tier up, an Overload before each
 // phase change) → 0:00 (an unblockable Skyfall) → dead | won. Owns the attack scheduler, damage to the Sentinel,
-// the 5:00 clock, wash-backs, run stats, grades, restart and every debug hook.
+// the 5:00 clock, the pause while the talent tray is open, wash-backs, run stats, grades, restart and every debug hook.
 // Every per-frame update of the fight runs from here (the storm, climb, sentinel and adds modules add no systems).
-import { engine, InputModifier } from '@dcl/sdk/ecs'
+import { Animator, engine, Entity, InputModifier } from '@dcl/sdk/ecs'
 import { Color4 } from '@dcl/sdk/math'
 import { movePlayerTo, triggerEmote } from '~system/RestrictedActions'
 import { aliveShards, clearShardlings, resetAdds, updateAdds } from './adds'
+import { Clip, cinemaActive, playCinematic, stopCinematic } from './cinema'
 import { advanceTo, armWashGrace, climb, climbHooks, nearestEntry, readyForAttacks, resetClimb, setTierImmediate, updateClimb } from './climb'
 import { resetCompanion, updateCompanion } from './companion'
 import { resetGuide, updateGuide } from './guide'
 import { glassBurst, resetFx } from './fx'
 import { deathFx, overloadFx, resetVfx } from './vfx'
 import { CENTER, SPAWN, TERRACE_START, TIER_NAMES, TIER_Y } from '@shared/spire/layout'
-import { clearRunes, onGateEnter, resetLevel, spawnRunes, updateFeetCalibration, updateRunes } from './level'
+import { clearRunes, onGateEnter, padUnderPlayer, resetLevel, spawnRunes, updateFeetCalibration, updateRunes } from './level'
 import { after, clearTimers, playerChest, playerFeet, shuffle, v3, V3 } from './lib'
-import { applyLocomotion, closePicker, computeMaxHp, dmgMul, grantXp, parryMul, prismMul, resetProgression, updatePicker } from './progression'
+import { applyLocomotion, closePicker, computeMaxHp, dmgMul, grantXp, parryMul, prismMul, resetProgression } from './progression'
 import { fallDamage, heal, playerHooks, resetPlayer, updatePlayer } from './player'
 import { resetPotions, updatePotions } from './potions'
 import {
@@ -60,6 +61,9 @@ let bag: StormAttack[][] = []
 let nextStage = -1 // phase that begins when the current Overload ends
 let lastTick = 0
 let lastMove: StormAttack[] = []
+let introSeen = false // the intro video plays the first time you step through the gate this session
+let lobbyT = 0 // seconds in the lobby since the last (re)start: the teleport back to the camp is async
+const LOBBY_SETTLE = 1.5
 
 export const fightDebug = {
   nextIn: () => nextIn,
@@ -88,11 +92,20 @@ export function startFight() {
   setStage(0)
 }
 
+/** Stepping through the gate (or onto the arena any other way): the intro video the first time this session, then the fight. */
+function enterGate() {
+  if (run.flow !== 'lobby' || cinemaActive()) return
+  if (introSeen) return startFight()
+  introSeen = true
+  playCinematic('intro', startFight)
+}
+
 function teleport(p: { x: number; y: number; z: number }) {
   void movePlayerTo({ newRelativePosition: v3(p.x, p.y + 0.5, p.z), cameraTarget: v3(CENTER.x, p.y + 4, CENTER.z) })
 }
 
 export function restart() {
+  stopCinematic()
   clearTimers()
   stopAllSfx()
   resetStorm()
@@ -126,9 +139,12 @@ export function restart() {
     talents: freshTalents(),
     talentOrder: [],
     secondWindUsed: false,
+    rodCharges: 0,
+    stormStacks: 0,
+    burnStacks: 0,
+    burnLeft: 0,
     iframes: 0,
     wardLeft: 0,
-    lanceCharge: -1,
     onCharged: false,
     stats: freshStats()
   })
@@ -143,9 +159,9 @@ export function restart() {
   screen.fade = 1 // alpha: it fades out over FADE_SECONDS
   screen.titleT = T.TITLE_CARD_SECONDS // the arrival card again
   resetHud()
-  screen.newT = 0
   seenWarnings.clear() // FIRST TIME lines again
   lastTick = 0
+  lobbyT = 0
   teleport(SPAWN) // the arrival card and the objective line tell you what to do
 }
 
@@ -178,19 +194,28 @@ function die(reason: string) {
   recordGrade(false)
 }
 
+/** The Titan falls: the kill in game (white flash, death clip), then the outro video, then the win banner and end screen. */
 function win() {
   run.flow = 'won'
   run.bossHp = 0
   endRun() // resetStorm: no telegraph, force or eye hold survives the win
+  run.endDelay = Infinity // the end screen waits for the outro (celebrate sets the usual delay)
   run.bestWinLeft = Math.max(run.bestWinLeft, run.timeLeft)
-  sfx('win')
   const h = eyePos()
   shatterSentinel()
   sfx('shatter')
   deathFx(h, TIER_Y[climb.fightTier])
+  recordGrade(true)
+  after(T.CINEMA.outroDelay, () => playCinematic('outro', celebrate))
+}
+
+/** Back from the outro: the fanfare, the win banner, a fist pump, then the end screen. */
+function celebrate() {
+  if (run.flow !== 'won') return
+  run.endDelay = T.END_SCREEN_DELAY
+  sfx('win')
   banner(BANNERS.win, BANNERS.winSub, Color4.create(0.6, 0.95, 1, 1), 3, BANNERS.winKicker)
   void triggerEmote({ predefinedEmote: 'fistpump' }).catch(() => undefined)
-  recordGrade(true)
 }
 
 // ---------------- Phases ----------------
@@ -252,7 +277,10 @@ function endOverload() {
 
 // ---------------- Damage to the Sentinel ----------------
 
-export type DamageKind = 'wisp' | 'lance' | 'parry' | 'stomp' | 'sunflare' | 'debug'
+/** burn = Sunfire ticks, prism = Prism shards into the eye, chain = Chain Spark arcs into the eye. */
+export type DamageKind = 'wisp' | 'burn' | 'prism' | 'chain' | 'parry' | 'stomp' | 'debug'
+/** Small follow-on hits: the HP bar chip only (no flash, no sound: they come with a wisp hit, or every tick). */
+const QUIET: DamageKind[] = ['burn', 'prism', 'chain']
 
 export function damageBoss(amount: number, kind: DamageKind, at: V3, crit = false, weak = false) {
   if (run.flow !== 'fight') return
@@ -263,13 +291,17 @@ export function damageBoss(amount: number, kind: DamageKind, at: V3, crit = fals
   run.bossHp = Math.max(floorHp(), run.bossHp - dmg)
   const dealt = before - run.bossHp
   run.stats.damageDealt += dealt
+  if (kind === 'burn') run.stats.burnDamage += dealt
   grantXp(dealt * T.XP_PER_DAMAGE)
 
   const sentBack = kind === 'parry'
-  const big = crit || sentBack || kind === 'stomp' || kind === 'lance' || kind === 'sunflare'
-  sentinelHitFx(big)
-  bossHitFeed(before, weak) // the HP bar chip and the WEAK SPOT pop
-  sfx(crit || big ? 'crit' : 'hit')
+  const big = crit || sentBack || kind === 'stomp'
+  if (QUIET.includes(kind)) bossHitFeed(before, false)
+  else {
+    sentinelHitFx(big)
+    bossHitFeed(before, weak) // the HP bar chip and the WEAK SPOT pop
+    if (big) sfx('crit') // crits, parries sent back and stomps; ordinary wisp hits on the boss are silent (too frequent)
+  }
   if (kind === 'parry') {
     run.stagger = Math.max(run.stagger, T.PARRY_STAGGER)
     nextIn = Math.max(nextIn, T.PARRY_STAGGER) // Tallow's parry stagger
@@ -338,11 +370,45 @@ function recordGrade(won: boolean) {
   run.bestScore = Math.max(run.bestScore, runStyle(won).total)
 }
 
+// ---------------- Pause (the talent tray) ----------------
+
+let paused = false
+const heldSpeeds = new Map<Entity, Map<string, number>>() // every Animator's clip speeds, kept while paused
+
+/**
+ * The talent tray pauses the fight: fight time stops (fdt = 0), the avatar can't move, and every model's clips hold
+ * still. The camera still turns, and the mouse can be freed to click the cards.
+ */
+function setPaused(on: boolean) {
+  if (on === paused) return
+  paused = on
+  if (on) {
+    InputModifier.createOrReplace(engine.PlayerEntity, { mode: InputModifier.Mode.Standard({ disableAll: true }) })
+    for (const [e] of engine.getEntitiesWith(Animator)) {
+      const speeds = new Map<string, number>()
+      for (const st of Animator.getMutable(e).states) {
+        speeds.set(st.clip, st.speed ?? 1)
+        st.speed = 0
+      }
+      heldSpeeds.set(e, speeds)
+    }
+    return
+  }
+  // Only lift the movement lock if the run is still on (death and the end screen keep theirs).
+  if (run.flow === 'fight') InputModifier.deleteFrom(engine.PlayerEntity)
+  for (const [e, speeds] of heldSpeeds) {
+    const a = Animator.getMutableOrNull(e)
+    if (a) for (const st of a.states) st.speed = speeds.get(st.clip) ?? st.speed ?? 1
+  }
+  heldSpeeds.clear()
+}
+
 // ---------------- Per frame ----------------
 
 function update(dt: number) {
   clock += dt
-  const fdt = dt // fight time: the talent tray no longer stops it (kept separate for the modules that take it)
+  setPaused(run.flow === 'fight' && run.picks.length > 0)
+  const fdt = paused ? 0 : dt // fight time: stops while the talent tray is open
   tickHud(dt)
   if (screen.bannerT > 0) screen.bannerT = Math.max(0, screen.bannerT - dt)
   if (screen.fade > 0) screen.fade = Math.max(0, screen.fade - dt / T.FADE_SECONDS)
@@ -357,15 +423,19 @@ function update(dt: number) {
     const settled = screen.titleT < T.TITLE_CARD_SECONDS - 1
     if (run.flow === 'lobby' && settled && playerFeet().z > SPAWN.z + T.TITLE_DISMISS_Z) screen.titleT = Math.min(screen.titleT, 0.6)
   }
-  if (screen.newT > 0) screen.newT = Math.max(0, screen.newT - dt)
 
   updateFeetCalibration(dt) // first: every height check below uses the feet
-  updatePicker(dt)
   updateSentinel(fdt, playerChest())
   updateClimb(fdt) // charges, arrival, wash-back (it checks the flow itself)
   updatePlayer(dt, fdt)
   updateCompanion(dt, fdt) // the wisps: follow on real time, fire on fight time
   updateGuide(dt) // world guidance: gate beam and markers, updraft pillars, stomp and shelter markers
+
+  // Climbing onto the arena from the side counts as the gate: standing on any tier's pad starts it.
+  if (run.flow === 'lobby') {
+    lobbyT += dt
+    if (lobbyT > LOBBY_SETTLE && (padUnderPlayer()?.tier ?? -1) >= 0) enterGate()
+  }
 
   if (run.flow !== 'fight') return
 
@@ -393,13 +463,13 @@ function update(dt: number) {
 export function setupFight() {
   playerHooks.damageBoss = (amount, kind, at, crit, weak) => damageBoss(amount, kind as DamageKind, at, crit, weak)
   playerHooks.die = (reason) => die(reason)
-  playerHooks.canAct = () => run.flow === 'fight'
+  playerHooks.canAct = () => run.flow === 'fight' && !paused
   playerHooks.endScreen = () => (run.flow === 'dead' || run.flow === 'won') && run.endDelay <= 0
   playerHooks.retry = retry
   playerHooks.restart = restart
   stormHooks.parry = (at) => sendBack(T.PARRY_DAMAGE * parryMul(), at)
   climbHooks.washBack = washBack
-  onGateEnter(() => startFight())
+  onGateEnter(enterGate)
   run.maxHp = computeMaxHp()
   run.hp = run.maxHp
   applyLocomotion()
@@ -476,6 +546,11 @@ export function debugLevel() {
 
 export function debugKill() {
   if (ensureFight()) die('Debug kill.')
+}
+
+/** Play a cinematic on its own (the game carries on underneath as it was). */
+export function debugCinematic(clip: Clip) {
+  playCinematic(clip, () => undefined)
 }
 
 export function toggleGod() {
