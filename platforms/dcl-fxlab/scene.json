@@ -1,0 +1,67 @@
+{
+  "ecs7": true,
+  "runtimeVersion": "7",
+  "display": {
+    "title": "Storm Spire FX Lab",
+    "description": "Every boss-fight effect in two texture sets side by side: generated (make-fx) and Kenney CC0."
+  },
+  "owner": "",
+  "contact": {
+    "name": "SDK",
+    "email": ""
+  },
+  "main": "bin/index.js",
+  "tags": [],
+  "scene": {
+    "parcels": [
+      "0,0",
+      "1,0",
+      "2,0",
+      "3,0",
+      "0,1",
+      "1,1",
+      "2,1",
+      "3,1",
+      "0,2",
+      "1,2",
+      "2,2",
+      "3,2",
+      "0,3",
+      "1,3",
+      "2,3",
+      "3,3",
+      "0,4",
+      "1,4",
+      "2,4",
+      "3,4",
+      "0,5",
+      "1,5",
+      "2,5",
+      "3,5"
+    ],
+    "base": "0,0"
+  },
+  "spawnPoints": [
+    {
+      "name": "spawn1",
+      "default": true,
+      "position": {
+        "x": [
+          32
+        ],
+        "y": [
+          0
+        ],
+        "z": [
+          2
+        ]
+      },
+      "cameraTarget": {
+        "x": 32,
+        "y": 2,
+        "z": 20
+      }
+    }
+  ],
+  "featureToggles": {}
+}

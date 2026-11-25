@@ -23,6 +23,7 @@ import {
 } from '@shared/spire/onboarding'
 import { unlocked } from './progression'
 import { alpha, HUE } from './palette'
+import { potionOnFightTier } from './potions'
 import { run } from './state'
 import { T } from '@shared/spire/tuning'
 
@@ -141,7 +142,7 @@ export function currentObjective(): Objective {
       sunflareUnlocked: unlocked('sunflare'),
       wispBlockedFor: run.wisp ? wispBlockedFor() : 0,
       hpFrac: run.maxHp > 0 ? run.hp / run.maxHp : 1,
-      tonics: run.tonics
+      potionHere: potionOnFightTier()
     },
     run.stats.elapsed,
     { rotateSeconds: T.HINT_ROTATE_SECONDS, blockedSeconds: T.WISP_BLOCKED_HINT, lowHp: T.LOW_HP_HINT }

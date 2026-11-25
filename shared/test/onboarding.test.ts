@@ -49,7 +49,7 @@ const hs = (o: Partial<O.HintState>): O.HintState => ({
   sunflareUnlocked: false,
   wispBlockedFor: 0,
   hpFrac: 1,
-  tonics: 1,
+  potionHere: true,
   ...o
 })
 const P = { rotateSeconds: T.HINT_ROTATE_SECONDS, blockedSeconds: T.WISP_BLOCKED_HINT, lowHp: T.LOW_HP_HINT }
@@ -71,9 +71,9 @@ test('hints never offer something not in the fight yet', () => {
   assert.ok(w.some((h) => h.includes('press F')) && !w.some((h) => h.includes('run sideways')))
   // Phase 2 adds the sweep and Shardlings but still no Skyfall; phase 3 adds Skyfall.
   const p2 = all(hs({ kinds: O.kindsUpTo(T.STORM_PHASES, 1) }))
-  assert.ok(p2.some((h) => h.includes('Sweep')) && !p2.some((h) => /SKYFALL/.test(h)))
+  assert.ok(p2.some((h) => h.includes('Sweep')) && !p2.some((h) => /SKYFALL/i.test(h)))
   const p3 = all(hs({ kinds: O.kindsUpTo(T.STORM_PHASES, 2) }))
-  assert.ok(p3.some((h) => /SKYFALL/.test(h)))
+  assert.ok(p3.some((h) => /SKYFALL/i.test(h) && h.includes('red circle')))
   // No mirrors any more: the lightning hint is about the disc.
   assert.ok(p1.some((h) => h.includes('red disc')) && !p1.some((h) => /mirror/i.test(h)))
   // Unlocks.
@@ -91,8 +91,8 @@ test('hints rotate every HINT_ROTATE_SECONDS; priority hints win', () => {
   assert.equal(O.fightHint(s, P.rotateSeconds * list.length, P), list[0]) // wraps
   assert.equal(O.fightHint(hs({ wispBlockedFor: P.blockedSeconds + 0.1 }), 0, P), "Out of sight? Your wisp can't fire through cover")
   assert.notEqual(O.fightHint(hs({ wispBlockedFor: P.blockedSeconds - 0.1 }), 0, P), "Out of sight? Your wisp can't fire through cover")
-  assert.equal(O.fightHint(hs({ hpFrac: 0.2, tonics: 1 }), 0, P), 'Low HP — press 4 to drink a Storm Tonic')
-  assert.notEqual(O.fightHint(hs({ hpFrac: 0.2, tonics: 0 }), 0, P), 'Low HP — press 4 to drink a Storm Tonic')
+  assert.equal(O.fightHint(hs({ hpFrac: 0.2, potionHere: true }), 0, P), 'Low HP — grab the green potion on this tier')
+  assert.notEqual(O.fightHint(hs({ hpFrac: 0.2, potionHere: false }), 0, P), 'Low HP — grab the green potion on this tier')
 })
 
 test('kindsUpTo: Skyfall first appears in phase 3, the sweep and Shardlings in phase 2', () => {
@@ -143,5 +143,5 @@ test('castLine: every attack has a name and a few words on what to do', () => {
   const tall = O.castLine('clap', { ...ctx, clap: 'tall' })
   assert.ok(tall.todo.includes('DOUBLE') && tall.todo.includes('violet'))
   assert.ok(O.castLine('clap', ctx).todo.includes('cyan'))
-  assert.ok(O.castLine('skyfall', ctx).todo.includes('roof'))
+  assert.ok(O.castLine('skyfall', ctx).todo.includes('red circle'))
 })

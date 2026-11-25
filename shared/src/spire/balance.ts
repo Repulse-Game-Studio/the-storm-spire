@@ -131,6 +131,8 @@ export type SimResult = {
   samples: { t: number; level: number; bossHp: number; dps: number }[] // at every whole minute
   bossHp: number // at the end
   picks: TalentId[]
+  /** overloadAt[i] = fight seconds when phase i's HP ran out and its Overload began (phase i + 1 follows). */
+  overloadAt: number[]
 }
 
 /**
@@ -153,6 +155,7 @@ export function simulateRun(P: SimParams, plan: RunPlan): SimResult {
   let lanceT = 0, sunT = 0
   let parryI = 0
   let killAt: number | null = null
+  const overloadAt: number[] = []
   const samples: SimResult['samples'] = []
   const threshold = (i: number) => (phases[i] ? phases[i].hpFrom * P.BOSS_HP : 0)
   const dmgMul = () => 1 + P.DMG_PER_LEVEL * (level - 1)
@@ -189,6 +192,7 @@ export function simulateRun(P: SimParams, plan: RunPlan): SimResult {
     const next = stage + 1
     if (overload <= 0 && phases[next] && hp / P.BOSS_HP <= phases[next].hpFrom) {
       nextStage = next
+      overloadAt[stage] = t
       overload = P.OVERLOAD_SECONDS
       minHp = Math.max(1, threshold(next + 1) + 1)
       shardDebt = 0 // an Overload clears the Shardlings
@@ -265,5 +269,5 @@ export function simulateRun(P: SimParams, plan: RunPlan): SimResult {
     if (step > 0 && step % Math.round(60 / dt) === 0) samples.push({ t, level, bossHp: Math.max(0, hp), dps: wispDps(level, ranks, P, plan.weakShare) })
   }
   if (killAt !== null) for (let m = samples.length + 1; m * 60 <= P.FIGHT_SECONDS; m++) samples.push({ t: m * 60, level, bossHp: 0, dps: wispDps(level, ranks, P, plan.weakShare) })
-  return { killAt, levelAt, samples, bossHp: Math.max(0, hp), picks }
+  return { killAt, levelAt, samples, bossHp: Math.max(0, hp), picks, overloadAt }
 }

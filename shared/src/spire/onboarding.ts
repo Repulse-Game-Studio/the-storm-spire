@@ -30,7 +30,7 @@ export const TITLE_CARD = {
 export const SIGN_TEXT: { title: string; line: string }[] = [
   { title: 'YOUR WISP FIGHTS FOR YOU', line: 'It auto-fires at the Sentinel' },
   { title: 'WATCH THE CAST BAR', line: 'It says what is coming and what to do' },
-  { title: 'DUCK UNDER ROOFS FOR SKYFALL', line: "If the eye can't see you, it can't hit you" }
+  { title: 'STEP OUT OF RED CIRCLES', line: 'Lightning strikes them a moment later' }
 ]
 export const GATE_LABEL = 'GATE · starts the fight'
 export const updraftLabel = (tier: string) => `UPDRAFT ${GLYPH.up} ${tier}`
@@ -74,7 +74,7 @@ export type HintState = {
   sunflareUnlocked: boolean
   wispBlockedFor: number // seconds the wisp has had nothing in the clear to shoot
   hpFrac: number
-  tonics: number
+  potionHere: boolean // the fight tier's potion is still lying there
 }
 export type HintParams = { rotateSeconds: number; blockedSeconds: number; lowHp: number }
 
@@ -88,7 +88,7 @@ export function fightHints(s: HintState): string[] {
   if (has('clap')) h.push('Thunderclap: jump the ring as it reaches you')
   if (has('sweep')) h.push('Prism Sweep: jump the beam, or get behind cover')
   if (has('shards')) h.push('Shardlings: keep moving, your wisp shoots the close ones')
-  if (has('skyfall')) h.push('Hide under a roof when SKYFALL charges')
+  if (has('skyfall')) h.push('Skyfall: lightning rains on red circles, step out of every one')
   if (s.lanceUnlocked) h.push('Hold 1 to charge the Beacon Lance, release at the eye')
   if (s.sunflareUnlocked) h.push('Press 3: Dawnbreak drops a sun on the eye')
   return h
@@ -97,7 +97,7 @@ export function fightHints(s: HintState): string[] {
 /** The hint to show at `clock` seconds: a priority one (wisp blocked, low HP) or the rotation. */
 export function fightHint(s: HintState, clock: number, P: HintParams): string {
   if (s.wispBlockedFor > P.blockedSeconds) return "Out of sight? Your wisp can't fire through cover"
-  if (s.hpFrac < P.lowHp && s.tonics > 0) return 'Low HP — press 4 to drink a Storm Tonic'
+  if (s.hpFrac < P.lowHp && s.potionHere) return 'Low HP — grab the green potion on this tier'
   const h = fightHints(s)
   if (!h.length) return ''
   return h[Math.floor(Math.max(0, clock) / P.rotateSeconds) % h.length]
@@ -150,7 +150,7 @@ export function castLine(kind: CastKind, c: CastCtx): CastLine {
   }
   if (kind === 'sweep') return { name: c.twinSweep ? 'TWIN PRISM SWEEP' : 'PRISM SWEEP', todo: 'Jump the beam, or take cover' }
   if (kind === 'shards') return { name: 'SHARDLINGS', todo: 'Keep moving' }
-  return { name: 'SKYFALL', todo: 'Hide under a roof!' }
+  return { name: 'SKYFALL', todo: 'Step out of every red circle' }
 }
 
 // ---------------- Ability unlocks ----------------
@@ -160,6 +160,5 @@ export const UNLOCK_TOAST: Record<string, string> = {
   ward: 'Grounding Ward unlocked — press F as an orb reaches you',
   lance: 'Beacon Lance unlocked — hold 1, release it at the eye',
   dash: 'Gale Dash unlocked — press 2 to dash where you look',
-  sunflare: 'Dawnbreak unlocked — press 3 to drop a sun on the eye',
-  tonic: 'Storm Tonic — press 4 to heal'
+  sunflare: 'Dawnbreak unlocked — press 3 to drop a sun on the eye'
 }

@@ -5,19 +5,26 @@
 //   2. Writes title, parcels, base, spawn point and worldConfiguration from
 //      shared/world.json into scene.json.
 // Pass --watch to keep copying assets while `npm run dcl` is running.
-import { cpSync, existsSync, readFileSync, rmSync, watch, writeFileSync } from 'node:fs'
+//
+// --scene <dir> prepares another scene folder instead (e.g. platforms/dcl-fxlab, the effects test scene): it copies
+// the assets into <dir>/assets/shared/, borrows platforms/dcl's SDK (a real <dir>/node_modules folder holding links
+// to ../dcl's @dcl and .bin: sdk-commands reinstalls over a node_modules that is itself a link), and leaves that
+// scene's own scene.json alone.
+import { cpSync, existsSync, lstatSync, mkdirSync, readFileSync, rmSync, symlinkSync, watch, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), '..')
 const SRC = join(REPO, 'assets')
-const DEST = join(REPO, 'platforms/dcl/assets/shared')
+const sceneArg = process.argv.indexOf('--scene')
+const SCENE = sceneArg > 0 ? join(REPO, process.argv[sceneArg + 1]) : null
+const DEST = join(SCENE ?? join(REPO, 'platforms/dcl'), 'assets/shared')
 const SCENE_JSON = join(REPO, 'platforms/dcl/scene.json')
 
 function copyAssets() {
   rmSync(DEST, { recursive: true, force: true })
   cpSync(SRC, DEST, { recursive: true, filter: (p) => !p.endsWith('.md') && !p.endsWith('.blend') })
-  console.log('[sync-dcl] copied assets/ -> platforms/dcl/assets/shared/')
+  console.log(`[sync-dcl] copied assets/ -> ${DEST}`)
 }
 
 function writeSceneJson() {
@@ -46,7 +53,17 @@ function writeSceneJson() {
 
 if (!existsSync(SRC)) throw new Error(`Missing ${SRC}`)
 copyAssets()
-writeSceneJson()
+if (SCENE) {
+  const nm = join(SCENE, 'node_modules')
+  if (existsSync(nm) && lstatSync(nm).isSymbolicLink()) rmSync(nm)
+  mkdirSync(nm, { recursive: true })
+  for (const name of ['@dcl', '.bin']) {
+    const link = join(nm, name)
+    if (existsSync(link)) continue
+    symlinkSync(join('../../dcl/node_modules', name), link, 'dir')
+    console.log(`[sync-dcl] linked ${link} -> platforms/dcl/node_modules/${name}`)
+  }
+} else writeSceneJson()
 
 if (process.argv.includes('--watch')) {
   let timer
@@ -54,6 +71,6 @@ if (process.argv.includes('--watch')) {
     clearTimeout(timer)
     timer = setTimeout(copyAssets, 200)
   })
-  watch(join(REPO, 'shared/world.json'), () => writeSceneJson())
+  if (!SCENE) watch(join(REPO, 'shared/world.json'), () => writeSceneJson())
   console.log('[sync-dcl] watching assets/ and shared/world.json')
 }

@@ -1,14 +1,15 @@
-// The player's side of the fight (the Beacon-keeper): input (free keys only), aim (Lance and Dash), the five
+// The player's side of the fight (the Beacon-keeper): input (free keys only), aim (Lance and Dash), the four
 // abilities, the pooled Sunspark projectiles the wisps fire (fireSunspark, called only by companion.ts: you can't
 // shoot), damage taken (i-frames, ward block, Second Wind), healing and the rune stomp check.
-// The Sentinel is a sphere (eyePos, EYE_RADIUS × eye.scale); its pupil (sentinelHit 'core') is the weak spot.
+// The Sentinel is hit as a sphere (EYE_RADIUS × eye.scale, just behind its chest core at eyePos); the core
+// (sentinelHit 'core') is the weak spot.
 //
 // Free inputs (Decentraland reserves WASD, Shift, Space and right mouse). LMB and E are unbound.
 //   F    IA_SECONDARY Grounding Ward (parry)
 //   1    IA_ACTION_3  Beacon Lance (hold to charge, release)    also: talent card 1
 //   2    IA_ACTION_4  Gale Dash                                 also: talent card 2
 //   3    IA_ACTION_5  Dawnbreak                                 also: talent card 3
-//   4    IA_ACTION_6  Storm Tonic
+// Healing: the potions on the tiers (potions.ts), drunk by walking over them. Key 4 is unbound.
 import { engine, Entity, InputAction, inputSystem, Physics, PointerEventType, Transform } from '@dcl/sdk/ecs'
 import { Color4, Quaternion, Vector3 } from '@dcl/sdk/math'
 import { addHooks, aliveShards, damageShard, shardCenter, Shardling, shardlings } from './adds'
@@ -409,22 +410,6 @@ function updateSun(dt: number) {
   }
 }
 
-function drinkTonic() {
-  if (run.tonics <= 0) {
-    say('No tonics left. Shardlings sometimes drop them.')
-    return
-  }
-  if (run.hp >= run.maxHp) {
-    say('Already at full HP.')
-    return
-  }
-  run.tonics--
-  run.stats.tonics++
-  heal(Math.round(run.maxHp * T.TONIC_HEAL), true)
-  sfx('tonic')
-  spend('tonic')
-}
-
 export function heal(amount: number, show: boolean) {
   const h = Math.min(amount, run.maxHp - run.hp)
   if (h <= 0) return
@@ -619,10 +604,6 @@ export function updatePlayer(dt: number, fdt: number) {
   if (inputSystem.isTriggered(InputAction.IA_ACTION_5, PointerEventType.PET_DOWN)) {
     if (ready('sunflare')) castSunflare()
     else lockedOrCooling('sunflare')
-  }
-  if (inputSystem.isTriggered(InputAction.IA_ACTION_6, PointerEventType.PET_DOWN)) {
-    if (ready('tonic')) drinkTonic()
-    else lockedOrCooling('tonic')
   }
 }
 

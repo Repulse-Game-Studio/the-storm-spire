@@ -18,13 +18,11 @@ export const dmgMul = () => 1 + T.DMG_PER_LEVEL * (run.level - 1)
 export const cdMul = () => Math.max(0.35, (1 - T.CD_PER_LEVEL * (run.level - 1)) * (1 - T.QUICKWICK_CD * run.talents.quickwick))
 export const critChance = () => critChanceOf(run.talents, T)
 export const computeMaxHp = () => T.PLAYER_HP + T.HP_PER_LEVEL * (run.level - 1) + T.TALLOWSKIN_HP * run.talents.tallowskin
-export const tonicCap = () => T.TONIC_MAX + run.talents.satchel
 export const wardWindow = () => T.WARD_WINDOW + T.PERFECTWARD_WINDOW * run.talents.perfectward
 export const parryMul = () => 1 + T.PERFECTWARD_DMG * run.talents.perfectward
 export const stompMul = () => 1 + T.THUNDERSTEP_DMG * run.talents.thunderstep
 /** Prismheart: parries deal more. */
 export const prismMul = () => 1 + T.PRISMHEART_DMG * run.talents.prismheart
-export const tonicDrop = () => T.TONIC_DROP_CHANCE + T.SATCHEL_DROP * run.talents.satchel
 
 // The wisp (level growth + wisp talents only).
 /** Damage of one main bolt from the main wisp. */
@@ -38,7 +36,7 @@ export const wispCount = () => (run.talents.twinwisp > 0 ? 2 : 1)
 export const wispDpsNow = () => wispDps(run.level, run.talents, T, 0)
 
 export const unlocked = (id: AbilityId) => run.level >= T.ABILITIES[id].unlock
-export const cdTotal = (id: AbilityId) => T.ABILITIES[id].cd * (id === 'tonic' ? 1 : cdMul())
+export const cdTotal = (id: AbilityId) => T.ABILITIES[id].cd * cdMul()
 
 /** Roll a crit. */
 export const rollCrit = () => Math.random() < critChance()
@@ -148,7 +146,6 @@ export function pickTalent(i: number) {
     run.hp = run.maxHp
     rise(playerFeet(), 'heal', 10)
   }
-  if (id === 'satchel') run.tonics = Math.min(tonicCap(), run.tonics + 1)
   if (id === 'featherflame') applyLocomotion()
   run.picks = []
   run.frozen = false

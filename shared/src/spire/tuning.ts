@@ -27,7 +27,7 @@ export type StormPhase = {
 }
 
 /** The player's active abilities. Sunspark isn't one: the wisp fires it on its own (see WISP_*). */
-export type AbilityId = 'ward' | 'lance' | 'dash' | 'sunflare' | 'tonic'
+export type AbilityId = 'ward' | 'lance' | 'dash' | 'sunflare'
 
 export type AbilityDef = {
   name: string
@@ -54,7 +54,6 @@ export type TalentId =
   | 'featherflame'
   | 'secondwind'
   | 'thunderstep'
-  | 'satchel'
 
 /** `wisp`: powers the wisp (every level-up offers at least one while any is still pickable). */
 export type TalentDef = { name: string; max: number; desc: string; wisp: boolean }
@@ -63,39 +62,39 @@ export const T = {
   // ---- Fight timer ----
   FIGHT_SECONDS: 300, // 5:00. At 0:00 the storm breaks: an unblockable Skyfall kills you.
   DEBUG_SKIP_TO: 30,
-  FIRST_ATTACK_DELAY: 5, // a beat to look around before the first move
+  FIRST_ATTACK_DELAY: 3, // a beat to look around before the first move
   OPENING_MOVES: [['bolts'], ['orb']] as StormAttack[][], // phase 1 always opens with these (dodge the disc, then the orb), the rest shuffled
   LAST_TICKS: 10, // a tick sound every second for the last 10 s
 
   // ---- The Sentinel ----
-  BOSS_HP: 3400,
+  BOSS_HP: 5600, // with WISP_DAMAGE and the phase thresholds: phase 1 ends ~1:10, a typical run kills it ~4:00 (shared/test/balance.test.ts)
   BOSS_FLASH_SECONDS: 0.09,
 
   // ---- Phases (by Sentinel HP). The phase index never goes back down. ----
   STORM_PHASES: [
     {
-      name: 'Overcast', hpFrom: 1, tier: 0, gap: 3.6,
-      bag: [['bolts'], ['orb'], ['bolts'], ['clap'], ['bolts'], ['orb']],
+      name: 'Overcast', hpFrom: 1, tier: 0, gap: 1.0,
+      bag: [['bolts'], ['orb'], ['bolts'], ['clap'], ['bolts'], ['orb'], ['bolts', 'clap']],
       forks: 0, trailing: false, orbs: 1, claps: ['single'],
       shards: 0, shardHp: 0, shardSpeed: 0, sweepSpeed: 80, sweepBeams: 1, gustEvery: 0, chargeMul: 1,
       blurb: 'Read the cast bar. Step off the red discs, sidestep the orb, jump the clap.'
     },
     {
-      name: 'Squall', hpFrom: 0.75, tier: 1, gap: 3.2,
+      name: 'Squall', hpFrom: 0.9, tier: 1, gap: 0.9,
       bag: [['bolts'], ['orb'], ['clap'], ['bolts'], ['orb'], ['sweep'], ['bolts'], ['shards'], ['bolts', 'shards']],
       forks: 1, trailing: false, orbs: 2, claps: ['single', 'double'],
       shards: 3, shardHp: 12, shardSpeed: 3.2, sweepSpeed: 80, sweepBeams: 1, gustEvery: 17, chargeMul: 0.95,
       blurb: 'Beams sweep the ring: jump them. Your wisp burns the Shardlings near you. Gusts push you.'
     },
     {
-      name: 'Tempest', hpFrom: 0.5, tier: 2, gap: 2.8,
+      name: 'Tempest', hpFrom: 0.64, tier: 2, gap: 0.8,
       bag: [['skyfall'], ['bolts'], ['clap'], ['bolts'], ['sweep'], ['shards'], ['orb', 'clap'], ['skyfall'], ['bolts', 'orb']],
       forks: 2, trailing: false, orbs: 2, claps: ['double', 'cascade', 'tall'],
       shards: 4, shardHp: 15, shardSpeed: 3.4, sweepSpeed: 90, sweepBeams: 1, gustEvery: 14, chargeMul: 0.9,
-      blurb: 'Skyfall: get under an arch. Claps cascade; the tall one needs a high jump.'
+      blurb: 'Skyfall: lightning rains on red circles, keep out of them. Claps cascade; the tall one needs a high jump.'
     },
     {
-      name: 'Eye of the Storm', hpFrom: 0.25, tier: 3, gap: 2.4,
+      name: 'Eye of the Storm', hpFrom: 0.34, tier: 3, gap: 0.7,
       bag: [['skyfall'], ['bolts'], ['sweep', 'clap'], ['bolts', 'orb'], ['orb', 'shards'], ['bolts', 'clap'], ['sweep']],
       forks: 2, trailing: true, orbs: 2, claps: ['double', 'cascade', 'tall'],
       shards: 5, shardHp: 16, shardSpeed: 3.8, sweepSpeed: 105, sweepBeams: 2, gustEvery: 12, chargeMul: 0.85,
@@ -108,18 +107,18 @@ export const T = {
   // attack's own telegraph (disc, pillar, ghost beam, white sky) starts so that it fires the moment the bar is full.
   // Seconds at phase 1, × the phase's chargeMul, never shorter than the attack's own telegraph. A move with two
   // attacks casts as long as the longer one, and both fire together.
-  CAST_SECONDS: { bolts: 2.4, orb: 2.8, clap: 2.8, sweep: 3.0, shards: 2.4, skyfall: 3.8 } as Record<StormAttack, number>,
-  DODGE_XP: 12, // a move you come through without being hit (Shardlings and gusts don't count)
-  CAST_LIVE_MIN: 1.2, // after it fires, the bar stays up ("NOW") at least this long, and while the attack is still running
+  CAST_SECONDS: { bolts: 2.3, orb: 2.0, clap: 2.2, sweep: 2.4, shards: 1.8, skyfall: 2.3 } as Record<StormAttack, number>,
+  DODGE_XP: 8, // a move you come through without being hit (Shardlings and gusts don't count); 8 since moves come ~1.5× as often
+  CAST_LIVE_MIN: 0.6, // after it fires, the bar stays up ("NOW") at least this long, and while the attack is still running
   PHASE_BANNER_SECONDS: 3,
   TELEGRAPH_MIN: 0.8, // no telegraph is ever shorter than this, whatever chargeMul says
 
   // ---- The eye (the Sentinel): always over the arena centre, it only moves up and down ----
   EYE_RADIUS: 2,
   EYE_CORE_RADIUS: 0.7,
-  EYE_ABOVE: 10, // hovers this far above the fight tier's surface (Crown 40 + 10 = 50 m, under the 81 m ceiling)
+  EYE_ABOVE: 9.5, // hovers this far above the fight tier's surface (Crown 40 + 9.5 = 49.5 m, under the 81 m ceiling)
   EYE_RISE_SECONDS: 2.5, // rise to the next tier when a new phase starts (after an Overload)
-  OVERLOAD_HOVER: 3.5, // during an Overload the eye sinks to tier y + this (closer for the wisp and the Lance)
+  OVERLOAD_HOVER: 4.75, // during an Overload the eye sinks to tier y + this (closer for the wisp and the Lance)
 
   // ---- Phase break: Overload ----
   OVERLOAD_SECONDS: 6.5, // stalled, dim, no attacks; it takes OVERLOAD_DAMAGE_MUL damage
@@ -204,11 +203,18 @@ export const T = {
   SWEEP_REVERSE_RAMP: 0.6, // Lighthouse: back to full speed after
   SWEEP_REVERSE_EVERY: [1.6, 3.2] as [number, number], // random seconds between reversals
 
-  // ---- Attack: Skyfall ----
-  SKYFALL_WARN: 3,
-  SKYFALL_DAMAGE: 45,
-  SKYFALL_KNOCK: 10,
-  SKYFALL_SKY_Y: 70, // the white sky plate (below the 81 m ceiling)
+  // ---- Attack: Skyfall (a lightning storm) ----
+  // Red circles rain across the fight tier, a few right around you (the first under your feet). Each fills, then
+  // lightning strikes it; they land in a quick ripple outward from you (rules.skyfallPoints). Step out of every circle.
+  SKYFALL_STRIKES: 16, // circles per Skyfall (a small tier fits fewer)
+  SKYFALL_NEAR: 4, // of them around you, the first under your feet
+  SKYFALL_NEAR_R: 8, // the near ones land within this of you
+  SKYFALL_GAP: 5.5, // circle centres at least this far apart: always ground to stand on between them
+  SKYFALL_CHARGE: 1.8, // the first circle fills this long (× chargeMul) before it strikes …
+  SKYFALL_RIPPLE: 1.1, // … and the last one strikes this much later
+  SKYFALL_DAMAGE: 22, // per strike that catches you
+  SKYFALL_KNOCK: 6,
+  SKYFALL_SKY_Y: 70, // the white sky plate of the 0:00 finale (below the 81 m ceiling)
 
   // ---- Gust (ported from Stormglass) ----
   GUST_WARN: 2.2,
@@ -232,15 +238,11 @@ export const T = {
   SHARD_SPAWN_CLEAR: 4, // they don't rise closer than this to you (a few re-rolls)
   SHARD_STEP_EPS: 0.5, // a step may change the surface height by at most this, so they can't leave the pads
 
-  // ---- Loot: storm tonic vials (dropped by Shardlings) ----
-  TONIC_DROP_CHANCE: 0.3,
-  TONIC_START: 1,
-  TONIC_MAX: 3,
-  TONIC_HEAL: 0.35, // fraction of max HP
-  TONIC_OVERFLOW_HEAL: 15, // picking one up when full heals this instead
-  TONIC_PICKUP_RADIUS: 1.4,
-  TONIC_LIFETIME: 20,
-  TONIC_POOL: 4,
+  // ---- Potions: one green potion lies at a random spot on each tier, placed at fight start (Retry re-rolls
+  // them). Walk over it to drink it; it stays if you're at full HP. There's no potion inventory. ----
+  POTION_HEAL: 0.35, // fraction of max HP
+  POTION_PICKUP_RADIUS: 1.4, // horizontal, from your feet
+  POTION_MARGIN: 1.5, // at least this far from a pad's edge (rules.potionSpot)
 
   // ---- Climb ----
   CHARGE_DELAY: 8, // seconds after a tier is charged before it starts to burn
@@ -281,18 +283,17 @@ export const T = {
   // Levels 2-4 as before; 5+ stretched (change set 3) so the wisp's late snowball doesn't max you out by 3:00.
   // Checked by test/balance.test.ts: level 2 by ~0:40, 4 by ~2:00, 6 by ~3:30 in a typical run.
   XP_TO_NEXT: [60, 90, 120, 290, 350, 420, 500],
-  XP_PER_DAMAGE: 0.15, // XP per damage dealt to the Sentinel
+  XP_PER_DAMAGE: 0.085, // XP per damage dealt to the Sentinel (scaled down with the bigger BOSS_HP so levels keep their pace)
   PICK_SECONDS: 12, // the talent picker auto-picks the first card after this (time is frozen)
 
   // ---- Abilities ----
   ABILITIES: {
-    tonic: { name: 'Storm Tonic', key: '4', unlock: 1, cd: 1.5, desc: 'Drink: heal 35 %.' },
     ward: { name: 'Grounding Ward', key: 'F', unlock: 2, cd: 5, desc: 'Parry a Storm Orb back into the eye.' },
     lance: { name: 'Beacon Lance', key: '1', unlock: 3, cd: 16, desc: 'Hold to charge, release to pierce.' },
     dash: { name: 'Gale Dash', key: '2', unlock: 4, cd: 6, desc: 'Dash where you look, untouchable.' },
     sunflare: { name: 'Dawnbreak', key: '3', unlock: 6, cd: 45, desc: 'Drop a sun on the eye. Burns every Shardling.' }
   } as Record<AbilityId, AbilityDef>,
-  ABILITY_ORDER: ['ward', 'lance', 'dash', 'sunflare', 'tonic'] as AbilityId[],
+  ABILITY_ORDER: ['ward', 'lance', 'dash', 'sunflare'] as AbilityId[],
 
   // Sunspark bolts (fired only by the wisp; its damage and rate are WISP_* below)
   SPARK_SPEED: 34,
@@ -329,7 +330,7 @@ export const T = {
   // It fires on its own every WISP_INTERVAL during the fight (debug "Wisp: off" stops it). The generic per-level
   // spell damage (DMG_PER_LEVEL) does NOT apply to it: it grows only by WISP_DMG_PER_LEVEL / WISP_INTERVAL_PER_LEVEL
   // and its talents. Formulas: src/balance.ts (wispDamage, wispInterval, wispDps).
-  WISP_DAMAGE: 4, // per main bolt at level 1
+  WISP_DAMAGE: 7, // per main bolt at level 1 (was 4: phase 1 dragged)
   WISP_INTERVAL: 1.0, // seconds between shots at level 1
   WISP_MIN_INTERVAL: 0.25,
   WISP_DMG_PER_LEVEL: 0.1, // +10 % damage per level above 1
@@ -360,8 +361,7 @@ export const T = {
     prismheart: { name: 'Prismheart', max: 2, desc: 'Parries deal +40 % and heal 10 HP.', wisp: false },
     featherflame: { name: 'Featherlight', max: 1, desc: 'Jump +0.6 m higher, glide falls 40 % slower.', wisp: false },
     secondwind: { name: 'Second Wind', max: 1, desc: 'Once per run, a lethal hit leaves you at 1 HP.', wisp: false },
-    thunderstep: { name: 'Thunderstep', max: 2, desc: 'Rune stomps deal +75 % and send a ring that burns Shardlings within 6 m.', wisp: false },
-    satchel: { name: "Tinker's Satchel", max: 2, desc: '+1 tonic now, +1 tonic capacity, more drops.', wisp: false }
+    thunderstep: { name: 'Thunderstep', max: 2, desc: 'Rune stomps deal +75 % and send a ring that burns Shardlings within 6 m.', wisp: false }
   } as Record<TalentId, TalentDef>,
   QUICKWICK_CD: 0.12,
   TALLOWSKIN_HP: 25,
@@ -374,7 +374,6 @@ export const T = {
   THUNDERSTEP_DMG: 0.75,
   THUNDERSTEP_RADIUS: 6,
   THUNDERSTEP_ADD_DAMAGE: 40,
-  SATCHEL_DROP: 0.15,
 
   // ---- Movement (AvatarLocomotionSettings for the whole scene) ----
   LOCOMOTION: { jumpHeight: 1.8, runJumpHeight: 2.2, doubleJumpHeight: 2.0, glidingSpeed: 9, glidingFallingSpeed: 1.8 },
@@ -386,6 +385,10 @@ export const T = {
   FX_GLASS: 16,
   FX_SHARDS: 14,
   FX_NUMBERS: 14, // floating damage numbers
+  // Native particle effects (platforms/dcl/src/vfx.ts, recipes in fx.ts): impact slots shared by every lightning
+  // strike (Skyfall reuses them round-robin), and sky-bolt flashes.
+  VFX_STRIKES: 6,
+  VFX_SKY_BOLTS: 4,
   NUMBER_RISE: 1.6,
   NUMBER_SECONDS: 0.85,
   FADE_SECONDS: 0.9,
@@ -396,7 +399,7 @@ export const T = {
   TITLE_DISMISS_Z: 2.5, // … i.e. once your feet are this far north of the spawn point
   HINT_ROTATE_SECONDS: 6, // the objective line's secondary hint rotates this often
   WISP_BLOCKED_HINT: 2, // the wisp has had nothing in the clear for this long → "Out of sight?" hint
-  LOW_HP_HINT: 0.35, // below this HP fraction (with a tonic left) → the tonic hint
+  LOW_HP_HINT: 0.35, // below this HP fraction (with this tier's potion still there) → the potion hint
   NEW_ABILITY_SECONDS: 4, // a newly unlocked ability's slot pulses "NEW" this long
   TOAST_SECONDS: 5, // the unlock toast
 

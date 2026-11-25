@@ -30,7 +30,7 @@ import {
 import { playerChest, playerFeet, polar, tuning } from './lib'
 import { airState, debugStomp, getAim } from './player'
 import { companionTarget } from './companion'
-import { cdMul, cdTotal, critChance, dmgMul, pickTalent, roman, talentSummary, tonicCap, unlocked, wispCount, wispDmg, wispDpsNow, wispGap, wispVolley } from './progression'
+import { cdMul, cdTotal, critChance, dmgMul, pickTalent, roman, talentSummary, unlocked, wispCount, wispDmg, wispDpsNow, wispGap, wispVolley } from './progression'
 import { bossFrac, maxLevel, run, screen, warning, xpToNext } from './state'
 import { sfxState } from './sfx'
 import { cast, eyeSeesPlayer } from './stormkit'
@@ -256,11 +256,6 @@ function slotState(id: AbilityId): { bg: Color4; line: string; f: number } {
   }
   if (id === 'ward' && run.wardLeft > 0) return { bg: C.active, line: 'UP!', f: 1 }
   const cd = run.cooldowns[id]
-  if (id === 'tonic') {
-    if (run.tonics <= 0) return { bg: C.cooling, line: `0/${tonicCap()}`, f: 0 }
-    if (cd > 0) return { bg: C.cooling, line: `${run.tonics}/${tonicCap()}`, f: cd / cdTotal(id) }
-    return { bg: C.ready, line: `${run.tonics}/${tonicCap()}`, f: 0 }
-  }
   if (cd > 0) return { bg: C.cooling, line: cd >= 1 ? `${Math.ceil(cd)}` : cd.toFixed(1), f: cd / cdTotal(id) }
   return { bg: C.ready, line: 'READY', f: 0 }
 }
@@ -368,7 +363,7 @@ function StatsPanel() {
     `Wisp ${num(wispDmg())} dmg${wispVolley() > 1 ? ` (+${Math.round((wispVolley() - 1) * 100)} % side bolts)` : ''} · ${(wispCount() / wispGap()).toFixed(1)} shots/s · ~${num(wispDpsNow())} dps`,
     `Spell damage x${dmgMul().toFixed(2)}   Crit ${Math.round(critChance() * 100)} %`,
     `Cooldowns −${Math.round((1 - cdMul()) * 100)} %   Max HP ${run.maxHp}`,
-    `Tonics ${run.tonics}/${tonicCap()}${run.talents.secondwind > 0 ? `   Second Wind ${run.secondWindUsed ? 'used' : 'ready'}` : ''}`,
+    `Potions drunk ${run.stats.potions}${run.talents.secondwind > 0 ? `   Second Wind ${run.secondWindUsed ? 'used' : 'ready'}` : ''}`,
     `Talents: ${talentSummary()}`
   ]
   return (
@@ -630,9 +625,9 @@ function deathTip(): string {
   if (run.timeLeft <= 0) return 'Tip: the storm breaks at 0:00. Your wisp is your damage: take wisp talents (Wisp Edge, Wisp Haste, Forkspark, Twin Wisp) and keep it in sight of the eye.'
   if (s.washBacks >= 2) return 'Tip: ride the updrafts, not the edges. A fall washes you back and costs HP.'
   if (s.parries === 0 && run.level >= 2) return 'Tip: press F just as a Storm Orb reaches you. A parry sends it back into the eye and refunds the ward.'
-  if (s.skyfallsSheltered === 0 && run.stage >= 2) return 'Tip: for Skyfall, get out of the eye\'s sight: duck under an arch or slab roof (its back wall faces the eye), or get behind a parapet or stub wall.'
+  if (s.skyfallsDodged === 0 && run.stage >= 2) return 'Tip: Skyfall drops lightning on red circles, one under your feet. Step out of it at once and stand on the ground between the circles.'
   if (s.sweepsJumped === 0 && run.stage >= 1) return 'Tip: jump the prism sweep as the beam reaches you, or get out of the eye\'s sight.'
-  if (s.tonics === 0) return 'Tip: press 4 to drink a Storm Tonic (heals 35 %).'
+  if (s.potions === 0) return 'Tip: every tier has one green potion (a green light marks it). Walk over it to heal 35 %.'
   return 'Tip: keep moving. Jump the rings, stay off charged stone, and stomp the runes during an Overload.'
 }
 
@@ -672,9 +667,9 @@ function EndScreen() {
           <StatRow k="Lances (hits) · dashes · sunflares" v={`${s.lances} (${s.lanceHits}) · ${s.dashes} · ${s.sunflares}`} />
           <StatRow k="Shardlings shattered" v={`${s.shardlings}`} />
           <StatRow k="Sweeps · rings jumped" v={`${s.sweepsJumped} · ${s.ringsJumped}`} />
-          <StatRow k="Skyfalls sheltered · wash-backs" v={`${s.skyfallsSheltered} · ${s.washBacks}`} />
+          <StatRow k="Skyfalls dodged · wash-backs" v={`${s.skyfallsDodged} · ${s.washBacks}`} />
           <StatRow k="Hits taken · damage taken" v={`${s.hitsTaken} · ${Math.round(s.damageTaken)}`} />
-          <StatRow k="Tonics drunk" v={`${s.tonics}`} />
+          <StatRow k="Potions drunk" v={`${s.potions}`} />
           <StatRow k="Best win this session" v={run.bestWinLeft >= 0 ? `${fmt(run.bestWinLeft)} left` : '-'} />
           {run.god ? <StatRow k="God mode" v="ON (doesn't count)" /> : null}
         </UiEntity>

@@ -2,10 +2,10 @@
 // drawBeam). The eye charges a red disc where your velocity will carry you (filling to white-hot), with an
 // aim beam from the eye; forks land across your path, the trailing bolt where you stand now. Step off the disc
 // or jump. The eye holds still from arm to release.
-import { EasingFunction, Entity, Transform, Tween } from '@dcl/sdk/ecs'
-import { glintBurst } from './fx'
+import { Entity, Transform } from '@dcl/sdk/ecs'
+import { hideRune, runeFor, showRune, strikeFx } from './vfx'
 import { SCENE_SIZE } from '@shared/spire/layout'
-import { after, box, clamp, cylinder, hide, lookAt, paint, playerFeet, rgb, v3, V3 } from './lib'
+import { box, clamp, cylinder, hide, lookAt, paint, playerFeet, rgb, v3, V3 } from './lib'
 import { ABYSS_Y, leadPoint } from '@shared/spire/rules'
 import { surfaceAt } from './level'
 import { eyePos } from './sentinel'
@@ -21,15 +21,13 @@ const DISC = {
   outer: alpha(HUE.lightning, 0.3),
   hot: rgb(1, 0.95, 0.85, 0.6),
   inner: rgb(1, 0.3, 0.2, 0.65),
-  ring: rgb(1, 0.6, 0.5, 0.7),
   beam: alpha(HUE.lightning, 0.5)
 }
 
 type Slot = {
   outer: Entity
   inner: Entity
-  ring: Entity
-  ringGen: number
+  rune: Entity // the spinning rune circle over the disc (vfx.ts)
   active: boolean
   primary: boolean // the aimed strike (it carries the aim beam)
   t: number
@@ -47,8 +45,7 @@ export function setupBolts() {
     slots.push({
       outer: cylinder(v3(0, -20, 0), v3(0, 0, 0), DISC.outer),
       inner: cylinder(v3(0, -20, 0), v3(0, 0, 0), DISC.inner, { glow: true }),
-      ring: cylinder(v3(0, -20, 0), v3(0, 0, 0), DISC.ring, { glow: true, intensity: 3 }),
-      ringGen: 0,
+      rune: runeFor(),
       active: false,
       primary: false,
       t: 0,
@@ -65,11 +62,9 @@ export const boltsBusy = () => slots.some((s) => s.active)
 export function resetBolts() {
   for (const s of slots) {
     s.active = false
-    s.ringGen++
     hide(s.outer)
     hide(s.inner)
-    Tween.deleteFrom(s.ring)
-    hide(s.ring)
+    hideRune(s.rune)
   }
   if (beam) hide(beam)
   samples.length = 0
@@ -109,6 +104,7 @@ function arm(slot: Slot, px: number, pz: number, fromY: number, len: number, pri
   const i = Transform.getMutable(slot.inner)
   i.position = v3(x, y + 0.07, z)
   i.scale = v3(0, 0, 0)
+  showRune(slot.rune, v3(x, y + 0.08, z), len, D)
 }
 
 /** How long the aimed disc charges if a volley started now (CHARGE_START → CHARGE_END over the fight). */
@@ -173,29 +169,16 @@ function drawBeam(from: V3, to: V3, k: number) {
   t.scale = v3(th, th, len)
 }
 
-function shockRing(s: Slot) {
-  const D = T.STRIKE_RADIUS * 2
-  const r = Transform.getMutable(s.ring)
-  r.position = v3(s.target.x, s.target.y + 0.1, s.target.z)
-  Tween.setScale(s.ring, v3(0.2, 0.05, 0.2), v3(D * 1.4, 0.05, D * 1.4), 300, EasingFunction.EF_EASEOUTQUAD)
-  const gen = ++s.ringGen
-  after(0.35, () => {
-    if (s.ringGen !== gen) return
-    Tween.deleteFrom(s.ring)
-    hide(s.ring)
-  })
-}
-
 function release(s: Slot) {
   s.active = false
   hide(s.outer)
   hide(s.inner)
+  hideRune(s.rune)
   const from = eyePos()
   if (s.primary) hide(beam)
 
   boltFx(from, s.target, 0.3)
-  shockRing(s)
-  glintBurst(v3(s.target.x, s.target.y + 0.2, s.target.z), 5)
+  strikeFx(s.target)
   sfx('thunder')
   const f = playerFeet()
   const horiz = Math.hypot(f.x - s.target.x, f.z - s.target.z)

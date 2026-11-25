@@ -6,5 +6,8 @@ bin/
 *.log
 # Generated copy of assets/ inside the Decentraland scene (tools/sync-dcl.mjs)
 platforms/dcl/assets/shared/
+platforms/dcl-fxlab/assets/shared/
 # Downloaded model sources (tools/make-models.mjs) and the art preview (tools/preview-art.mjs)
 tools/.cache/
+# The FX lab borrows platforms/dcl/node_modules/@dcl through links (tools/sync-dcl.mjs --scene)
+platforms/dcl-fxlab/node_modules/

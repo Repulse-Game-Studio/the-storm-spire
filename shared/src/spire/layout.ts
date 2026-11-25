@@ -65,7 +65,7 @@ const RAMPARTS: Pad[] = RAMPART_ANGLES.map((g): Pad => {
   return { tier: 2, kind: 'box', y: TIER_Y[2], x: c.x, z: c.z, w: 7 * S, d: 6 * S, yawDeg: tangentYaw(g) }
 })
 
-const CROWN: Pad[] = [arc(3, 3 * S, 7 * S, 0, 360)]
+const CROWN: Pad[] = [arc(3, 3.5 * S, 7 * S, 0, 360)] // inner 5.25 m: the Tempest Titan (look.ts TITAN.scale) rises through it
 
 // Approach: short stepped trail from the base camp north to the Terrace gate. Last step overlaps the Terrace.
 const TERRACE_SOUTH_Z = CENTER.z - 24 * S // the Terrace's outer edge, due south

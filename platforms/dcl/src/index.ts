@@ -8,9 +8,11 @@ import { setupAdds } from './adds'
 import { setupCompanion } from './companion'
 import { setupFight } from './fight'
 import { setupFx } from './fx'
+import { setupVfx } from './vfx'
 import { setupGuide } from './guide'
 import { setupLevel } from './level'
 import { setupPlayer } from './player'
+import { setupPotions } from './potions'
 import { setupSentinel } from './sentinel'
 import { setupSfx } from './sfx'
 import { setupStorm } from './storm'
@@ -19,11 +21,13 @@ import { setupUi, uiTick } from './ui'
 export function main() {
   setupSfx()
   setupFx()
+  setupVfx()
   setupLevel()
   setupGuide() // after the level: it marks its vents and runes
   setupSentinel()
   setupStorm()
   setupAdds()
+  setupPotions()
   setupPlayer()
   setupCompanion()
   setupFight()

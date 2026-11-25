@@ -1,14 +1,12 @@
 // What tools/make-models.mjs builds. SOURCES are CC0 Quaternius models on poly.pizza (page = credit link).
-// RECIPES: output name -> { src, material, fit: { axis, size }, pivot: 'base' | 'center', rotate? }.
+// RECIPES: output name -> { src, material, fit: { axis, size }, pivot: 'base' | 'center', rotate? }, or
+// { copy: 'path/from/repo/root.glb' } for one of our own models, shipped byte for byte.
 // Colours follow src/palette.ts: gameplay hues stay on gameplay things; the arena is muted night stone.
 
 const pp = (id, uuid, title) => ({ page: `https://poly.pizza/m/${id}`, glb: `https://static.poly.pizza/${uuid}.glb`, title })
 
 export const SOURCES = {
-  bigCrystal: pp('pf5lzmgr2J', 'f2bbae6a-f84c-493e-8a39-7498e90fbd49', 'Big Crystal'),
   crystal: pp('nBlnK8G6xw', '3b886302-8856-461c-9472-dc34459a21de', 'Crystal'),
-  gemBlue: pp('QgQ4rESqNc', '60566587-6940-4642-9feb-44a023791fda', 'Gem Blue'),
-  gemPink: pp('PJnKvWluqs', '97fcdb07-9d4d-46f2-8c17-392bb61915e6', 'Gem Pink'),
   mineral: pp('STixpWYaTd', '0440888a-3aa3-4d44-94cd-be2beec1ee7d', 'Mineral'),
   rockA: pp('4vHWF8XUBn', '1bb4bee6-0673-483d-bcdd-74dc64f1f3c8', 'Rock'),
   rockB: pp('6cytS1cPiL', '8352f36b-fe87-43d6-ac84-8b1b06ef902f', 'Rock'),
@@ -32,11 +30,8 @@ export const SOURCES = {
 /** A glowing crystal material: `c` is the colour, the emissive is a share of it. */
 const glass = (c, glow = 0.35, strength = 1.3) => ({ color: [...c, 1], emissive: c.map((v) => v * glow), strength, metallic: 0.1, roughness: 0.25 })
 
-// The Sentinel's per-phase colours (sentinel.ts STAGE_COLORS), its hit flash and its Overload dim.
-// Deeper than the HUD colours so the crystal stays saturated under its own glow.
-const STAGES = { s0: [0.2, 0.62, 1], s1: [0.18, 0.36, 1], s2: [0.5, 0.25, 1], s3: [1, 0.2, 0.32] }
+// The hit flash (white).
 const HIT = [1, 1, 1]
-const DIM = [0.25, 0.3, 0.4]
 const SHARD = [0.25, 0.45, 1] // palette.ts HUE.shard
 const FUSE = [1, 0.12, 0.08] // palette.ts HUE.lightning: the fuse is lit
 // Night stone, matching the pads (level.ts COLORS.stone / stoneDark).
@@ -49,20 +44,10 @@ const night = (dark, mid, light, extra = {}) => ({ byName: { ...Object.fromEntri
 const EMBER = { color: [0.55, 0.25, 0.08, 1], emissive: [0.6, 0.22, 0.05], roughness: 0.8 }
 const FLAME = { color: [1, 0.62, 0.2, 1], emissive: [1, 0.5, 0.12], strength: 3, roughness: 0.6 }
 
-const variants = (prefix, src, fit, pivot, extra = {}) =>
-  Object.fromEntries([
-    ...Object.entries(STAGES).map(([k, c]) => [`${prefix}_${k}`, { src, fit, pivot, material: glass(c), ...extra }]),
-    [`${prefix}_hit`, { src, fit, pivot, material: glass(HIT, 0.9, 3), ...extra }],
-    [`${prefix}_dim`, { src, fit, pivot, material: { color: [...DIM, 1], roughness: 0.5 }, ...extra }]
-  ])
-
 export const RECIPES = {
-  // ---- The Sentinel: a storm-crystal cluster, 1 m tall (scaled in code), pivot at its centre ----
-  ...variants('sentinel', 'gemPink', { axis: 'y', size: 1 }, 'center'),
-  // Smaller crystals growing out of the diamond's lower half (same looks), 1 m tall, on their base.
-  ...variants('sentinel_cluster', 'bigCrystal', { axis: 'y', size: 1 }, 'base'),
-  // Crown shards: long blue prisms, 1 m tall, centred (they orbit the body)
-  ...variants('crown', 'gemBlue', { axis: 'y', size: 1 }, 'center'),
+  // ---- The boss: the Tempest Titan, our own model (docs/concepts/boss/tempest-titan/), copied unchanged. The game
+  // recolours its glow nodes at runtime (GltfNodeModifiers), so it has no variants. tools/check-titan.mjs checks it.
+  tempest_titan: { copy: 'docs/concepts/boss/tempest-titan/model/tempest_titan.glb' },
 
   // ---- Shardlings: a small blue crystal, 1 m tall, standing on its base; white for the hit flash ----
   shardling: { src: 'crystal', fit: { axis: 'y', size: 1 }, pivot: 'base', material: glass(SHARD, 0.5, 1.6) },

@@ -16,11 +16,14 @@
     "build:dcl": "npm --prefix platforms/dcl run build",
     "build:web": "npm --prefix platforms/web run build",
     "typecheck": "tsc -p shared && npm --prefix platforms/web run typecheck && npm run build:dcl",
-    "test": "node --test shared/test/*.test.ts",
+    "test": "node --test shared/test/*.test.ts && node tools/check-titan.mjs",
     "sync:dcl": "node tools/sync-dcl.mjs",
     "assets:placeholders": "node tools/generate-placeholder-assets.mjs",
     "models": "node tools/make-models.mjs",
+    "check:titan": "node tools/check-titan.mjs",
     "sfx": "node tools/make-sfx.mjs",
+    "fx": "node tools/make-fx.mjs",
+    "fxlab": "npm --prefix platforms/dcl-fxlab start --",
     "preview:art": "node tools/preview-art.mjs"
   },
   "devDependencies": {

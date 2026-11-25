@@ -45,7 +45,7 @@ const plan = (pick: B.RunPlan['pick'], seed: number): B.RunPlan => ({
   weakShare: WEAK,
   parryAt: [70, 150, 230],
   stompsPerOverload: 2,
-  dodgesPerMinute: 5,
+  dodgesPerMinute: 8, // moves come every ~5 s; a typical player dodges about two in three
   shardKillShare: 0.5,
   shardWaveEvery: 35,
   lanceCharge: 0.75,
@@ -58,9 +58,9 @@ const typical = runs(bestWisp)
 const bare = runs(noWisp)
 const levelAt = (rs: B.SimResult[], L: number) => avg(rs.map((r) => (Number.isNaN(r.levelAt[L]) ? T.FIGHT_SECONDS : r.levelAt[L])))
 
-test('base wisp: at most 25 % of the old manual Sunspark (9 dmg / 0.45 s = 20 dps)', () => {
+test('base wisp: about a third of the old manual Sunspark (9 dmg / 0.45 s = 20 dps), so it matters from the start', () => {
   const base = B.wispDps(1, {}, T, 0) // base crit only, no pupil hits
-  assert.ok(base <= 5, `base wisp ${base.toFixed(2)} dps`)
+  assert.ok(base >= 6 && base <= 8, `base wisp ${base.toFixed(2)} dps`)
   assert.equal(B.wispDamage(1, {}, T), T.WISP_DAMAGE)
   assert.equal(B.wispInterval(1, {}, T), T.WISP_INTERVAL)
 })
@@ -95,11 +95,18 @@ test('the picker always offers a wisp talent while one is open', () => {
   assert.deepEqual(B.offerTalents(other.slice(0, 2), isWisp, seeded(1)).length, 2) // no wisp talent left: no swap
 })
 
-test('typical run: level 2 by ~0:40, level 4 by ~2:00, level 6 by ~3:30', () => {
+test('typical run: level 2 by ~0:40, level 4 by ~1:20, level 6 by ~3:30', () => {
   const l2 = levelAt(typical, 2), l4 = levelAt(typical, 4), l6 = levelAt(typical, 6)
   assert.ok(l2 <= 50, `level 2 at ${l2.toFixed(0)} s`)
-  assert.ok(l4 >= 100 && l4 <= 140, `level 4 at ${l4.toFixed(0)} s`)
+  assert.ok(l4 >= 65 && l4 <= 110, `level 4 at ${l4.toFixed(0)} s`)
   assert.ok(l6 >= 190 && l6 <= 240, `level 6 at ${l6.toFixed(0)} s`)
+})
+
+test('typical run: phase 1 is short (its Overload by ~1:20), and no phase drags past 1:30', () => {
+  const ends = [0, 1, 2].map((i) => avg(typical.map((r) => r.overloadAt[i] ?? T.FIGHT_SECONDS)))
+  assert.ok(ends[0] >= 50 && ends[0] <= 80, `phase 1 ends at ${ends[0].toFixed(0)} s`)
+  const lengths = [ends[0], ends[1] - ends[0], ends[2] - ends[1]]
+  for (const [i, l] of lengths.entries()) assert.ok(l <= 90, `phase ${i + 1} lasts ${l.toFixed(0)} s`)
 })
 
 test('typical run: the eye dies around 4:00-4:45', () => {

@@ -13,11 +13,17 @@ export const Assets = {
   },
   /**
    * A Storm Spire model by name (built into assets/models by tools/make-models.mjs; the names are the keys of
-   * RECIPES in tools/models.recipes.mjs, and src/spire/decor.ts names the ones it places).
+   * RECIPES in tools/models.recipes.mjs, and src/spire/decor.ts names the ones it places). The boss is
+   * `tempest_titan` (src/spire/look.ts TITAN.model), copied unchanged from docs/concepts/boss/tempest-titan/model/.
    */
   model: (name: string) => `models/${name}.glb`,
   /** A sound effect by name (assets/sfx, synthesised by tools/make-sfx.mjs). */
   sfx: (name: string) => `sfx/${name}.wav`,
+  /**
+   * An effect texture by set and name (assets/textures/fx/<set>/<name>.png, built by tools/make-fx.mjs; the names and
+   * sets are FX_TEXTURES and FX_SETS in src/spire/fx.ts).
+   */
+  fx: (set: string, name: string) => `textures/fx/${set}/${name}.png`,
   textures: {
     floor: 'textures/floor.png'
   },

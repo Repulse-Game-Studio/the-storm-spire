@@ -3,7 +3,8 @@
 // jump it. Patterns: single, double (two rings CLAP_GAP apart), cascade (CLAP_CASCADE spots 0.6 s apart),
 // tall. Hits only count on the fight tier (padUnderPlayer()?.tier === fightTier). After a clap, runes appear.
 import { Entity, Transform } from '@dcl/sdk/ecs'
-import { floatText, glintBurst, NUM } from './fx'
+import { floatText, NUM } from './fx'
+import { clapFx } from './vfx'
 import { CENTER, PADS, TIER_Y, tierOuterR } from '@shared/spire/layout'
 import { box, cylinder, hide, paint, playerFeet, v3, yaw } from './lib'
 import { randomPointOnTier, ringPass } from '@shared/spire/rules'
@@ -154,7 +155,7 @@ function fire(r: Ring) {
     pl.position = v3(r.cx, TIER_Y[clap.tier] + T.CLAP_PILLAR_HEIGHT / 2, r.cz)
     pl.scale = v3(0.5, T.CLAP_PILLAR_HEIGHT, 0.5)
   }
-  glintBurst(v3(r.cx, TIER_Y[clap.tier] + 0.3, r.cz), 10, 4)
+  clapFx(v3(r.cx, TIER_Y[clap.tier], r.cz), r.tall === true)
   sfx('clap')
 }
 
