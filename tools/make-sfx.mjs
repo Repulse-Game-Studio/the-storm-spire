@@ -1,9 +1,7 @@
-// Synthesises every sound effect into assets/sfx/*.wav (22.05 kHz mono 16-bit). No downloads.
-// Run: npm run sfx
-// Clip lengths must match (or stay under) the `seconds` in src/sfx.ts.
-import { mkdirSync, writeFileSync } from 'node:fs'
+// The game's synthesised sound effects. A library: tools/make-audio.mjs calls synthesise() for every SFX recipe marked
+// `synth` (today, all of them) and encodes the result like any recorded clip (npm run audio).
+// No downloads. 22.05 kHz mono.
 
-const RATE = 22050
 const TAU = Math.PI * 2
 
 // Deterministic noise so re-running gives identical files.
@@ -297,7 +295,10 @@ const sounds = {
   chime: () => render(0.58, (t) => chime(t, 1568, 7) * 0.4 + (t > 0.06 ? chime(t - 0.06, 2093, 8) * 0.3 : 0) + (t > 0.13 ? chime(t - 0.13, 2637, 9) * 0.25 : 0))
 }
 
-function wav(samples) {
+export const RATE = 22050
+
+/** A 16-bit mono PCM .wav file of `samples` (-1..1). */
+export function wav(samples) {
   const n = samples.length
   const buf = Buffer.alloc(44 + n * 2)
   buf.write('RIFF', 0); buf.writeUInt32LE(36 + n * 2, 4); buf.write('WAVE', 8)
@@ -308,18 +309,18 @@ function wav(samples) {
   return buf
 }
 
-const dir = new URL('../assets/sfx/', import.meta.url)
-mkdirSync(dir, { recursive: true })
-let total = 0
-// Retired clips are still rendered (the noise generator is shared, so skipping one would change every later clip)
-// but no longer written. nova: Flare Nova was removed in change set 3.
-const RETIRED = new Set(['nova'])
-for (const [name, make] of Object.entries(sounds)) {
-  const s = fadeEdges(normalize(make()))
-  if (RETIRED.has(name)) continue
-  const b = wav(s)
-  total += b.length
-  writeFileSync(new URL(`${name}.wav`, dir), b)
-  console.log(`assets/sfx/${name}.wav  ${(s.length / RATE).toFixed(2)} s  ${(b.length / 1024).toFixed(0)} KB`)
+/**
+ * Renders the named voices (normalised, edges faded). Every voice is rendered in order even when not asked for:
+ * the noise generator is shared, so skipping one would change every later clip.
+ */
+export function synthesise(names) {
+  const want = new Set(names)
+  const out = new Map()
+  seed = 4242
+  for (const [name, make] of Object.entries(sounds)) {
+    const s = fadeEdges(normalize(make()))
+    if (want.has(name)) out.set(name, s)
+  }
+  for (const n of want) if (!out.has(n)) throw new Error(`make-sfx: no synth voice "${n}"`)
+  return out
 }
-console.log(`total ${(total / 1024).toFixed(0)} KB`)

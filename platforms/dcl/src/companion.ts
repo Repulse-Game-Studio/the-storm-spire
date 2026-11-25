@@ -1,6 +1,6 @@
 // The wisps: little warm-gold companions that float at your shoulders and are your ONLY Sunspark. You can't shoot;
-// the wisp fires on its own every wispGap() seconds during the fight (fight time; it keeps firing while the talent
-// tray is open), through player.fireSunspark (bolts, homing, crits, pupil weak spot, Forkspark, Piercing
+// the wisp fires on its own every wispGap() seconds during the fight (fight time; it holds fire while the talent
+// tray pauses the fight), through player.fireSunspark (bolts, homing, crits, pupil weak spot, Forkspark, Piercing
 // Light, Soul Siphon). It starts weak (WISP_DAMAGE every WISP_INTERVAL); levels and the wisp talents make it strong.
 // Twin Wisp adds a second one on your left shoulder that fires on its own timer at TWIN_WISP_DAMAGE; Constellation a third
 // over your head (CONSTELLATION_DAMAGE). Updraft Rider: riding a live updraft fires a free volley from the main wisp.

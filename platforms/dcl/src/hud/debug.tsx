@@ -29,6 +29,7 @@ import { companionTarget } from '../companion'
 import { grantTalent } from '../progression'
 import { run } from '../state'
 import { sfxState } from '../sfx'
+import { musicState } from '../music'
 import { eyeSeesPlayer } from '../stormkit'
 import { T, TalentId } from '@shared/spire/tuning'
 import { DEBUG_HUD, fmt } from './theme'
@@ -132,6 +133,11 @@ export function Debug() {
           value={sfxState.muted ? 'Sound: off' : 'Sound: on'}
           width={84}
           onClick={() => (sfxState.muted = !sfxState.muted)}
+        />
+        <Btn
+          value={musicState.muted ? 'Music: off' : 'Music: on'}
+          width={84}
+          onClick={() => (musicState.muted = !musicState.muted)}
         />
       </UiEntity>
       <UiEntity uiTransform={{ flexDirection: 'row', flexWrap: 'wrap' }}>

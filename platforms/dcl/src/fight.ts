@@ -1,8 +1,8 @@
 // Fight flow: lobby → fight (4 phases by the Sentinel's HP, each on the next tier up, an Overload before each
 // phase change) → 0:00 (an unblockable Skyfall) → dead | won. Owns the attack scheduler, damage to the Sentinel,
-// the 5:00 clock, wash-backs, run stats, grades, restart and every debug hook.
+// the 5:00 clock, the pause while the talent tray is open, wash-backs, run stats, grades, restart and every debug hook.
 // Every per-frame update of the fight runs from here (the storm, climb, sentinel and adds modules add no systems).
-import { engine, InputModifier } from '@dcl/sdk/ecs'
+import { Animator, engine, Entity, InputModifier } from '@dcl/sdk/ecs'
 import { Color4 } from '@dcl/sdk/math'
 import { movePlayerTo, triggerEmote } from '~system/RestrictedActions'
 import { aliveShards, clearShardlings, resetAdds, updateAdds } from './adds'
@@ -15,7 +15,7 @@ import { deathFx, overloadFx, resetVfx } from './vfx'
 import { CENTER, SPAWN, TERRACE_START, TIER_NAMES, TIER_Y } from '@shared/spire/layout'
 import { clearRunes, onGateEnter, padUnderPlayer, resetLevel, spawnRunes, updateFeetCalibration, updateRunes } from './level'
 import { after, clearTimers, playerChest, playerFeet, shuffle, v3, V3 } from './lib'
-import { applyLocomotion, closePicker, computeMaxHp, dmgMul, grantXp, parryMul, prismMul, resetProgression, updatePicker } from './progression'
+import { applyLocomotion, closePicker, computeMaxHp, dmgMul, grantXp, parryMul, prismMul, resetProgression } from './progression'
 import { fallDamage, heal, playerHooks, resetPlayer, updatePlayer } from './player'
 import { resetPotions, updatePotions } from './potions'
 import {
@@ -299,7 +299,7 @@ export function damageBoss(amount: number, kind: DamageKind, at: V3, crit = fals
   else {
     sentinelHitFx(big)
     bossHitFeed(before, weak) // the HP bar chip and the WEAK SPOT pop
-    sfx(crit || big ? 'crit' : 'hit')
+    if (big) sfx('crit') // crits, parries sent back and stomps; ordinary wisp hits on the boss are silent (too frequent)
   }
   if (kind === 'parry') {
     run.stagger = Math.max(run.stagger, T.PARRY_STAGGER)
@@ -378,11 +378,45 @@ function recordGrade(won: boolean) {
   if (!run.bestGrade || ORDER.indexOf(g) < ORDER.indexOf(run.bestGrade)) run.bestGrade = g
 }
 
+// ---------------- Pause (the talent tray) ----------------
+
+let paused = false
+const heldSpeeds = new Map<Entity, Map<string, number>>() // every Animator's clip speeds, kept while paused
+
+/**
+ * The talent tray pauses the fight: fight time stops (fdt = 0), the avatar can't move, and every model's clips hold
+ * still. The camera still turns, and the mouse can be freed to click the cards.
+ */
+function setPaused(on: boolean) {
+  if (on === paused) return
+  paused = on
+  if (on) {
+    InputModifier.createOrReplace(engine.PlayerEntity, { mode: InputModifier.Mode.Standard({ disableAll: true }) })
+    for (const [e] of engine.getEntitiesWith(Animator)) {
+      const speeds = new Map<string, number>()
+      for (const st of Animator.getMutable(e).states) {
+        speeds.set(st.clip, st.speed ?? 1)
+        st.speed = 0
+      }
+      heldSpeeds.set(e, speeds)
+    }
+    return
+  }
+  // Only lift the movement lock if the run is still on (death and the end screen keep theirs).
+  if (run.flow === 'fight') InputModifier.deleteFrom(engine.PlayerEntity)
+  for (const [e, speeds] of heldSpeeds) {
+    const a = Animator.getMutableOrNull(e)
+    if (a) for (const st of a.states) st.speed = speeds.get(st.clip) ?? st.speed ?? 1
+  }
+  heldSpeeds.clear()
+}
+
 // ---------------- Per frame ----------------
 
 function update(dt: number) {
   clock += dt
-  const fdt = dt // fight time: the talent tray no longer stops it (kept separate for the modules that take it)
+  setPaused(run.flow === 'fight' && run.picks.length > 0)
+  const fdt = paused ? 0 : dt // fight time: stops while the talent tray is open
   tickHud(dt)
   if (screen.bannerT > 0) screen.bannerT = Math.max(0, screen.bannerT - dt)
   if (screen.fade > 0) screen.fade = Math.max(0, screen.fade - dt / T.FADE_SECONDS)
@@ -399,7 +433,6 @@ function update(dt: number) {
   }
 
   updateFeetCalibration(dt) // first: every height check below uses the feet
-  updatePicker(dt)
   updateSentinel(fdt, playerChest())
   updateClimb(fdt) // charges, arrival, wash-back (it checks the flow itself)
   updatePlayer(dt, fdt)
@@ -438,7 +471,7 @@ function update(dt: number) {
 export function setupFight() {
   playerHooks.damageBoss = (amount, kind, at, crit, weak) => damageBoss(amount, kind as DamageKind, at, crit, weak)
   playerHooks.die = (reason) => die(reason)
-  playerHooks.canAct = () => run.flow === 'fight'
+  playerHooks.canAct = () => run.flow === 'fight' && !paused
   playerHooks.endScreen = () => (run.flow === 'dead' || run.flow === 'won') && run.endDelay <= 0
   playerHooks.retry = retry
   playerHooks.restart = restart

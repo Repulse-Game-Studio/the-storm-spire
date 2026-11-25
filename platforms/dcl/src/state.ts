@@ -74,9 +74,8 @@ export const run = {
   wardLeft: 0,
   onCharged: false, // standing on a charged tier (slowed; set by climb.ts)
   pendingPicks: 0,
-  picks: [] as TalentId[], // the current offer (empty = tray closed). The fight keeps running while it's open
-  pickLeft: 0,
-  pickHighlight: 0, // the highlighted card (tap E moves it; hold E or the timeout takes it)
+  picks: [] as TalentId[], // the current offer (empty = tray closed). The fight is paused while it's open
+  pickHighlight: 0, // the highlighted card (tap E or a click moves it; hold E or a second click takes it)
   pickHold: -1, // seconds E has been held on the tray (-1 = not held)
 
   // Debug

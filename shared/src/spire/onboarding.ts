@@ -129,7 +129,9 @@ export const TRAY = {
   tag: { aspect: 'WISP PATH', path: 'PATH CARD', evolution: 'EVOLUTION', risky: 'RISKY' } as Record<string, string>,
   more: (n: number) => `+${n}`,
   next: 'NEXT \u00b7 HOLD',
-  take: (s: number) => `TO TAKE \u00b7 ${s} S`
+  take: 'TO TAKE',
+  /** Under the keys: the fight waits for you, and the mouse works too (a stray click never takes a card). */
+  paused: 'PAUSED \u00b7 OR CLICK A CARD TWICE'
 }
 
 // ---------------- Phase change and other banners ----------------

@@ -306,7 +306,6 @@ export const T = {
   // Checked by test/balance.test.ts: level 2 by ~0:40, 4 by ~1:20, 6 by ~3:30 in a typical run.
   XP_TO_NEXT: [60, 90, 120, 290, 350, 420, 500],
   XP_PER_DAMAGE: 0.085, // XP per damage dealt to the Sentinel (scaled down with the bigger BOSS_HP so levels keep their pace)
-  PICK_SECONDS: 20, // the talent tray takes the highlighted card after this (the fight keeps running)
   PICK_HOLD_SECONDS: 0.4, // hold E this long to take the highlighted card (a tap moves the highlight)
 
   // ---- Abilities (both from the start) ----
@@ -530,3 +529,13 @@ export const GRADES: [string, number][] = [
   ['C', 45],
   ['D', 0]
 ]
+
+/**
+ * The fight music (platforms/dcl/src/music.ts). Volume is 0..1 on top of the clip's -1 dBFS peak; the sound
+ * effects' own volumes sit with their voices in sfx.ts. Base camp has no music.
+ */
+export const AUDIO = {
+  BOSS_VOLUME: 0.3, // the fight (music/boss): under the telegraphs, not over them
+  FADE_SECONDS: 1.5 // fade in when the fight starts; on a win or death it fades out so the stinger reads
+} as const
+

@@ -6,8 +6,9 @@ client. The repo's layout and rules are in [AGENTS.md](../AGENTS.md).
 The Storm Spire grew out of the jam prototypes. It combines Tallow's spell combat and in-run RPG progression, the
 Stormglass Sentinel as the boss (and its own attacks turned against it), the Bellroot's jumpable shockwave rings,
 the Lighthouse's shelter-from-the-beam rule and a vertical level. The scene is 6×7 parcels (96 m × 112 m): the 6×6
-arena plus a base-camp row to the south, walled in by a cliff rim, with the tiers 12 m apart and nothing above 81 m. The art is CC0 Quaternius models over gameplay primitives (see **Art**),
-and the sounds are generated `.wav` files.
+arena plus a base-camp row to the south, walled in by a cliff rim, with the tiers 12 m apart and nothing above 81 m. The
+art is CC0 Quaternius models over gameplay primitives (see **Art**), and the sound effects are the game's own synth
+voices, with CC0 music during the fight (see **Sound**).
 
 **Where it runs.** Decentraland runs the full fight: the runtime is in `platforms/dcl/src/`. The three.js web build
 shows the arena so far (`shared/src/level.ts`); the fight still has to be ported. The engine-free rules and data
@@ -25,7 +26,7 @@ npm run dcl                       # Decentraland preview (opens the desktop clie
 npm run web                       # three.js build: the arena only, for now
 npm run build                     # both builds (bundle + strict type check)
 npm test                          # node --test shared/test/: layout, rules, storm rules, balance, onboarding, art
-npm run sfx                       # regenerate assets/sfx/*.wav (no downloads)
+npm run audio                     # rebuild assets/sfx and assets/music (downloads the sources once)
 npm run models                    # rebuild assets/models/*.glb (downloads the sources once)
 npm run preview:art               # write tools/.cache/preview.html (three.js stand-in, see Art)
 ```
@@ -100,6 +101,23 @@ How it fits the game:
 decoration) to check the look without the client. Open it in Chrome with `--allow-file-access-from-files`;
 `#view=0` to `#view=5` pick the camera (overview, base camp, Terrace, Gallery, Crown, the Sentinel up close).
 
+## Sound
+
+Every clip is built by `npm run audio` from `tools/audio.recipes.mjs`, which names its source (credits in
+`assets/CREDITS.md`). On 2026-11-25 recorded CC0 replacements for every effect were auditioned and tried in the
+client, then dropped in favour of the original voices played more subtly. `docs/SOUND-SOURCES.md` has the candidates
+and sources.
+
+- **Effects** (`assets/sfx/*.mp3`): all 31 are the game's own voices from `tools/make-sfx.mjs`, softened with a
+  5.5 kHz high cut and played at 0.3× their old mix (`SUBTLE` in `platforms/dcl/src/sfx.ts`).
+  Ordinary wisp hits on the boss are silent (they come every few frames); crits, parries sent back and stomps play
+  `crit`. The boss's wind-ups (`charge`, `hiss`, `brood`) sit at half their old mix, under the other effects.
+- **Music** (`assets/music/boss.ogg`): *Final Stand* (iamoneabe, CC0, OpenGameArt), a 1-minute loop. It plays only
+  during the fight: it fades in when the fight starts, from the top each time, and fades out on a win or death so
+  the stinger reads. Base camp has no music and there is no ambience bed (both cut after the first client test).
+- **Mix:** each effect's volume and overlap (voices) are in `platforms/dcl/src/sfx.ts` (`MIX`, scaled by `SUBTLE`). The music volume and fade
+  time are `AUDIO` in `shared/src/spire/tuning.ts`.
+
 ## The fight
 
 A ruined observatory on a mountain peak, at night, in a thunderstorm: four broken stone rings stacked
@@ -122,7 +140,7 @@ Movement is the stock avatar: walk/run, **jump**, **double jump**, **glide** (ho
 | – (passive) | – | **Wisp** | start | 1.0 s | Fires a Sunspark on its own (7 dmg at Lv 1). See **The wisp** below. The HUD slot shows its damage per bolt and shots per second |
 | **F** | `IA_SECONDARY` | Grounding Ward | start | 5 s | 0.45 s ward. A Storm Orb reaching you while it's up is **parried** back for 25 dmg, staggers the eye and **refunds the ward**. Other hits taken under it deal 50 % |
 | **1** | `IA_ACTION_3` | Gale Dash | start | 6 s | Impulse along the camera, 0.45 s untouchable |
-| **E** (tap / hold) | `IA_PRIMARY` | Talent tray | | | Tap: highlight the next card. Hold 0.4 s: take it. End screen: Retry (F: Back to start) |
+| **E** (tap / hold) | `IA_PRIMARY` | Talent tray | | | Tap: highlight the next card. Hold 0.4 s: take it. (Mouse freed: click a card to highlight it, click it again to take it.) End screen: Retry (F: Back to start) |
 
 LMB and keys 2–4 are unbound and E only drives the talent tray: **you can't shoot**. Flare Nova, Beacon Lance and
 Dawnbreak are gone. Parries and stomps are multiplied by your **spell damage** multiplier (+3 % per level). The wisp doesn't use it; it
@@ -134,7 +152,7 @@ third-person camera. **Cover works both ways**: the shelters block the wisp's bo
 **The wisp.** A small warm-gold light (a glowing sphere with a faint halo) floats beside your right
 shoulder (0.9 m right, 1.5 m above your feet, 0.3 m behind, relative to the avatar's facing). It trails
 you with an eased follow and bobs gently. It's there in the lobby too, but it only fires during the fight,
-on fight time (it keeps firing while the talent tray is open). **It is your only Sunspark**: a
+on fight time (it holds fire while the talent tray pauses the fight). **It is your only Sunspark**: a
 homing bolt every **1.0 s for 7 dmg** at level 1 (about 7 dps, a third of the old hand-fired Sunspark). Base
 crit is 5 %, and a hit on its chest **core** is a **WEAK SPOT** crit while the eye charges an attack or is
 overloaded. It shoots the **nearest Shardling within 10 m of you** first, else the eye, and only if the
@@ -199,9 +217,11 @@ deal no Sunspark damage). The end screen counts its shots and hits (**Wisp hits*
 - **Falling below 1 m over a lower tier washes you back** to the nearest entry pad of the fight
   tier: black fade, a flat **15 HP**, and a 3 s cooldown before the next wash-back.
 - **Level-ups** raise your HP, damage and cooldown speed, heal you a little, and
-  open the **talent tray** (1 of 3) on the right. **The fight keeps running while you choose.** Tap E to move the
-  highlight, hold E (0.4 s) or click a card to take it. After 20 s with no choice it takes the highlighted card.
-  Card 1 is a wisp talent whenever one is offered, so the default is a safe pick.
+  open the **talent tray** (1 of 3). **The fight pauses until you choose**: the clock, the Sentinel, the adds,
+  the wisp and your cooldowns stop, your avatar can't move (the camera still turns) and the models hold still.
+  There's no timeout. Tap E to move the highlight, hold E (0.4 s) to take it. Or free the mouse: a click highlights
+  a card, a click on the highlighted card takes it, so a stray click never takes one. Card 1 is a wisp talent
+  whenever one is offered, so holding E straight away is a safe pick.
 - **Win** by shattering the eye. **Lose** at 0 HP or at 0:00. The end screen comes 1.8 s after the
   moment, with run stats and a **grade**. **Retry now** puts you straight back on the Terrace (no
   approach). **Back to start** returns you to the lobby.
@@ -574,7 +594,8 @@ while it casts, its core and eyes glow the attack's colour, and in phase 4 they 
 | +50 XP / Level up | grant XP / exactly enough for the next level (opens the talent tray) |
 | No CD | every ability is always ready |
 | Wisp on/off | **Wisp: off** stops the wisps firing (they still follow you): a run with no Sunspark damage at all |
-| Sound | mute or unmute every effect |
+| Sound | mute or unmute every effect and the music |
+| Music | mute or unmute just the music |
 | AI on/off | **AI: off** stops the eye starting attacks, so you can practise one attack at a time with the buttons above |
 | From: camera / avatar | aim the Dash from the camera's ray, or from the avatar's facing (fallback if the camera Transform is wrong) |
 | Push −/+ | scales **every** impulse (dash, knockbacks, vents, gusts), because their real units are only known in the client |
@@ -603,7 +624,7 @@ small screen.
 | `Animator` | the boss's 25 clips (crossfaded by stepping state weights in `adapter.ts`) |
 | `GltfNodeModifiers` | the boss's glow: core, eyes and plate seams recoloured per cast, phase, hit and Overload |
 | `SkyboxTime` / `EnvironmentFog` | the night sky and storm fog |
-| `AudioSource` | every sound effect (global, round-robin voices) |
+| `AudioSource` | every sound effect (global, round-robin voices), and the fight music (global, `loop`, faded by volume) |
 | `movePlayerTo` | restart, retry and wash-back teleports |
 | React-ECS UI | the HUD, banners, overlays, debug panel and end screens |
 
@@ -630,7 +651,7 @@ small screen.
 - `shared/src/spire/balance.ts`: pure balance model: the wisp formulas (used by the game), the talent offer, the fight simulation for `shared/test/balance.test.ts`.
 - `platforms/dcl/src/progression.ts`: XP, levels, talents (the offer always has a wisp talent) and every derived stat, including the wisp's.
 - `platforms/dcl/src/vfx.ts`: the boss-fight particle effects (native `ParticleSystem`, Kenney CC0 textures), built from the recipes in `shared/src/spire/fx.ts` by `platforms/dcl/src/particles.ts`. `tools/make-fx.mjs` builds the textures; `platforms/dcl-fxlab` shows every effect in both texture sets (research: `docs/research/boss-vfx.md`). `platforms/dcl/src/glow.ts`: the glow planes for the shaped visuals (bolts, beams, rings, orb, sky; textures `boltline` and `beam`), and `vfx.ts` also runs the gust streaks and the Prism Sweep's sparks.
-- `platforms/dcl/src/fx.ts`: the small pooled primitive bursts (the player's sparks, glass, motes). `platforms/dcl/src/sfx.ts`: sound playback (`tools/make-sfx.mjs` makes the wavs).
+- `platforms/dcl/src/fx.ts`: the small pooled primitive bursts (the player's sparks, glass, motes). `platforms/dcl/src/sfx.ts`: sound playback; `platforms/dcl/src/music.ts`: the fight music (`tools/make-audio.mjs` builds every clip from `tools/audio.recipes.mjs`).
 - `platforms/dcl/src/palette.ts`: the colour language (every gameplay colour, and the cast bar's colour per attack).
 - `platforms/dcl/src/state.ts`: shared run state. `platforms/dcl/src/lib.ts`: helpers (`place()`, `model()`, `look()` for pre-coloured model sets, `tuning.push`).
 - `platforms/dcl/src/ui.tsx`: HUD root. `platforms/dcl/src/hud/`: `shapes.ts` (every shape's numbers, shared with `tools/make-hud.mjs`), `theme.ts` (palette, easing), `parts.tsx` (text with hard shadow, slabs, fills, boxes, glyphs, key caps), `art.ts` (which art and fonts exist), `boss.tsx` (boss block, clock, cast slot), `player.tsx` (player block, kit), `levelup.tsx` (cards), `banner.tsx` (phase change, pops, vignette), `screens.tsx` (lobby, end screen), `debug.tsx`. The glyph atlas map is `shared/src/spire/uiatlas.ts`.
@@ -722,6 +743,8 @@ Most of this hasn't been run in a client yet. Run it with the Explorer MCP or `n
 - **Twin Wisp**: does a second, smaller wisp on the left shoulder read well and stay out of the camera's way?
 - **The wisp and cover**: it floats 0.9 m to your right, so it can peek past a wall you're hiding behind and keep shooting, or be blocked while you aren't.
 - **Weak-spot readability**: core crits only count while the eye casts or charges an attack, or is overloaded. Can you tell when the core is live (it glows the attack's colour while casting; in the Overload the seams and eyes go dim but the core keeps glowing)?
-- **New sound clips** (thunder, shatter, clap, skyfall, gust, vent, crackle) are untuned by ear.
+- **The sound mix** (2026-11-25): the synth effects now play at 0.3× (`SUBTLE` in `sfx.ts`) with a soft high cut,
+  under *Final Stand* at 0.3. Are the effects still readable as telegraphs, or too quiet now (start with the bolt
+  `charge` and the clap `hiss` wind-ups)? Does `music/boss.ogg` load and loop without a gap?
 - **The taller debug panel** on your screen size.
 - **Player height**: the chest-to-feet offset starts at a 0.88 m guess and is measured in play (see the first item). The Feet offset buttons switch to manual if the measurement is ever wrong.
