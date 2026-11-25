@@ -14,12 +14,14 @@ import { setupLevel } from './level'
 import { setupPlayer } from './player'
 import { setupPotions } from './potions'
 import { setupSentinel } from './sentinel'
+import { setupMusic } from './music'
 import { setupSfx } from './sfx'
 import { setupStorm } from './storm'
 import { setupUi, uiTick } from './ui'
 
 export function main() {
   setupSfx()
+  setupMusic()
   setupFx()
   setupVfx()
   setupLevel()

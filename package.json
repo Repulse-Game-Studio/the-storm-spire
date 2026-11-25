@@ -22,7 +22,8 @@
     "models": "node tools/make-models.mjs",
     "check:titan": "node tools/check-titan.mjs",
     "check:shardling": "node tools/check-shardling.mjs",
-    "sfx": "node tools/make-sfx.mjs",
+    "audio": "node tools/make-audio.mjs",
+    "sfx": "node tools/make-audio.mjs",
     "fx": "node tools/make-fx.mjs",
     "fxlab": "npm --prefix platforms/dcl-fxlab start --",
     "hud": "node tools/make-hud.mjs",
@@ -30,6 +31,7 @@
   },
   "devDependencies": {
     "@gltf-transform/core": "^4.5.1",
+    "ffmpeg-static": "^5.2.0",
     "typescript": "^5.9.3"
   }
 }

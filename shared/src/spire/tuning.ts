@@ -518,3 +518,13 @@ export const GRADES: [string, number][] = [
   ['C', 45],
   ['D', 0]
 ]
+
+/**
+ * The fight music (platforms/dcl/src/music.ts). Volume is 0..1 on top of the clip's -1 dBFS peak; the sound
+ * effects' own volumes sit with their voices in sfx.ts. Base camp has no music.
+ */
+export const AUDIO = {
+  BOSS_VOLUME: 0.3, // the fight (music/boss): under the telegraphs, not over them
+  FADE_SECONDS: 1.5 // fade in when the fight starts; on a win or death it fades out so the stinger reads
+} as const
+
