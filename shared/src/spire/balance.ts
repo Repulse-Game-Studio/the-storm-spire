@@ -97,8 +97,6 @@ export type SimParams = WispParams & {
   XP_TO_NEXT: number[]
   XP_PER_DAMAGE: number
   DMG_PER_LEVEL: number
-  CD_PER_LEVEL: number
-  QUICKWICK_CD: number
   PARRY_DAMAGE: number
   DODGE_XP: number
   PARRY_XP: number
@@ -108,22 +106,18 @@ export type SimParams = WispParams & {
   RUNE_XP: number
   THUNDERSTEP_DMG: number
   SHARD_XP: number
-  LANCE_DAMAGE: [number, number]
-  SUNFLARE_DAMAGE: number
-  ABILITIES: Record<string, { unlock: number; cd: number }>
   TALENTS: Record<TalentId, { max: number; wisp: boolean }>
 }
 
 /** How a simulated player plays (see test/balance.test.ts for the "typical run" numbers and why). */
 export type RunPlan = {
-  uptime: number // fraction of fight time the wisp (and the Lance) has a clear line to the eye
+  uptime: number // fraction of fight time the wisp has a clear line to the eye
   weakShare: number // fraction of wisp hits on the eye that land on the exposed pupil
-  parryAt: number[] // fight seconds of each parry (skipped before the ward unlocks)
+  parryAt: number[] // fight seconds of each parry (the ward is there from the start)
   stompsPerOverload: number
   dodgesPerMinute: number // moves the player comes through without being hit (DODGE_XP each)
   shardKillShare: number // share of each Shardling wave the player burns (XP), the wisp paying their HP
   shardWaveEvery: number // seconds between Shardling waves in phases that have them
-  lanceCharge: number // 0..1 of the Lance's charge range, released on cooldown from its unlock
   pick: (offer: TalentId[], ranks: Ranks, level: number) => TalentId | null // null = take nothing
   rnd: () => number // seeded, for the talent offers
 }
@@ -141,8 +135,7 @@ export type SimResult = {
 /**
  * Coarse fight model, 0.1 s steps. Wisp damage (× uptime) first pays off Shardling HP, the rest hits the eye
  * (Piercing Light lets half of the Shardling damage carry on into the eye). Overloads start at each phase's HP
- * threshold with the same phase floors as fight.ts, multiply damage and bring stomps. Lance and Dawnbreak fire on
- * cooldown from their unlock. XP from eye damage, dodged moves, parries, stomps, overloads and Shardlings levels you
+ * threshold with the same phase floors as fight.ts, multiply damage and bring stomps. XP from eye damage, dodged moves, parries, stomps, overloads and Shardlings levels you
  * up through XP_TO_NEXT; each level-up shows an offer and `plan.pick` chooses.
  */
 export function simulateRun(P: SimParams, plan: RunPlan): SimResult {
@@ -155,16 +148,12 @@ export function simulateRun(P: SimParams, plan: RunPlan): SimResult {
   for (let l = 2; l <= maxLevel; l++) levelAt.push(NaN)
   let level = 1, xp = 0, hp = P.BOSS_HP, stage = 0, overload = 0, nextStage = -1, minHp = 0
   let shardDebt = 0, shardDebtXp = 0, waveT = 0
-  let lanceT = 0, sunT = 0
   let parryI = 0
   let killAt: number | null = null
   const overloadAt: number[] = []
   const samples: SimResult['samples'] = []
   const threshold = (i: number) => (phases[i] ? phases[i].hpFrom * P.BOSS_HP : 0)
   const dmgMul = () => 1 + P.DMG_PER_LEVEL * (level - 1)
-  const cdMul = () => Math.max(0.35, (1 - P.CD_PER_LEVEL * (level - 1)) * (1 - P.QUICKWICK_CD * rk(ranks, 'quickwick')))
-  const cd = (id: string) => P.ABILITIES[id].cd * cdMul()
-  const unlocked = (id: string) => level >= P.ABILITIES[id].unlock
 
   const gainXp = (n: number) => {
     if (level >= maxLevel) return
@@ -244,28 +233,11 @@ export function simulateRun(P: SimParams, plan: RunPlan): SimResult {
       out -= pay * (rk(ranks, 'piercing') > 0 ? 0.5 : 1)
     }
     if (out > 0) hitEye(out)
-    // Lance and Dawnbreak on cooldown.
-    if (unlocked('lance')) {
-      lanceT -= dt
-      if (lanceT <= 0) {
-        lanceT = cd('lance')
-        const [lo, hi] = P.LANCE_DAMAGE
-        hitEye((lo + (hi - lo) * plan.lanceCharge) * dmgMul() * plan.uptime)
-      }
-    }
-    if (unlocked('sunflare')) {
-      sunT -= dt
-      if (sunT <= 0) {
-        sunT = cd('sunflare')
-        hitEye(P.SUNFLARE_DAMAGE * dmgMul())
-      }
-    }
     // Dodged moves (spread evenly) and parries.
     if (overload <= 0) gainXp((P.DODGE_XP * plan.dodgesPerMinute * dt) / 60)
     const prism = 1 + P.PRISMHEART_DMG * rk(ranks, 'prismheart')
     while (parryI < plan.parryAt.length && plan.parryAt[parryI] <= t) {
       parryI++
-      if (!unlocked('ward')) continue
       hitEye(P.PARRY_DAMAGE * (1 + P.PERFECTWARD_DMG * rk(ranks, 'perfectward')) * dmgMul() * prism)
       gainXp(P.PARRY_XP)
     }

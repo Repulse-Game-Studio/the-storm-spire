@@ -83,7 +83,7 @@ export function EndScreen() {
     [R.wisp, `${s.wispHits}/${s.wispShots}`],
     [R.crits, `${s.crits} / ${s.weakSpots}`],
     [R.skill, `${s.dodges} / ${s.parries} / ${s.stomps}`],
-    [R.spells, `${s.lances} (${s.lanceHits}) / ${s.dashes} / ${s.sunflares}`],
+    [R.spells, `${s.dashes}`],
     [R.shards, `${s.shardlings}`],
     [R.jumps, `${s.sweepsJumped} / ${s.ringsJumped}`],
     [R.skyfalls, `${s.skyfallsDodged} / ${s.washBacks}`],

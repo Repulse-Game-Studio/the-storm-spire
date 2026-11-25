@@ -2,26 +2,26 @@
 // (the eye stays at the centre), then rings of light expand across the tier from that spot. Cyan = jump it, violet (tall) = double
 // jump it. Patterns: single, double (two rings CLAP_GAP apart), cascade (CLAP_CASCADE spots 0.6 s apart),
 // tall. Hits only count on the fight tier (padUnderPlayer()?.tier === fightTier). After a clap, runes appear.
+// The rings and pillars are glow planes with the beam texture (glow.ts): each ring segment is a ribbon along the
+// ring that turns to face the camera, so it reads as a wall of light from the side and a band from above.
 import { Entity, Transform } from '@dcl/sdk/ecs'
 import { clapFx } from './vfx'
 import { CENTER, PADS, TIER_Y, tierOuterR } from '@shared/spire/layout'
-import { box, cylinder, hide, paint, playerFeet, v3, yaw } from './lib'
+import { hide, playerFeet, v3 } from './lib'
+import { cameraPos, glowPlane, ribbon, tint } from './glow'
 import { randomPointOnTier, ringPass } from '@shared/spire/rules'
 import { padUnderPlayer, spawnRunes } from './level'
 import { popSkill, run } from './state'
 import { sfx } from './sfx'
-import { alpha, HUE } from './palette'
+import { HUE } from './palette'
 import { fightTier, phase, stormHooks, teleT } from './stormkit'
 import { clapCentre } from '@shared/spire/stormrules'
 import { ClapPattern, T } from '@shared/spire/tuning'
 
 // Cyan = jump, violet = double jump (palette.ts).
-const COL = {
-  low: HUE.clap,
-  tall: HUE.tall,
-  pillarLow: alpha(HUE.clap, 0.45),
-  pillarTall: alpha(HUE.tall, 0.45)
-}
+const COL = { low: HUE.clap, tall: HUE.tall }
+const PILLAR_ALPHA = 0.6
+const PILLAR_WIDTH = 2.4 // the pillar plane's width per metre of the old pillar's diameter
 const POOL = Math.min(4, Math.max(2, T.CLAP_CASCADE))
 
 type Ring = {
@@ -45,9 +45,9 @@ const clap = { state: 'off' as 'off' | 'warn' | 'on', t: 0, len: 0, tier: 0, tal
 export function setupRings() {
   for (let i = 0; i < POOL; i++) {
     const segs: Entity[] = []
-    for (let k = 0; k < T.RING_SEGMENTS; k++) segs.push(box(v3(0, -20, 0), v3(0, 0, 0), COL.low, { glow: true, intensity: 2.5 }))
+    for (let k = 0; k < T.RING_SEGMENTS; k++) segs.push(glowPlane('beam', COL.low, { glow: 2.5 }))
     rings.push({ segs, tall: false, active: false, fired: false, r: 0, maxR: 0, delay: 0, passed: false, cx: 0, cz: 0, clear: T.CLAP_CLEAR, pillar: 0 })
-    pillars.push(cylinder(v3(0, -20, 0), v3(0, 0, 0), COL.pillarLow, { glow: true, intensity: 2 }))
+    pillars.push(glowPlane('beam', COL.low, { alpha: PILLAR_ALPHA, glow: 2, billboard: 'y' }))
   }
 }
 
@@ -116,31 +116,30 @@ export function startClap(pattern?: ClapPattern) {
     r.maxR = Math.min(T.CLAP_MAX_R, Math.hypot(s.x - CENTER.x, s.z - CENTER.z) + tierOuterR(tier))
     if (r.tall !== tall) {
       r.tall = tall
-      for (const seg of r.segs) paint(seg, tall ? COL.tall : COL.low, true, 2.5)
+      for (const seg of r.segs) tint(seg, tall ? COL.tall : COL.low)
     }
     clap.pillarsUsed = Math.max(clap.pillarsUsed, s.pillar + 1)
     const pl = Transform.getMutable(pillars[s.pillar])
     pl.position = v3(s.x, y + T.CLAP_PILLAR_HEIGHT / 2, s.z)
-    pl.scale = v3(0.8, T.CLAP_PILLAR_HEIGHT, 0.8)
+    pl.scale = v3(0.8 * PILLAR_WIDTH, T.CLAP_PILLAR_HEIGHT, 1)
   })
-  for (let i = 0; i < clap.pillarsUsed; i++) paint(pillars[i], tall ? COL.pillarTall : COL.pillarLow, true, 2)
+  for (let i = 0; i < clap.pillarsUsed; i++) tint(pillars[i], tall ? COL.tall : COL.low)
 
   sfx('hiss') // the cast bar (storm.ts) carries the HUD line
 }
 
 function placeRing(r: Ring) {
   const N = r.segs.length
-  const h = r.clear * 0.75
+  const h = r.clear * 0.75 // the wall's height (the old boxes): the ribbon is CLAP_RIBBON_WIDTH times wider
   const y = TIER_Y[clap.tier] + h / 2
-  const segLen = ((2 * Math.PI * r.r) / N) * 1.05
-  for (let k = 0; k < N; k++) {
-    const deg = (k / N) * 360
-    const a = (deg * Math.PI) / 180
-    const t = Transform.getMutable(r.segs[k])
-    t.position = v3(r.cx + Math.cos(a) * r.r, y, r.cz + Math.sin(a) * r.r)
-    t.rotation = yaw(-deg) // local +Z tangent
-    t.scale = v3(0.35, h, segLen)
+  const w = h * T.CLAP_RIBBON_WIDTH
+  const eye = cameraPos()
+  const over = 0.03 // each segment reaches a little past its neighbours' ends, so the ring has no seams
+  const at = (k: number) => {
+    const a = (k / N) * Math.PI * 2
+    return v3(r.cx + Math.cos(a) * r.r, y, r.cz + Math.sin(a) * r.r)
   }
+  for (let k = 0; k < N; k++) ribbon(r.segs[k], at(k - over), at(k + 1 + over), w, eye)
 }
 
 function fire(r: Ring) {
@@ -152,7 +151,7 @@ function fire(r: Ring) {
   if (rings.some((o) => !o.fired && o.pillar === r.pillar)) {
     const pl = Transform.getMutable(pillars[r.pillar])
     pl.position = v3(r.cx, TIER_Y[clap.tier] + T.CLAP_PILLAR_HEIGHT / 2, r.cz)
-    pl.scale = v3(0.5, T.CLAP_PILLAR_HEIGHT, 0.5)
+    pl.scale = v3(0.5 * PILLAR_WIDTH, T.CLAP_PILLAR_HEIGHT, 1)
   }
   clapFx(v3(r.cx, TIER_Y[clap.tier], r.cz), r.tall === true)
   sfx('clap')
@@ -165,7 +164,7 @@ export function updateRings(dt: number, clock: number) {
     const s = 0.8 + 0.25 * Math.sin(clock * 10)
     for (let i = 0; i < clap.pillarsUsed; i++) {
       const t = Transform.getMutable(pillars[i])
-      t.scale = v3(s, T.CLAP_PILLAR_HEIGHT, s)
+      t.scale = v3(s * PILLAR_WIDTH, T.CLAP_PILLAR_HEIGHT, 1)
     }
     if (clap.t < clap.len) return
     clap.state = 'on'

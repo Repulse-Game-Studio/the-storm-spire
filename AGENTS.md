@@ -73,6 +73,7 @@ platforms/
     src/*.ts              The fight runtime (direct ECS; see "The one exception" above)
     src/ui.tsx            React-ECS HUD
     src/vfx.ts            The boss-fight particle effects (pools fired by the attack files); src/particles.ts maps fx.ts recipes onto ParticleSystem
+    src/glow.ts           Glowing textured planes for the shaped boss visuals (bolts, beams, clap rings, the orb, the sky)
     src/adapter.ts        Platform implemented with Decentraland ECS (for mechanics moved to shared/)
     src/paths.ts          ASSET_ROOT: where the synced shared assets live in the scene
     scene.json            Partly GENERATED: title/parcels/spawn come from shared/world.json

@@ -127,7 +127,6 @@ export function restart() {
     secondWindUsed: false,
     iframes: 0,
     wardLeft: 0,
-    lanceCharge: -1,
     onCharged: false,
     stats: freshStats()
   })
@@ -142,7 +141,6 @@ export function restart() {
   screen.fade = 1 // alpha: it fades out over FADE_SECONDS
   screen.titleT = T.TITLE_CARD_SECONDS // the arrival card again
   resetHud()
-  screen.newT = 0
   seenWarnings.clear() // FIRST TIME lines again
   lastTick = 0
   teleport(SPAWN) // the arrival card and the objective line tell you what to do
@@ -251,7 +249,7 @@ function endOverload() {
 
 // ---------------- Damage to the Sentinel ----------------
 
-export type DamageKind = 'wisp' | 'lance' | 'parry' | 'stomp' | 'sunflare' | 'debug'
+export type DamageKind = 'wisp' | 'parry' | 'stomp' | 'debug'
 
 export function damageBoss(amount: number, kind: DamageKind, at: V3, crit = false, weak = false) {
   if (run.flow !== 'fight') return
@@ -265,7 +263,7 @@ export function damageBoss(amount: number, kind: DamageKind, at: V3, crit = fals
   grantXp(dealt * T.XP_PER_DAMAGE)
 
   const sentBack = kind === 'parry'
-  const big = crit || sentBack || kind === 'stomp' || kind === 'lance' || kind === 'sunflare'
+  const big = crit || sentBack || kind === 'stomp'
   sentinelHitFx(big)
   bossHitFeed(before, weak) // the HP bar chip and the WEAK SPOT pop
   sfx(crit || big ? 'crit' : 'hit')
@@ -333,9 +331,9 @@ export function runScore(won: boolean) {
   const dealtFrac = Math.min(1, s.damageDealt / T.BOSS_HP)
   const base = won ? 55 + 20 * (run.timeLeft / T.FIGHT_SECONDS) : 40 * dealtFrac
   const defence = 15 * Math.max(0, 1 - s.hitsTaken / 15)
-  // Skill: you don't aim the wisp, so it's parries and stomps, plus Beacon Lance hits at half weight and clean
-  // dodges at a quarter; 10 of those = the full 10 points.
-  const skill = 10 * Math.min(1, (s.parries + s.stomps + s.lanceHits * 0.5 + s.dodges * 0.25) / 10)
+  // Skill: you don't aim the wisp, so it's parries and stomps, plus clean dodges at a quarter; 10 of those = the
+  // full 10 points.
+  const skill = 10 * Math.min(1, (s.parries + s.stomps + s.dodges * 0.25) / 10)
   return Math.round(Math.min(100, base + defence + skill))
 }
 export const gradeFor = (score: number) => (GRADES.find(([, min]) => score >= min) ?? GRADES[GRADES.length - 1])[0]
@@ -365,7 +363,6 @@ function update(dt: number) {
     const settled = screen.titleT < T.TITLE_CARD_SECONDS - 1
     if (run.flow === 'lobby' && settled && playerFeet().z > SPAWN.z + T.TITLE_DISMISS_Z) screen.titleT = Math.min(screen.titleT, 0.6)
   }
-  if (screen.newT > 0) screen.newT = Math.max(0, screen.newT - dt)
 
   updateFeetCalibration(dt) // first: every height check below uses the feet
   updatePicker(dt)

@@ -34,7 +34,7 @@ export const SLABS = {
   segGone: { h: 26, fill: COL.gone, rim: COL.goneRim, rimW: 3, shadow: true },
   conn: { h: 30, ...V }, // the connected boss bar
   hp: { h: 24, ...V },
-  thin: { h: 8, fill: COL.violet }, // XP, the cast drain line, the lance charge
+  thin: { h: 8, fill: COL.violet }, // XP, the cast drain line
   fill20: { h: 20, fill: COL.white }, // fills, tinted in the client: inside seg (26 - 2 x 3)
   fill24: { h: 24, fill: COL.white }, // inside conn
   fill18: { h: 18, fill: COL.white }, // inside hp

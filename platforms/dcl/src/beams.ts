@@ -6,30 +6,33 @@
 //    Jump it, or be out of the eye's sight.
 //  finalSkyfall(): at 0:00 the sky goes white and the storm breaks on you, unblockable (fight.ts ends the run).
 //    The Skyfall attack itself is a lightning storm of red circles: skyfall.ts.
-import { Entity, Transform } from '@dcl/sdk/ecs'
+import { Entity } from '@dcl/sdk/ecs'
 import { Color4 } from '@dcl/sdk/math'
-import { glintBurst } from './fx'
-import { strikeFx } from './vfx'
+import { moveSweepSparks, strikeFx, sweepSparks, sweepSparksOff } from './vfx'
+import { flat, glowPlane, ribbon, tint } from './glow'
 import { CENTER, PADS, TIER_Y, tierInnerR, tierOuterR } from '@shared/spire/layout'
-import { after, box, clamp, hide, paint, playerChest, playerFeet, rand, rgb, v3 } from './lib'
+import { after, clamp, hide, playerChest, playerFeet, rand, rgb, v3 } from './lib'
 import { randomPointOnTier } from '@shared/spire/rules'
 import { padUnderPlayer, surfaceAt } from './level'
 import { eyePos } from './sentinel'
 import { flash, popSkill, run, say } from './state'
 import { sfx } from './sfx'
-import { alpha, HUE } from './palette'
+import { HUE } from './palette'
 import { boltFx, eyeSeesPlayer, fightTier, phase, centrePoint, centrePolar, radialYaw, stormHooks, teleT } from './stormkit'
 import { beamCrossed, reverseFactor } from '@shared/spire/stormrules'
 import { T } from '@shared/spire/tuning'
 
-// Orange = the Prism Sweep (palette.ts); it flashes white before it reverses.
-const COL = {
-  ghost: alpha(HUE.sweep, 0.35),
-  beam: HUE.sweep,
-  warn: rgb(1, 1, 1),
-  arrow: alpha(HUE.sweep, 0.65),
-  sky: [rgb(1, 1, 1, 0.12), rgb(1, 1, 1, 0.3), rgb(1, 1, 1, 0.5), rgb(1, 1, 1, 0.75)]
+// Orange = the Prism Sweep (palette.ts); it flashes white before it reverses. Every piece is a glow plane with the
+// beam texture (glow.ts): the beam a ribbon that faces the camera, the ghost and the arrow flat on the floor.
+const WHITE = rgb(1, 1, 1)
+const LOOK = {
+  ghost: { hue: HUE.sweep, a: 0.45, glow: 1.5 },
+  beam: { hue: HUE.sweep, a: 1, glow: 3 },
+  warn: { hue: WHITE, a: 1, glow: 3 },
+  arrow: { hue: HUE.sweep, a: 0.8, glow: 2 }
 }
+const SKY = [0.12, 0.3, 0.5, 0.75] // the white sky's alpha steps
+const look = (e: Entity, l: { hue: Color4; a: number; glow: number }) => tint(e, l.hue, l.a, l.glow)
 
 // ---------------- Prism Sweep ----------------
 
@@ -60,12 +63,12 @@ const skyfall = { skyKey: -1, skyGen: 0 }
 export function setupBeams() {
   for (let i = 0; i < 2; i++) {
     beams.push({
-      e: box(v3(0, -20, 0), v3(0, 0, 0), COL.ghost, { glow: true }),
-      arrow: box(v3(0, -20, 0), v3(0, 0, 0), COL.arrow, { glow: true }),
+      e: glowPlane('beam', LOOK.ghost.hue, { alpha: LOOK.ghost.a, glow: LOOK.ghost.glow }),
+      arrow: glowPlane('beam', LOOK.arrow.hue, { alpha: LOOK.arrow.a, glow: LOOK.arrow.glow }),
       deg: 0
     })
   }
-  sky = box(v3(0, -20, 0), v3(0, 0, 0), COL.sky[0], { glow: true, intensity: 3 })
+  sky = glowPlane('glow', WHITE, { alpha: SKY[0], glow: 3 })
 }
 
 export const sweepBusy = () => sweep.state !== 'off'
@@ -77,6 +80,7 @@ export function resetBeams() {
     hide(b.e)
     hide(b.arrow)
   }
+  sweepSparksOff()
   skyfall.skyGen++
   if (sky) hide(sky)
   skyfall.skyKey = -1
@@ -108,7 +112,7 @@ export function startSweep() {
   for (let i = 0; i < 2; i++) {
     const b = beams[i]
     b.deg = p.deg - sweep.dir * lead + i * 180
-    paint(b.e, COL.ghost, true, 1)
+    look(b.e, LOOK.ghost)
     if (i < sweep.count) placeBeam(b, true)
     else {
       hide(b.e)
@@ -119,23 +123,21 @@ export function startSweep() {
   say(`The sweep comes ${sweep.dir > 0 ? 'counter-clockwise' : 'clockwise'}`, sweep.len + 1) // the cast bar carries the main line
 }
 
+/** Heading (0 = +Z, 90 = +X) of the radius at angle `deg` around the centre (0 = east, 90 = north). */
+const radial = (deg: number) => 90 - deg
+
 function placeBeam(b: Beam, warn: boolean) {
   const mid = (sweep.rIn + sweep.rOut) / 2
   const len = sweep.rOut - sweep.rIn
   const y = TIER_Y[sweep.tier]
-  const t = Transform.getMutable(b.e)
-  t.rotation = radialYaw(b.deg) // local +Z along the radius
   if (warn) {
-    t.position = centrePoint(b.deg, mid, y + 0.06)
-    t.scale = v3(T.SWEEP_THICK * 1.4, 0.08, len)
-    // Arrow: a short bar ahead of the beam in its travel direction.
-    const a = Transform.getMutable(b.arrow)
-    a.position = centrePoint(b.deg + sweep.dir * 6, mid, y + 0.08)
-    a.rotation = radialYaw(b.deg + sweep.dir * 6)
-    a.scale = v3(0.6, 0.06, len * 0.6)
+    // The ghost lies on the floor where the beam will start; the arrow, a short bar ahead of it, blinks the way it
+    // will travel.
+    flat(b.e, centrePoint(b.deg, mid, y + 0.06), radial(b.deg), T.SWEEP_THICK * T.SWEEP_RIBBON_WIDTH, len)
+    flat(b.arrow, centrePoint(b.deg + sweep.dir * 6, mid, y + 0.08), radial(b.deg + sweep.dir * 6), 1.2, len * 0.6)
   } else {
-    t.position = centrePoint(b.deg, mid, y + T.SWEEP_HEIGHT)
-    t.scale = v3(T.SWEEP_THICK, T.SWEEP_THICK, len)
+    const h = y + T.SWEEP_HEIGHT
+    ribbon(b.e, centrePoint(b.deg, sweep.rIn, h), centrePoint(b.deg, sweep.rOut, h), T.SWEEP_THICK * T.SWEEP_RIBBON_WIDTH)
   }
 }
 
@@ -145,14 +147,21 @@ function updateSweep(dt: number) {
   if (sweep.state === 'warn') {
     const blink = Math.floor(sweep.t * 6) % 2 === 0
     const len = (sweep.rOut - sweep.rIn) * 0.6
-    for (let i = 0; i < sweep.count; i++) Transform.getMutable(beams[i].arrow).scale = blink ? v3(0.6, 0.06, len) : v3(0, 0, 0)
+    for (let i = 0; i < sweep.count; i++) {
+      const b = beams[i]
+      if (blink) flat(b.arrow, centrePoint(b.deg + sweep.dir * 6, (sweep.rIn + sweep.rOut) / 2, TIER_Y[sweep.tier] + 0.08), radial(b.deg + sweep.dir * 6), 1.2, len)
+      else hide(b.arrow)
+    }
     if (sweep.t >= sweep.len) {
       sweep.state = 'on'
       sweep.t = 0
       sweep.sinceReverse = 99
+      const mid = (sweep.rIn + sweep.rOut) / 2
       for (let i = 0; i < sweep.count; i++) {
-        paint(beams[i].e, COL.beam, true, 3)
-        hide(beams[i].arrow)
+        const b = beams[i]
+        look(b.e, LOOK.beam)
+        hide(b.arrow)
+        sweepSparks(i, centrePoint(b.deg, mid, TIER_Y[sweep.tier] + T.SWEEP_HEIGHT), radialYaw(b.deg), sweep.rOut - sweep.rIn)
       }
       sfx('sweep')
     }
@@ -165,7 +174,7 @@ function updateSweep(dt: number) {
   if (sweep.nextReverse <= T.SWEEP_REVERSE_WARN && !sweep.warned) {
     sweep.warned = true
     sfx('tick')
-    for (let i = 0; i < sweep.count; i++) paint(beams[i].e, COL.warn, true, 3)
+    for (let i = 0; i < sweep.count; i++) look(beams[i].e, LOOK.warn)
     say('The sweep is reversing!', 1.2)
   }
   const f0 = reverseFactor(sweep.nextReverse, sweep.sinceReverse, T.SWEEP_REVERSE_WARN, T.SWEEP_REVERSE_RAMP)
@@ -174,7 +183,7 @@ function updateSweep(dt: number) {
     sweep.nextReverse = rand(T.SWEEP_REVERSE_EVERY[0], T.SWEEP_REVERSE_EVERY[1])
     sweep.sinceReverse = 0
     sweep.warned = false
-    for (let i = 0; i < sweep.count; i++) paint(beams[i].e, COL.beam, true, 3)
+    for (let i = 0; i < sweep.count; i++) look(beams[i].e, LOOK.beam)
   }
 
   sweep.soundT += dt
@@ -186,12 +195,13 @@ function updateSweep(dt: number) {
   const f = playerFeet()
   const p = centrePolar(f)
   const ty = TIER_Y[sweep.tier]
+  const mid = (sweep.rIn + sweep.rOut) / 2
   for (let i = 0; i < sweep.count; i++) {
     const b = beams[i]
     const a0 = b.deg
     b.deg += step
     placeBeam(b, false)
-    if (i % 2 === 0 && Math.random() < 0.5) glintBurst(centrePoint(b.deg, rand(sweep.rIn, sweep.rOut), ty + 0.5), 1, 1)
+    moveSweepSparks(i, centrePoint(b.deg, mid, ty + T.SWEEP_HEIGHT), radialYaw(b.deg))
     if (step === 0 || !beamCrossed(a0, b.deg, p.deg, sweep.dir)) continue
     if (p.r < sweep.rIn - T.SWEEP_RANGE_SLACK || p.r > sweep.rOut + T.SWEEP_RANGE_SLACK) continue
     // The beam runs on the fight tier: you must be over it (not on a lower tier, not falling through a gap).
@@ -210,20 +220,20 @@ function updateSweep(dt: number) {
   if (sweep.traveled >= T.SWEEP_ARC) {
     sweep.state = 'off'
     for (const b of beams) hide(b.e)
+    sweepSparksOff()
   }
 }
 
 // ---------------- Skyfall ----------------
 
+/** The white sky: a huge soft glow overhead, facing down (90 m: it must stay inside the 96 m scene or it's culled). */
 function setSky(level: number) {
-  const k = clamp(Math.floor(level), 0, COL.sky.length - 1)
+  const k = clamp(Math.floor(level), 0, SKY.length - 1)
   if (k === skyfall.skyKey) return
   skyfall.skyKey = k
   skyfall.skyGen++
-  paint(sky, COL.sky[k], true, 3)
-  const t = Transform.getMutable(sky)
-  t.position = v3(CENTER.x, T.SKYFALL_SKY_Y, CENTER.z)
-  t.scale = v3(63, 0.2, 63)
+  tint(sky, WHITE, SKY[k], 3)
+  flat(sky, v3(CENTER.x, T.SKYFALL_SKY_Y, CENTER.z), 0, 90, 90, false)
 }
 
 function hideSkyLater(seconds: number) {
@@ -238,7 +248,7 @@ function hideSkyLater(seconds: number) {
 /** The finale's strike: the white sky, bolts across the tier and onto you (visuals only; fight.ts kills you). */
 function finaleStrike() {
   const from = eyePos()
-  setSky(COL.sky.length - 1)
+  setSky(SKY.length - 1)
   hideSkyLater(2)
   flash(Color4.create(1, 1, 1, 0.7))
   sfx('thunder')

@@ -1,18 +1,17 @@
-// RPG progression inside one run: XP, level-ups (HP, the wisp, spell damage, cooldowns, ability unlocks), the
+// RPG progression inside one run: XP, level-ups (HP, the wisp, spell damage, cooldowns), the
 // 1-of-3 talent tray (the fight keeps running; card 1 is a wisp talent while one is open) and every stat
 // derived from level + talents. The wisp's formulas live in balance.ts (shared with test/balance.test.ts).
 import { AvatarLocomotionSettings, engine } from '@dcl/sdk/ecs'
 import { rise } from './fx'
 import { critChanceOf, offerTalents, volleyMul, wispDamage, wispDps, wispInterval } from '@shared/spire/balance'
 import { playerFeet, v3 } from './lib'
-import { UNLOCK_LINE } from '@shared/spire/onboarding'
 import { flash, hud, maxLevel, run, say, screen, xpToNext } from './state'
 import { sfx } from './sfx'
 import { AbilityId, T, TalentId } from '@shared/spire/tuning'
 
 // ---------------- Derived stats ----------------
 
-/** Spell damage multiplier (Lance, Dawnbreak, parries, stomps). The wisp doesn't use it. */
+/** Spell damage multiplier (parries, stomps). The wisp doesn't use it. */
 export const dmgMul = () => 1 + T.DMG_PER_LEVEL * (run.level - 1)
 export const cdMul = () => Math.max(0.35, (1 - T.CD_PER_LEVEL * (run.level - 1)) * (1 - T.QUICKWICK_CD * run.talents.quickwick))
 export const critChance = () => critChanceOf(run.talents, T)
@@ -34,7 +33,6 @@ export const wispCount = () => (run.talents.twinwisp > 0 ? 2 : 1)
 /** Expected DPS on the eye with a clear line (base crits only; pupil hits add more). */
 export const wispDpsNow = () => wispDps(run.level, run.talents, T, 0)
 
-export const unlocked = (id: AbilityId) => run.level >= T.ABILITIES[id].unlock
 export const cdTotal = (id: AbilityId) => T.ABILITIES[id].cd * cdMul()
 
 /** Roll a crit. */
@@ -97,13 +95,6 @@ function levelUp() {
   rise(v3(f.x, f.y + 0.5, f.z), 'shard', 12, 3.5)
   hud.levelPop = 0.6
   flash(LEVEL_GOLD, 0.6)
-  const unlocks = T.ABILITY_ORDER.filter((id) => T.ABILITIES[id].unlock === run.level)
-  if (unlocks.length) {
-    // The new slot pops in and the cast slot says how to use it.
-    screen.newAbility = unlocks[0]
-    screen.newT = T.NEW_ABILITY_SECONDS
-    say(UNLOCK_LINE[unlocks[0]] ?? T.ABILITIES[unlocks[0]].name, T.UNLOCK_LINE_SECONDS)
-  }
   run.pendingPicks++
   if (run.picks.length === 0) openPicker()
 }

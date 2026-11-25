@@ -11,7 +11,6 @@ export function freshStats() {
     damageDealt: 0,
     wispShots: 0, // Sunspark bolts the wisps fired
     wispHits: 0, // … that hit something
-    lanceHits: 0, // Beacon Lances that reached the eye
     crits: 0,
     weakSpots: 0,
     parries: 0,
@@ -20,9 +19,7 @@ export function freshStats() {
     hitsTaken: 0,
     damageTaken: 0,
     potions: 0, // potions drunk (one lies on each tier)
-    lances: 0,
     dashes: 0,
-    sunflares: 0,
     sweepsJumped: 0,
     ringsJumped: 0,
     skyfallsDodged: 0, // Skyfalls come through without a strike hitting you
@@ -35,7 +32,7 @@ export function freshStats() {
 export type Stats = ReturnType<typeof freshStats>
 
 export function freshCooldowns(): Record<AbilityId, number> {
-  return { ward: 0, lance: 0, dash: 0, sunflare: 0 }
+  return { ward: 0, dash: 0 }
 }
 
 export function freshTalents(): Record<TalentId, number> {
@@ -82,7 +79,6 @@ export const run = {
   secondWindUsed: false,
   iframes: 0,
   wardLeft: 0,
-  lanceCharge: -1, // -1 = not charging, else seconds held
   onCharged: false, // standing on a charged tier (slowed; set by climb.ts)
   pendingPicks: 0,
   picks: [] as TalentId[], // the current offer (empty = tray closed). The fight keeps running while it's open
@@ -147,9 +143,7 @@ export const screen = {
   fade: 0,
   status: '',
   statusT: 0,
-  titleT: 0, // the arrival title card (lobby)
-  newAbility: '' as AbilityId | '', // its slot pulses NEW
-  newT: 0
+  titleT: 0 // the arrival title card (lobby)
 }
 
 /** The edge vignette: a colour that fades out over `len` seconds (red hit, green heal, gold level-up). */

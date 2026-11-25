@@ -5,7 +5,8 @@
 import { Entity, Transform } from '@dcl/sdk/ecs'
 import { hideRune, runeFor, showRune, strikeFx } from './vfx'
 import { SCENE_SIZE } from '@shared/spire/layout'
-import { box, clamp, cylinder, hide, lookAt, paint, playerFeet, rgb, v3, V3 } from './lib'
+import { clamp, cylinder, hide, paint, playerFeet, rgb, v3, V3 } from './lib'
+import { glowPlane, ribbon, tint } from './glow'
 import { ABYSS_Y, leadPoint } from '@shared/spire/rules'
 import { surfaceAt } from './level'
 import { eyePos } from './sentinel'
@@ -21,7 +22,7 @@ const DISC = {
   outer: alpha(HUE.lightning, 0.3),
   hot: rgb(1, 0.95, 0.85, 0.6),
   inner: rgb(1, 0.3, 0.2, 0.65),
-  beam: alpha(HUE.lightning, 0.5)
+  beam: HUE.lightning // the aim beam: a glow ribbon (glow.ts), fading in as the disc fills
 }
 
 type Slot = {
@@ -54,7 +55,7 @@ export function setupBolts() {
       hot: false
     })
   }
-  beam = box(v3(0, -20, 0), v3(0, 0, 0), DISC.beam, { glow: true })
+  beam = glowPlane('beam', DISC.beam, { alpha: 0.4, glow: 3 })
 }
 
 export const boltsBusy = () => slots.some((s) => s.active)
@@ -161,12 +162,9 @@ export function updateBolts(dt: number, clock: number) {
 }
 
 function drawBeam(from: V3, to: V3, k: number) {
-  const len = Math.hypot(to.x - from.x, to.y - from.y, to.z - from.z)
-  const th = 0.05 + 0.2 * k
-  const t = Transform.getMutable(beam)
-  t.position = v3((from.x + to.x) / 2, (from.y + to.y) / 2, (from.z + to.z) / 2)
-  t.rotation = lookAt(from, to)
-  t.scale = v3(th, th, len)
+  const [w0, w1] = T.AIM_BEAM_WIDTH
+  tint(beam, DISC.beam, Math.round((0.4 + 0.5 * k) * 10) / 10) // a few alpha steps, not a material per frame
+  ribbon(beam, from, to, w0 + (w1 - w0) * k)
 }
 
 function release(s: Slot) {

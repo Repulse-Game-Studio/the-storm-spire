@@ -10,6 +10,7 @@
 //   blend 'add'   -> RGB = intensity (black where empty), A = intensity
 //   blend 'alpha' -> RGB = grey detail, A = coverage
 // Sprite sheets (bolt, crackle) are a grid of equal cells, read left-to-right, top-to-bottom.
+// Glow-plane textures (boltline, beam) run top to bottom: the runtime stretches them along their height.
 //
 // Usage: npm run fx            (both sets)
 //        npm run fx -- gen     (one set)
@@ -264,7 +265,27 @@ const GEN = {
         stroke(fl, jag(r, from, to, 5, 0.25), 1, 4, 0.9)
       }
       return finish(fl, 'add')
-    })
+    }),
+  boltline: (n) => {
+    const r = rng(300)
+    const fl = { w: n, h: n, I: new Float32Array(n * n), L: new Float32Array(n * n).fill(1) }
+    const main = jag(r, [n * 0.5, 0], [n * 0.5, n - 1], 8, 0.1)
+    stroke(fl, main, 2.2, 10)
+    for (let b = 0; b < 3; b++) {
+      const from = main[Math.floor(main.length * (0.15 + r() * 0.7))]
+      const side = r() < 0.5 ? -1 : 1
+      const to = [from[0] + side * n * (0.1 + r() * 0.12), Math.min(n - 1, from[1] + n * (0.08 + r() * 0.12))]
+      stroke(fl, jag(r, from, to, 5, 0.25), 1.2, 6, 0.7)
+    }
+    return fl
+  },
+  beam: (n) => {
+    // A soft band across the width (constant down the height) with a thin jagged core wandering along it.
+    const r = rng(400)
+    const fl = field(n, (u) => 0.5 * Math.exp(-((u / 0.32) ** 2)) + 0.35 * Math.exp(-((u / 0.1) ** 2)))
+    stroke(fl, jag(r, [n * 0.5, 0], [n * 0.5, n - 1], 8, 0.035), 2, 8)
+    return fl
+  }
 }
 
 // ---------------------------------------------------------------------------------------------- kenney set
@@ -285,7 +306,9 @@ const KENNEY = {
   ring: ['particle', 'circle_02'],
   rune: ['particle', 'magic_02'],
   bolt: ['particle', ['spark_05', 'spark_06', 'spark_05!flip', 'spark_06!flip']],
-  crackle: ['particle', ['spark_01', 'spark_02', 'spark_03', 'spark_04']]
+  crackle: ['particle', ['spark_01', 'spark_02', 'spark_03', 'spark_04']],
+  boltline: ['particle', 'spark_05'],
+  beam: ['particle', 'spark_07'] // built by kenneyBeam: spark_07 turned upright over a band from circle_05
 }
 
 /** Reads every file of a zip into a Map(name -> Buffer). Stored and deflated entries only. */
@@ -357,9 +380,28 @@ function kenneyImage(zip, pack, ref, blend) {
   return out
 }
 
+/** The beam: spark_07 (a horizontal crackling line) turned upright, over a soft band whose profile across the
+ * width is circle_05's middle row (the soft glow dot, so it doesn't fade along the length). */
+function kenneyBeam(zip, size) {
+  const line = kenneyImage(zip, 'particle', 'spark_07', 'add')
+  const band = kenneyImage(zip, 'particle', 'circle_05', 'add')
+  const w = line.w
+  const out = image(w, w)
+  const mid = Math.floor(band.h / 2)
+  for (let y = 0; y < w; y++)
+    for (let x = 0; x < w; x++) {
+      const crackle = line.data[(x * w + (w - 1 - y)) * 4] // rotated 90 degrees: the line runs top to bottom
+      const soft = band.data[(mid * band.w + Math.floor((x / w) * band.w)) * 4]
+      const g = Math.max(crackle, 0.6 * soft)
+      out.data.set([g, g, g, g], (y * w + x) * 4)
+    }
+  return fit(out, size)
+}
+
 async function buildKenney(name, tex) {
   const [pack, ref] = KENNEY[name]
   const zip = await kenneyZip(pack)
+  if (name === 'beam') return kenneyBeam(zip, tex.size)
   if (Array.isArray(ref)) {
     return sheet(tex.size, tex.sheet, (idx, cw) => fit(kenneyImage(zip, pack, ref[idx], tex.blend), cw))
   }

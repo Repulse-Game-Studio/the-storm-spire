@@ -2,14 +2,13 @@
 // keep the tuning in the intended shape while numbers change. Run alone with: node --test test/balance.test.ts
 //
 // "Typical run" assumptions (RunPlan below):
-//  - the wisp (and the Lance) has a clear line to the eye 70 % of fight time (cover, climbing, dodging);
+//  - the wisp has a clear line to the eye 70 % of fight time (cover, climbing, dodging);
 //  - 25 % of the wisp's hits on the eye land on the exposed pupil (charge and Overload windows) and always crit;
 //  - 5 moves a minute dodged cleanly (DODGE_XP each; about 2 in 3 of the eye's moves) and 3 parries (1:10, 2:30,
-//    3:50; only once the ward unlocks);
+//    3:50; the ward is there from the start);
 //  - 2 rune stomps per Overload (3 Overloads → 6 stomps), and the Overload XP;
 //  - the player burns half of every Shardling wave (one wave per 35 s in phases with Shardlings), the wisp paying
 //    their HP out of its eye damage (Piercing Light refunds half of it);
-//  - Beacon Lance released at 75 % charge on cooldown from its unlock, Dawnbreak on cooldown from its unlock;
 //  - every level-up shows a real offer (offerTalents, seeded) and the player takes the wisp talent that adds the
 //    most wisp DPS (any wisp card beats any other card).
 // "No-wisp-talent run": the same, but it never takes a wisp talent: it takes Quickflash, Prismheart, Thunderstep or
@@ -48,7 +47,6 @@ const plan = (pick: B.RunPlan['pick'], seed: number): B.RunPlan => ({
   dodgesPerMinute: 8, // moves come every ~5 s; a typical player dodges about two in three
   shardKillShare: 0.5,
   shardWaveEvery: 35,
-  lanceCharge: 0.75,
   pick,
   rnd: seeded(seed)
 })
@@ -123,11 +121,12 @@ test('typical run: the eye dies around 4:00-4:45', () => {
   assert.ok(Math.min(...killed) >= 180, `a typical run killed it at ${Math.min(...killed).toFixed(0)} s`)
 })
 
-test('a run that never takes a wisp talent can NOT kill it before 5:00 (it lands at 60-80 % of its HP)', () => {
+test('a run that never takes a wisp talent can NOT kill it before 5:00 (it lands at 50-80 % of its HP)', () => {
   assert.ok(bare.every((r) => r.killAt === null), 'a no-wisp-talent run killed the eye')
   assert.ok(bare.every((r) => r.picks.every((id) => !isWisp(id))))
   const dealt = avg(bare.map((r) => 1 - r.bossHp / T.BOSS_HP))
-  assert.ok(dealt >= 0.6 && dealt <= 0.8, `no-wisp-talent runs dealt ${(dealt * 100).toFixed(0)} %`)
+  // 50 %, not 60 %: with no Lance or Dawnbreak, every non-wisp damage source is small (parries, stomps).
+  assert.ok(dealt >= 0.5 && dealt <= 0.8, `no-wisp-talent runs dealt ${(dealt * 100).toFixed(0)} %`)
 })
 
 test('the base wisp clears a phase\'s Shardling wave in reasonable time (≤ 15 s, no talents)', () => {

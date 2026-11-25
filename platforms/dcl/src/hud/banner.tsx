@@ -1,6 +1,6 @@
 // The phase change (a lightning bolt drawn across the screen left to right, then the name pops in with a thick
 // outline, a hard shadow and a violet glow; no band), the same treatment for the other banners (Overload, the win),
-// the skill pop over the avatar, the lance charge line, the edge vignette and the black fade.
+// the skill pop over the avatar, the edge vignette and the black fade.
 import ReactEcs, { UiEntity } from '@dcl/sdk/react-ecs'
 import { Color4 } from '@dcl/sdk/math'
 import { T } from '@shared/spire/tuning'
@@ -74,24 +74,6 @@ export function SkillPop() {
   return (
     <CenterRow top={Math.round(440 - 24 * easeOut(since / T.POP_SECONDS))}>
       <Txt v={p.text} size={size} w={w} h={56} face="archivo" color={POP_COLOR[p.tone]} shadow={4} opacity={clamp01(p.t / 0.25)} />
-    </CenterRow>
-  )
-}
-
-export function LanceBar() {
-  if (run.lanceCharge < 0 || run.flow !== 'fight') return null
-  const k = Math.min(1, run.lanceCharge / T.LANCE_MAX_CHARGE)
-  const w = slabBoxW('thin', 220)
-  return (
-    <CenterRow top={520}>
-      <UiEntity uiTransform={{ width: w, height: slabH('thin') }}>
-        <SlabBox name="thin" w={w} abs={{ top: 0, left: 0 }} />
-        <BarFill bar="thin" fill="fill8" w={w} to={k} color={k >= 1 ? C.white : C.yel} />
-        <UiEntity
-          uiTransform={{ positionType: 'absolute', position: { top: -3, left: Math.round((220 * T.LANCE_MIN_CHARGE) / T.LANCE_MAX_CHARGE) }, width: 3, height: 14 }}
-          uiBackground={{ color: C.white }}
-        />
-      </UiEntity>
     </CenterRow>
   )
 }

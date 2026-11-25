@@ -2,14 +2,17 @@
 // on your chest with a limited turn rate. A pulsing ring under you marks the target. Press F (Grounding Ward;
 // `run.wardLeft > 0`, driven by player.ts exactly as for Tallow's glob) as it reaches you to send it back
 // into the eye (stormHooks.parry), or sidestep. The eye holds still for the wind-up.
-import { Entity, Transform } from '@dcl/sdk/ecs'
+// Looks: each orb is a glow sprite (glow.ts) on a carrier entity that also holds its comet trail (vfx.ts); the
+// target ring is the ring texture laid flat.
+import { engine, Entity, Transform } from '@dcl/sdk/ecs'
 import { orbTrailFor, popFx, setOrbTrail } from './vfx'
-import { clamp, cylinder, dist2d, dist3, hide, norm, paint, playerChest, playerFeet, sphere, v3, V3 } from './lib'
+import { clamp, dist2d, dist3, hide, norm, place, playerChest, playerFeet, v3, V3 } from './lib'
+import { flat, glowPlane, tint } from './glow'
 import { surfaceAt } from './level'
 import { eye, eyePos } from './sentinel'
 import { popSkill, run } from './state'
 import { sfx } from './sfx'
-import { alpha, HUE } from './palette'
+import { HUE } from './palette'
 import { hold, phase, stormHooks, teleT } from './stormkit'
 import { T } from '@shared/spire/tuning'
 
@@ -17,11 +20,12 @@ import { T } from '@shared/spire/tuning'
 const COL = {
   orb: HUE.orb,
   orbBack: HUE.you,
-  target: alpha(HUE.orb, 0.45)
+  target: HUE.orb
 }
 
 type Orb = {
-  e: Entity
+  e: Entity // the carrier: moved and scaled; its children are the glow sprite and the trail
+  glow: Entity
   trail: Entity[] // comet trail emitters, children of e (vfx.ts)
   state: 'off' | 'wait' | 'windup' | 'fly' | 'back'
   t: number
@@ -36,9 +40,14 @@ let targetRing: Entity
 
 export function setupOrb() {
   for (let i = 0; i < 4; i++) {
-    const e = sphere(v3(0, -20, 0), v3(0, 0, 0), COL.orb, { glow: true, intensity: 2.5 })
+    const e = engine.addEntity()
+    place(e, v3(0, -20, 0), v3(0, 0, 0))
+    const glow = glowPlane('glow', COL.orb, { glow: 2.5, billboard: 'all' })
+    const G = T.ORB_GLOW_SIZE
+    Transform.createOrReplace(glow, { parent: e, position: v3(0, 0, 0), scale: v3(G, G, G), rotation: { x: 0, y: 0, z: 0, w: 1 } })
     orbs.push({
       e,
+      glow,
       trail: orbTrailFor(e),
       state: 'off',
       t: 0,
@@ -49,7 +58,7 @@ export function setupOrb() {
       travel: 0
     })
   }
-  targetRing = cylinder(v3(0, -20, 0), v3(0, 0, 0), COL.target, { glow: true, intensity: 0.8 })
+  targetRing = glowPlane('ring', COL.target, { alpha: 0.8, glow: 1.5 })
 }
 
 export const orbBusy = () => orbs.some((o) => o.state !== 'off')
@@ -73,6 +82,7 @@ export function startOrb() {
     if (o.state !== 'off') continue
     o.state = 'wait'
     o.t = 0
+    tint(o.glow, COL.orb, 1, 2.5) // magenta again if it was last parried (gold)
     o.wait = k * T.ORB_STAGGER
     o.windup = k === 0 ? teleT(T.ORB_WINDUP) : T.ORB_FOLLOW_WINDUP
     k++
@@ -115,7 +125,7 @@ export function updateOrb(dt: number, clock: number) {
         o.t = 0
         o.travel = 0
         o.dir = norm(chest.x - o.pos.x, chest.y - o.pos.y, chest.z - o.pos.z)
-        paint(o.e, COL.orb, true, 2.5)
+        tint(o.glow, COL.orb, 1, 2.5)
         setOrbTrail(o.trail, true)
         sfx('glob')
       }
@@ -132,7 +142,7 @@ export function updateOrb(dt: number, clock: number) {
         // PARRY: send it back into the eye.
         o.state = 'back'
         o.t = 0
-        paint(o.e, COL.orbBack, true, 3)
+        tint(o.glow, COL.orbBack, 1, 3)
         setOrbTrail(o.trail, true, HUE.you)
         popFx(o.pos)
         sfx('parry')
@@ -170,10 +180,8 @@ export function updateOrb(dt: number, clock: number) {
   if (targeted) {
     const f = playerFeet()
     const y = surfaceAt(f.x, f.z, f.y + 0.5)
-    const s = 1.6 + 0.25 * Math.sin(clock * 12)
-    const t = Transform.getMutable(targetRing)
-    t.position = v3(f.x, Math.max(y, f.y - 3) + 0.05, f.z)
-    t.scale = v3(s, 0.03, s)
+    const s = 2.1 + 0.3 * Math.sin(clock * 12)
+    flat(targetRing, v3(f.x, Math.max(y, f.y - 3) + 0.05, f.z), 0, s, s)
   } else hide(targetRing)
 }
 

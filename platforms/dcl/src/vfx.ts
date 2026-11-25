@@ -14,6 +14,9 @@
 //   auraHue(stage)             the storm aura's colour per phase
 //   overloadFx(at, floorY)     the Overload flash, shard rain, smoke and floor ring
 //   deathFx(at, floorY)        the multi-stage death, timed to the death clip
+//   gustFx(dir, blowing) / gustFollow(at)   wind streaks around you while a gust warns or blows (null = off)
+//   sweepSparks(i, mid, rot, len) / sweepSparksOff()   sparks shed along Prism Sweep beam i
+// The shaped effects (bolts, beams, rings, the orb) are glow planes: glow.ts.
 import { engine, Entity, Transform } from '@dcl/sdk/ecs'
 import { Color4, Quaternion, Vector3 } from '@dcl/sdk/math'
 import { FX_AURA_OFFSETS, FX_GAME_SET, FxName } from '@shared/spire/fx'
@@ -22,7 +25,7 @@ import { TITAN_GLB } from '@shared/spire/titanglb'
 import { T } from '@shared/spire/tuning'
 import { after, v3, V3 } from './lib'
 import { HUE } from './palette'
-import { decal, emitter, fire, FX_HUE, playDecal, setHue, setPlaying, stopDecal } from './particles'
+import { decal, emitter, fire, FX_HUE, playDecal, setBox, setForce, setHue, setPlaying, setRate, stopDecal } from './particles'
 
 const SET = FX_GAME_SET
 const PARK = v3(0, -20, 0)
@@ -49,6 +52,8 @@ let death: { crackle: Entity; core: Entity; boom: Entity[]; ring: Entity }
 let deathGen = 0
 const runes: Entity[] = []
 const trails: Entity[][] = []
+let gust: Entity
+const sweepFx: Entity[] = []
 
 export function setupVfx() {
   strikes = pool(T.VFX_STRIKES, () => ({ fx: burstAll(['strikeFlare', 'strikeSparks', 'strikeDust']), ring: decal('strikeRing', SET, PARK) }))
@@ -69,6 +74,8 @@ export function setupVfx() {
     boom: burstAll(['deathFlare', 'deathBlast', 'deathSparks']),
     ring: decal('deathRing', SET, PARK)
   }
+  gust = emitter('gustStreaks', SET, PARK, { playing: false })
+  for (let i = 0; i < 2; i++) sweepFx.push(emitter('sweepSparks', SET, PARK, { playing: false }))
 }
 
 /** Back to a fresh fight: loops off, the aura on and calm, any death sequence cancelled. */
@@ -81,6 +88,8 @@ export function resetVfx() {
   auraHue(0)
   for (const r of runes) stopDecal(r)
   for (const t of trails) t.forEach((e) => setPlaying(e, false))
+  gustFx(null)
+  sweepSparksOff()
 }
 
 // ---- Lightning ---------------------------------------------------------------------------------------------------
@@ -198,4 +207,45 @@ export function deathFx(at: V3, floorY: number) {
     death.boom.forEach((e) => fire(e, at))
     playDecal(death.ring, v3(at.x, floorY, at.z))
   })
+}
+
+// ---- Gusts and the Prism Sweep -----------------------------------------------------------------------------------
+
+/** Wind streaks blown along `dir` (unit, horizontal): sparse while the gust warns, dense while it blows. null = off. */
+export function gustFx(dir: { x: number; z: number } | null, blowing = false) {
+  if (!gust) return
+  if (!dir) return setPlaying(gust, false)
+  const F = T.GUST_STREAK_FORCE
+  setForce(gust, v3(dir.x * F, 0, dir.z * F))
+  setRate(gust, T.GUST_STREAK_RATE[blowing ? 1 : 0])
+  setPlaying(gust, true)
+}
+
+/** Keeps the streak box on you, a little upwind so the streaks cross where you stand. */
+export function gustFollow(at: V3, dir: { x: number; z: number }) {
+  if (gust) Transform.getMutable(gust).position = Vector3.create(at.x - dir.x * 5, at.y + 2, at.z - dir.z * 5)
+}
+
+/** Sparks along sweep beam `i`: a box `len` long down the beam, at its middle, turned with it. */
+export function sweepSparks(i: number, mid: V3, rotation: Quaternion, len: number) {
+  const e = sweepFx[i]
+  if (!e) return
+  const t = Transform.getMutable(e)
+  t.position = Vector3.create(mid.x, mid.y, mid.z)
+  t.rotation = rotation
+  setBox(e, v3(0.4, 0.4, len))
+  setPlaying(e, true)
+}
+
+/** Moves the spark box with the beam (no shape rewrite). */
+export function moveSweepSparks(i: number, mid: V3, rotation: Quaternion) {
+  const e = sweepFx[i]
+  if (!e) return
+  const t = Transform.getMutable(e)
+  t.position = Vector3.create(mid.x, mid.y, mid.z)
+  t.rotation = rotation
+}
+
+export function sweepSparksOff() {
+  for (const e of sweepFx) setPlaying(e, false)
 }

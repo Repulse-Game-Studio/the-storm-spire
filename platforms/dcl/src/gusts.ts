@@ -1,14 +1,15 @@
 // Storm gusts (ported from stormglass-sentinel/src/hazards.ts): every phase.gustEvery seconds (± jitter) a
-// telegraphed sideways wind: a HUD line with the bearing it comes from, wind streaks, then
+// telegraphed sideways wind: a HUD line with the bearing it comes from, wind streaks (vfx.ts gustFx), then
 // Physics.applyForceToPlayerForDuration × tuning.push. Can push you off a narrow bridge, or carry a glide.
 // Gusts are a timer, not a bag move, so attackBusy() ignores them. None during an Overload or a Skyfall, and none
 // start before you reach the fight tier.
 import { engine, Entity, Physics } from '@dcl/sdk/ecs'
 import { place, playerFeet, rand, tuning, v3 } from './lib'
+import { gustFollow, gustFx } from './vfx'
 import { eye } from './sentinel'
 import { run, say, warnFor, warning } from './state'
 import { sfx } from './sfx'
-import { casting, phase, streakFx } from './stormkit'
+import { casting, phase } from './stormkit'
 import { gustBearing } from '@shared/spire/stormrules'
 import { T } from '@shared/spire/tuning'
 
@@ -18,8 +19,7 @@ const gust = {
   dir: { x: 1, z: 0 },
   from: 'W',
   clock: -1, // seconds until the next gust warning (-1 = not scheduled for this phase yet)
-  stage: -1,
-  streakT: 0
+  stage: -1
 }
 let src: Entity
 
@@ -36,6 +36,7 @@ export function resetGusts() {
   gust.t = 0
   gust.clock = -1
   gust.stage = -1
+  gustFx(null)
 }
 
 /** Debug: start a gust now (if none is running). */
@@ -49,7 +50,7 @@ function startGust() {
   gust.t = 0
   gust.dir = { x: b.x, z: b.z }
   gust.from = b.from
-  gust.streakT = 0
+  gustFx(gust.dir, false)
   sfx('gust')
   const text = `GUST from the ${b.from}`
   // Don't stomp on the cast bar or another countdown line: fall back to the status line.
@@ -80,23 +81,16 @@ export function updateGusts(dt: number, skyfall: boolean, ready: boolean) {
   if (gust.state === 'idle') return
 
   gust.t += dt
-  gust.streakT -= dt
-  // Streaks show the direction: sparse while warning, dense while blowing; most of them around you.
-  if (gust.streakT <= 0) {
-    gust.streakT = gust.state === 'warn' ? 0.22 : 0.07
-    const f = playerFeet()
-    const near = Math.random() < 0.7
-    const from = near
-      ? v3(f.x - gust.dir.x * 6 + rand(-5, 5), f.y + rand(0, 4), f.z - gust.dir.z * 6 + rand(-5, 5))
-      : v3(rand(4, 60), f.y + rand(-2, 8), rand(4, 60))
-    streakFx(from, gust.dir, 10, 0.5)
-  }
+  // Streaks show the direction around you: sparse while warning, dense while blowing.
+  gustFollow(playerFeet(), gust.dir)
   if (gust.state === 'warn' && gust.t >= T.GUST_WARN) {
     gust.state = 'blow'
     gust.t = 0
+    gustFx(gust.dir, true)
     Physics.applyForceToPlayerForDuration(src, T.GUST_SECONDS, v3(gust.dir.x, 0, gust.dir.z), T.GUST_FORCE * tuning.push)
   } else if (gust.state === 'blow' && gust.t >= T.GUST_SECONDS) {
     gust.state = 'idle'
     Physics.removeForceFromPlayer(src)
+    gustFx(null)
   }
 }

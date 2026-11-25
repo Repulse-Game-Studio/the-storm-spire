@@ -37,8 +37,8 @@ test('everything fits the 96 m scene and under 81 m', (t) => {
       assert.ok(p.y < 81)
     }
   }
-  // The eye over the Crown, the Dawnbreak sun above it and the Skyfall sky plate all stay under the 81 m ceiling.
-  assert.ok(TIER_Y[3] + T.EYE_ABOVE + T.EYE_RADIUS + T.SUNFLARE_FROM < 81)
+  // The eye over the Crown and the Skyfall sky plate both stay under the 81 m ceiling.
+  assert.ok(TIER_Y[3] + T.EYE_ABOVE + T.EYE_RADIUS < 81)
   assert.ok(T.SKYFALL_SKY_Y < 81)
 })
 
