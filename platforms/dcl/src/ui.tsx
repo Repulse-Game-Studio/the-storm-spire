@@ -5,7 +5,7 @@
 import ReactEcs, { ReactEcsRenderer, UiEntity } from '@dcl/sdk/react-ecs'
 import { run } from './state'
 import { BossHud, CastSlot, tickCastSlot } from './hud/boss'
-import { Fade, Flash, LanceBar, PhaseChange, SkillPop, Vignette } from './hud/banner'
+import { Fade, Flash, PhaseChange, SkillPop, Vignette } from './hud/banner'
 import { Debug } from './hud/debug'
 import { LevelUp } from './hud/levelup'
 import { BottomHud, tickPlayerHud } from './hud/player'
@@ -20,7 +20,6 @@ function Root() {
       <Lobby />
       <CastSlot />
       <SkillPop />
-      <LanceBar />
       <BottomHud />
       <LevelUp />
       <PhaseChange />

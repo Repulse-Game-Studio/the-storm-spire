@@ -71,7 +71,6 @@ export function beginCast(move: StormAttack[], clapPattern?: ClapPattern): boole
   const tele = kinds.map(teleFor)
   const plan = castPlan(kinds.map((k) => T.CAST_SECONDS[k]), tele, P.chargeMul, T.TELEGRAPH_MIN)
   const ctx = {
-    ward: run.level >= T.ABILITIES.ward.unlock,
     clap,
     bolts: 1 + P.forks,
     orbs: Math.max(1, P.orbs),

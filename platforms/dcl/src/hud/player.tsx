@@ -1,10 +1,10 @@
 // Bottom of the screen: the player block (bottom left: yellow level block, the big HP number, the HP bar, the XP
-// line) and the kit (bottom right: the wisp's round badge, then one violet square per unlocked ability with its key
+// line) and the kit (bottom right: the wisp's round badge, then one violet square per ability with its key
 // or cooldown under it).
 import ReactEcs, { UiEntity } from '@dcl/sdk/react-ecs'
 import { CHIPS } from '@shared/spire/onboarding'
 import { AbilityId, T } from '@shared/spire/tuning'
-import { cdTotal, unlocked, wispDpsNow } from '../progression'
+import { cdTotal, wispDpsNow } from '../progression'
 import { hud, maxLevel, run, screen, xpToNext } from '../state'
 import { BarFill, Box, Glyph, Img, KeyCap, SlabBox, slabBoxW, slabH, textW, Txt } from './parts'
 import { BADGE, SLABS } from './shapes'
@@ -103,11 +103,7 @@ function Slot(props: { key?: string; id: AbilityId }) {
   const cd = run.cooldowns[id]
   const total = cdTotal(id)
   const cooling = cd > 0
-  const charging = id === 'lance' && run.lanceCharge >= 0
-  const active = charging || (id === 'ward' && run.wardLeft > 0)
-  const fresh = screen.newT > 0 && screen.newAbility === id
-  const since = fresh ? T.NEW_ABILITY_SECONDS - screen.newT : 9
-  const enter = easeOut(since / 0.25)
+  const active = id === 'ward' && run.wardLeft > 0
   const flash = (hud.slotFlash[id] ?? 0) > 0
   const ready = !cooling
   let glyph = C.white
@@ -116,13 +112,12 @@ function Slot(props: { key?: string; id: AbilityId }) {
   else if (ready) glyph = C.yel
   // The state stripe: yellow ready, cyan filling while cooling, grey otherwise.
   let stripe = { f: 1, color: C.slotOff }
-  if (charging) stripe = { f: clamp01(run.lanceCharge / T.LANCE_MAX_CHARGE), color: C.yel }
-  else if (cooling) stripe = { f: total > 0 ? clamp01(1 - cd / total) : 1, color: C.cyan }
-  else if (ready) stripe = { f: 1, color: fresh || active ? mix(C.yel, C.white, wave()) : C.yel }
+  if (cooling) stripe = { f: total > 0 ? clamp01(1 - cd / total) : 1, color: C.cyan }
+  else if (ready) stripe = { f: 1, color: active ? mix(C.yel, C.white, wave()) : C.yel }
   const key = cooling ? (cd >= 1 ? `${Math.ceil(cd)}` : cd.toFixed(1)) : A.key
   const inner = SQ - 6
   return (
-    <UiEntity uiTransform={{ flexDirection: 'column', alignItems: 'center', flexShrink: 0, margin: { left: 14, bottom: Math.round(-24 * (1 - enter)) }, opacity: enter }}>
+    <UiEntity uiTransform={{ flexDirection: 'column', alignItems: 'center', flexShrink: 0, margin: { left: 14 } }}>
       <Box w={SQ} h={SQ} fill={C.violet} rim={flash ? C.white : C.rim}>
         <Glyph id={id} size={44} color={glyph} />
         <UiEntity uiTransform={{ positionType: 'absolute', position: { bottom: 0, left: 0 }, width: inner, height: 8 }} uiBackground={{ color: C.slotOff }}>
@@ -136,7 +131,7 @@ function Slot(props: { key?: string; id: AbilityId }) {
 }
 
 function Kit() {
-  const ids = T.ABILITY_ORDER.filter((id) => unlocked(id))
+  const ids = T.ABILITY_ORDER
   return (
     <UiEntity uiTransform={{ positionType: 'absolute', position: { right: 56, bottom: 40 }, flexDirection: 'row', alignItems: 'flex-end' }}>
       <WispBadge />

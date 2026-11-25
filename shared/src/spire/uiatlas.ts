@@ -9,9 +9,9 @@ export const ICON_CELL: Record<string, [number, number]> = {
   // Row 0: abilities (and the passive wisp)
   wisp: [0, 0],
   ward: [1, 0],
-  lance: [2, 0],
+  lance: [2, 0], // unused (the Beacon Lance was removed); the cell is still in glyphs.png
   dash: [3, 0],
-  sunflare: [4, 0],
+  sunflare: [4, 0], // unused (Dawnbreak was removed)
   tonic: [5, 0],
   // Rows 1 and 2: talents
   wisphaste: [0, 1],

@@ -1,5 +1,5 @@
 // Onboarding and HUD text for The Storm Spire: every player-facing string and the pure rules that pick them: the
-// lobby title, the urgent status line, the first-time "how to answer" lines, the cast slab, unlock lines, skill pops,
+// lobby title, the urgent status line, the first-time "how to answer" lines, the cast slab, skill pops,
 // the level-up cards, the phase change and the end screen. No runtime imports: `node --test` loads it directly
 // (test/onboarding.test.ts). The HUD (platforms/dcl/src/hud/) renders what it returns. The HUD draws most text in
 // capitals (the mock's text-transform), so those strings are written in capitals here.
@@ -66,7 +66,6 @@ export const warnSub = (kind: WarnKind, short: string, seen: ReadonlySet<string>
 export type CastKind = 'bolts' | 'orb' | 'clap' | 'sweep' | 'shards' | 'skyfall'
 export type ClapKind = 'single' | 'double' | 'cascade' | 'tall'
 export type CastCtx = {
-  ward: boolean // Grounding Ward unlocked (the orb line says "press F")
   clap: ClapKind // the pattern this clap will use
   bolts: number // bolts in the volley (1 + forks)
   orbs: number
@@ -79,7 +78,7 @@ export function castLine(kind: CastKind, c: CastCtx): CastLine {
   if (kind === 'bolts') return { name: c.bolts > 1 ? `LIGHTNING x${c.bolts}` : 'LIGHTNING', todo: 'STEP OFF THE RED DISC' }
   if (kind === 'orb') {
     const name = c.orbs > 1 ? `STORM ORBS x${c.orbs}` : 'STORM ORB'
-    return c.ward ? { name, key: 'F', todo: 'PARRY OR SIDESTEP' } : { name, todo: 'RUN SIDEWAYS' }
+    return { name, key: 'F', todo: 'PARRY OR SIDESTEP' }
   }
   if (kind === 'clap') {
     if (c.clap === 'tall') return { name: 'TALL THUNDERCLAP', todo: 'DOUBLE JUMP THE VIOLET RING' }
@@ -92,15 +91,6 @@ export function castLine(kind: CastKind, c: CastCtx): CastLine {
   return { name: 'SKYFALL', todo: 'STEP OUT OF THE RED CIRCLES' }
 }
 
-// ---------------- Ability unlocks ----------------
-
-/** The status line when an ability unlocks (keys match tuning AbilityId). Its slot appears at the same moment. */
-export const UNLOCK_LINE: Record<string, string> = {
-  ward: 'Grounding Ward: press F as an orb reaches you',
-  lance: 'Beacon Lance: hold 1, release it at the eye',
-  dash: 'Gale Dash: press 2 to dash where you look',
-  sunflare: 'Dawnbreak: press 3 to drop a sun on the eye'
-}
 /** The status lines for the tier potions (potions.ts). */
 export const POTION = {
   drunk: (pct: number) => `Potion: +${pct} % HP`,
@@ -165,7 +155,7 @@ export const END = {
     wisp: 'Wisp hits',
     crits: 'Crits / weak spots',
     skill: 'Dodges / parries / stomps',
-    spells: 'Lances (hits) / dashes / suns',
+    spells: 'Gale Dashes',
     shards: 'Shardlings shattered',
     jumps: 'Sweeps / rings jumped',
     skyfalls: 'Skyfalls dodged / wash-backs',

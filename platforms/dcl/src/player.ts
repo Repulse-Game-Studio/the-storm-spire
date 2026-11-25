@@ -1,5 +1,5 @@
-// The player's side of the fight (the Beacon-keeper): input (free keys only), aim (Lance and Dash), the four
-// abilities, the pooled Sunspark projectiles the wisps fire (fireSunspark, called only by companion.ts: you can't
+// The player's side of the fight (the Beacon-keeper): input (free keys only), aim (Dash), the two
+// abilities (Grounding Ward and Gale Dash, both from the start), the pooled Sunspark projectiles the wisps fire (fireSunspark, called only by companion.ts: you can't
 // shoot), damage taken (i-frames, ward block, Second Wind), healing and the rune stomp check.
 // The Sentinel is hit as a sphere (EYE_RADIUS × eye.scale, just behind its chest core at eyePos); the core
 // (sentinelHit 'core') is the weak spot.
@@ -7,16 +7,14 @@
 // Free inputs (Decentraland reserves WASD, Shift, Space and right mouse). LMB is unbound.
 //   E    IA_PRIMARY   Talent tray: tap = next card, hold = take it. End screen: Retry
 //   F    IA_SECONDARY Grounding Ward (parry). End screen: Back to start
-//   1    IA_ACTION_3  Beacon Lance (hold to charge, release)
-//   2    IA_ACTION_4  Gale Dash
-//   3    IA_ACTION_5  Dawnbreak
-// Healing: the potions on the tiers (potions.ts), drunk by walking over them. Key 4 is unbound.
+//   1    IA_ACTION_3  Gale Dash
+// Healing: the potions on the tiers (potions.ts), drunk by walking over them. Keys 2-4 are unbound.
 import { engine, Entity, InputAction, inputSystem, Physics, PointerEventType, Transform } from '@dcl/sdk/ecs'
 import { Color4, Quaternion, Vector3 } from '@dcl/sdk/math'
 import { addHooks, aliveShards, damageShard, shardCenter, Shardling, shardlings } from './adds'
-import { climb, climbHooks } from './climb'
-import { emberBurst, glintBurst, pulse, rise, shardBurst } from './fx'
-import { BLOCKERS, TIER_Y } from '@shared/spire/layout'
+import { climbHooks } from './climb'
+import { emberBurst, glintBurst, pulse, rise } from './fx'
+import { BLOCKERS } from '@shared/spire/layout'
 import { clearRune, Rune, runes, solidAt, surfaceAt } from './level'
 import { segmentBlocked } from '@shared/spire/rules'
 import { eye, eyePos, sentinelHit } from './sentinel'
@@ -30,7 +28,6 @@ import {
   pickTalent,
   rollCrit,
   stompMul,
-  unlocked,
   wardWindow
 } from './progression'
 import { flash, hud, hurtFeed, healFeed, popSkill, run, say } from './state'
@@ -40,9 +37,6 @@ import { AbilityId, T } from '@shared/spire/tuning'
 const COL = {
   spark: rgb(1, 0.85, 0.3),
   ward: rgb(1, 0.82, 0.35, 0.28), // gold: yours (palette.ts)
-  lance: rgb(1, 0.6, 0.2),
-  orb: rgb(1, 0.8, 0.35),
-  sun: rgb(1, 0.95, 0.6)
 }
 
 /** Hooks into fight.ts (set at startup). */
@@ -88,42 +82,12 @@ export function getAim(): Aim {
   return { origin, dir }
 }
 
-const angleBetween = (a: V3, b: V3) => (Math.acos(clamp(a.x * b.x + a.y * b.y + a.z * b.z, -1, 1)) * 180) / Math.PI
-
-/**
- * Point inside the eye closest to the aim ray (kept within 0.9 × its radius). Aim at the middle and the shot
- * homes into the pupil (it always faces you: a weak-spot crit); aim at the rim and it lands on the glass.
- */
-function bossAimPoint(aim: Aim): V3 {
-  const C = eyePos()
-  const R = T.EYE_RADIUS * eye.scale * 0.9
-  const s = Math.max(0, (C.x - aim.origin.x) * aim.dir.x + (C.y - aim.origin.y) * aim.dir.y + (C.z - aim.origin.z) * aim.dir.z)
-  const p = v3(aim.origin.x + aim.dir.x * s, aim.origin.y + aim.dir.y * s, aim.origin.z + aim.dir.z * s)
-  const d = dist3(p, C)
-  if (d <= R) return p
-  const k = R / d
-  return v3(C.x + (p.x - C.x) * k, C.y + (p.y - C.y) * k, C.z + (p.z - C.z) * k)
-}
-
-/** Beacon Lance aim assist: the eye, if it's within AIM_ASSIST_DEG of the crosshair (measured to its sphere's edge). */
-function lanceTarget(aim: Aim): V3 | null {
-  if (eye.dead) return null
-  const C = eyePos()
-  const to = norm(C.x - aim.origin.x, C.y - aim.origin.y, C.z - aim.origin.z)
-  const slack = (Math.atan2(T.EYE_RADIUS * eye.scale, dist3(C, aim.origin)) * 180) / Math.PI
-  return Math.max(0, angleBetween(aim.dir, to) - slack) < T.AIM_ASSIST_DEG ? bossAimPoint(aim) : null
-}
-
 // ---------------- Projectiles ----------------
 
 type Bolt = { e: Entity; active: boolean; pos: V3; dir: V3; travel: number; dmg: number; target: Target; pierce: boolean; pierced: Shardling[] }
 const bolts: Bolt[] = []
 
 let wardFx: Entity
-let orb: Entity
-let lanceBeam: Entity
-let sunOrb: Entity
-const sun = { t: -1 }
 
 export function setupPlayer() {
   for (let i = 0; i < 18; i++) {
@@ -140,9 +104,6 @@ export function setupPlayer() {
     })
   }
   wardFx = sphere(v3(0, -20, 0), v3(0, 0, 0), COL.ward, { glow: true, intensity: 1 })
-  orb = box(v3(0, -20, 0), v3(0, 0, 0), COL.orb, { glow: true, intensity: 3 })
-  lanceBeam = box(v3(0, -20, 0), v3(0, 0, 0), COL.lance, { glow: true, intensity: 3 })
-  sunOrb = sphere(v3(0, -20, 0), v3(0, 0, 0), COL.sun, { glow: true, intensity: 3 })
 
   addHooks.hurt = (amount, from, knock, reason) => hurtPlayer(amount, from, knock, reason)
   stormHooks.hurt = (amount, from, knock, reason, dot) => hurtPlayer(amount, from, knock, reason, dot)
@@ -156,10 +117,6 @@ export function resetPlayer() {
     hide(b.e)
   }
   hide(wardFx)
-  hide(orb)
-  hide(lanceBeam)
-  hide(sunOrb)
-  sun.t = -1
   air.peak = 0
   air.grounded = true
 }
@@ -277,7 +234,7 @@ function yawDir(d: V3, deg: number): V3 {
 
 // ---------------- Abilities ----------------
 
-const ready = (id: AbilityId) => unlocked(id) && run.cooldowns[id] <= 0
+const ready = (id: AbilityId) => run.cooldowns[id] <= 0
 function spend(id: AbilityId) {
   run.cooldowns[id] = run.noCooldowns ? 0 : cdTotal(id)
 }
@@ -309,72 +266,6 @@ function onParry() {
   grantXp(T.PARRY_XP, playerChest())
 }
 
-function startLance() {
-  run.lanceCharge = 0
-  sfx('charge')
-}
-
-function releaseLance() {
-  const held = run.lanceCharge
-  run.lanceCharge = -1
-  hide(orb)
-  if (held < T.LANCE_MIN_CHARGE) {
-    say('Beacon Lance fizzled: hold 1 a little longer.')
-    return
-  }
-  const k = clamp((held - T.LANCE_MIN_CHARGE) / (T.LANCE_MAX_CHARGE - T.LANCE_MIN_CHARGE), 0, 1)
-  const dmg = (T.LANCE_DAMAGE[0] + (T.LANCE_DAMAGE[1] - T.LANCE_DAMAGE[0]) * k) * dmgMul()
-  const aim = getAim()
-  const target = lanceTarget(aim)
-  let dir = aim.dir
-  if (target) dir = norm(target.x - aim.origin.x, target.y - aim.origin.y, target.z - aim.origin.z)
-  // March along the ray: pierce Shardlings, stop at a shelter, the eye, or inside a pad's slab.
-  let end = v3(aim.origin.x + dir.x * T.LANCE_RANGE, aim.origin.y + dir.y * T.LANCE_RANGE, aim.origin.z + dir.z * T.LANCE_RANGE)
-  const hitShards = new Set<Shardling>()
-  let prev = v3(aim.origin.x, aim.origin.y, aim.origin.z)
-  for (let s = 0; s <= T.LANCE_RANGE; s += 0.5) {
-    const p = v3(aim.origin.x + dir.x * s, aim.origin.y + dir.y * s, aim.origin.z + dir.z * s)
-    if (segmentBlocked(prev, p, BLOCKERS)) {
-      end = p
-      break
-    }
-    for (const w of aliveShards()) if (!hitShards.has(w) && dist3(p, shardCenter(w)) <= T.LANCE_WIDTH) hitShards.add(w)
-    const hit = sentinelHit(prev, p)
-    prev = p
-    if (hit !== 'none') {
-      end = p
-      const weak = hit === 'core'
-      const crit = weak || rollCrit()
-      if (crit) run.stats.crits++
-      if (weak) run.stats.weakSpots++
-      run.stats.lanceHits++
-      playerHooks.damageBoss(dmg * (crit ? T.CRIT_MUL : 1), 'lance', p, crit, weak)
-      break
-    }
-    if (solidAt(p)) {
-      end = p
-      break
-    }
-  }
-  for (const w of hitShards) {
-    const crit = rollCrit()
-    damageShard(w, dmg * 0.6 * (crit ? T.CRIT_MUL : 1), crit)
-  }
-  // Beam visual.
-  const len = dist3(aim.origin, end)
-  const th = 0.18 + 0.4 * k
-  const t = Transform.getMutable(lanceBeam)
-  t.position = v3((aim.origin.x + end.x) / 2, (aim.origin.y + end.y) / 2, (aim.origin.z + end.z) / 2)
-  t.rotation = lookAt(aim.origin, end)
-  t.scale = v3(th, th, len)
-  lanceT = 0.3
-  emberBurst(end, 8, 2.5)
-  sfx('lance')
-  run.stats.lances++
-  spend('lance')
-}
-let lanceT = 0
-
 function castDash() {
   const aim = getAim()
   const h = Math.hypot(aim.dir.x, aim.dir.z) || 1
@@ -386,33 +277,6 @@ function castDash() {
   sfx('dash')
   run.stats.dashes++
   spend('dash')
-}
-
-function castSunflare() {
-  sun.t = 0
-  sfx('sunflare')
-  run.stats.sunflares++
-  spend('sunflare')
-}
-
-function updateSun(dt: number) {
-  if (sun.t < 0) return
-  sun.t += dt
-  const k = Math.min(1, sun.t / T.SUNFLARE_WINDUP)
-  const top = eyePos() // the sun falls on the eye (it holds its place while the sun falls, so it lands where it is)
-  const s = 1 + 3 * (1 - k)
-  const t = Transform.getMutable(sunOrb)
-  t.position = v3(top.x, top.y + T.SUNFLARE_FROM * (1 - k * k), top.z)
-  t.scale = v3(s, s, s)
-  if (sun.t >= T.SUNFLARE_WINDUP) {
-    sun.t = -1
-    hide(sunOrb)
-    pulse(v3(top.x, TIER_Y[climb.fightTier] + 0.1, top.z), 30, 0.6, 'sun')
-    shardBurst(top, 14, 7)
-    emberBurst(top, 12, 6)
-    playerHooks.damageBoss(T.SUNFLARE_DAMAGE * dmgMul(), 'sunflare', top, true, false)
-    for (const w of aliveShards()) damageShard(w, T.SUNFLARE_ADD_DAMAGE * dmgMul(), false)
-  }
 }
 
 export function heal(amount: number, show: boolean) {
@@ -567,10 +431,6 @@ export function updatePlayer(dt: number, fdt: number) {
   for (const id of T.ABILITY_ORDER) if (run.cooldowns[id] > 0) run.cooldowns[id] = Math.max(0, run.cooldowns[id] - fdt)
   if (run.iframes > 0) run.iframes = Math.max(0, run.iframes - fdt)
   if (run.wardLeft > 0) run.wardLeft = Math.max(0, run.wardLeft - fdt)
-  if (lanceT > 0) {
-    lanceT -= dt
-    if (lanceT <= 0) hide(lanceBeam)
-  }
 
   // Ward bubble follows you.
   const chest = playerChest()
@@ -582,60 +442,27 @@ export function updatePlayer(dt: number, fdt: number) {
   } else hide(wardFx)
 
   updateBolts(fdt)
-  updateSun(fdt)
   updateStomp()
 
   // You can't shoot: Sunspark is the wisps' (companion.ts). Every ability needs a running fight.
-  const act = playerHooks.canAct()
-  if (!act) {
-    if (run.lanceCharge >= 0) {
-      run.lanceCharge = -1
-      hide(orb)
-    }
-    return
-  }
+  if (!playerHooks.canAct()) return
   // Every key press flashes its slot, even on cooldown, so each press is answered.
   for (const [a, id] of KEYS) if (pressed(a)) hud.slotFlash[id] = 0.1
   if (inputSystem.isTriggered(InputAction.IA_SECONDARY, PointerEventType.PET_DOWN)) {
     if (ready('ward')) castWard()
-    else lockedOrCooling('ward')
+    else cooling('ward')
   }
-  // Beacon Lance: hold 1, release to fire.
   if (inputSystem.isTriggered(InputAction.IA_ACTION_3, PointerEventType.PET_DOWN)) {
-    if (ready('lance') && run.lanceCharge < 0) startLance()
-    else if (run.lanceCharge < 0) lockedOrCooling('lance')
-  }
-  if (run.lanceCharge >= 0) {
-    run.lanceCharge += fdt
-    const k = Math.min(1, run.lanceCharge / T.LANCE_MAX_CHARGE)
-    const aim = getAim()
-    const s = 0.15 + 0.45 * k
-    const t = Transform.getMutable(orb)
-    t.position = v3(aim.origin.x + aim.dir.x * 0.4, aim.origin.y + aim.dir.y * 0.4, aim.origin.z + aim.dir.z * 0.4)
-    t.scale = v3(s, s, s)
-    t.rotation = Quaternion.fromEulerDegrees(run.lanceCharge * 300, run.lanceCharge * 200, 0)
-    const released = inputSystem.isTriggered(InputAction.IA_ACTION_3, PointerEventType.PET_UP) || !inputSystem.isPressed(InputAction.IA_ACTION_3)
-    if (released || run.lanceCharge >= T.LANCE_AUTO_RELEASE) releaseLance()
-  }
-  if (inputSystem.isTriggered(InputAction.IA_ACTION_4, PointerEventType.PET_DOWN)) {
     if (ready('dash')) castDash()
-    else lockedOrCooling('dash')
-  }
-  if (inputSystem.isTriggered(InputAction.IA_ACTION_5, PointerEventType.PET_DOWN)) {
-    if (ready('sunflare')) castSunflare()
-    else lockedOrCooling('sunflare')
+    else cooling('dash')
   }
 }
 
 const KEYS: [InputAction, AbilityId][] = [
   [InputAction.IA_SECONDARY, 'ward'],
-  [InputAction.IA_ACTION_3, 'lance'],
-  [InputAction.IA_ACTION_4, 'dash'],
-  [InputAction.IA_ACTION_5, 'sunflare']
+  [InputAction.IA_ACTION_3, 'dash']
 ]
 
-function lockedOrCooling(id: AbilityId) {
-  const A = T.ABILITIES[id]
-  if (!unlocked(id)) say(`${A.name} unlocks at level ${A.unlock}.`, 1.6)
-  else say(`${A.name} is cooling down (${run.cooldowns[id].toFixed(1)} s).`, 1.2)
+function cooling(id: AbilityId) {
+  say(`${T.ABILITIES[id].name} is cooling down (${run.cooldowns[id].toFixed(1)} s).`, 1.2)
 }

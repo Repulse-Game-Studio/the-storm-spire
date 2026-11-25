@@ -7,6 +7,7 @@
 //                            PS_STOPPED now and PS_PLAYING on the next tick (two writes in one tick collapse).
 // - setPlaying(e, on)        starts or stops a looping emitter.
 // - setHue(e, hue)           re-tints an emitter (e.g. the core charge in the attack's colour).
+// - setRate / setForce / setBox   change a looping emitter's rate, push or box size while it runs (gusts, sweep).
 // - decal(name, set, pos)    a flat textured disc on the floor; playDecal() grows/fades it once, stopDecal() hides it.
 import {
   engine,
@@ -44,7 +45,7 @@ export const FX_HUE: Record<FxHue, Color4> = {
   smoke: Color4.create(0.5, 0.55, 0.65, 1) // grey-blue dust
 }
 
-const texPath = (set: FxSet, name: keyof typeof FX_TEXTURES) => ASSET_ROOT + Assets.fx(set, name)
+export const texPath = (set: FxSet, name: keyof typeof FX_TEXTURES) => ASSET_ROOT + Assets.fx(set, name)
 const mix = (a: number, b: number, t: number) => a + (b - a) * t
 
 function shapeOf(s: FxShape | undefined): PBParticleSystem['shape'] {
@@ -149,6 +150,21 @@ export function setHue(e: Entity, hue: Color4) {
   const ps = ParticleSystem.getMutable(e)
   ps.initialColor = c.initialColor
   ps.colorOverTime = c.colorOverTime
+}
+
+/** A looping emitter's spawn rate (particles per second). */
+export function setRate(e: Entity, rate: number) {
+  ParticleSystem.getMutable(e).rate = rate
+}
+
+/** The constant force (world space, m/s²) on every particle of an emitter. */
+export function setForce(e: Entity, f: V3) {
+  ParticleSystem.getMutable(e).additionalForce = Vector3.create(f.x, f.y, f.z)
+}
+
+/** Resize a box-shaped emitter (local space: it turns with the entity). */
+export function setBox(e: Entity, size: V3) {
+  ParticleSystem.getMutable(e).shape = ParticleSystem.Shape.Box({ size: Vector3.create(size.x, size.y, size.z) })
 }
 
 // ---- Floor decals ------------------------------------------------------------------------------------------------

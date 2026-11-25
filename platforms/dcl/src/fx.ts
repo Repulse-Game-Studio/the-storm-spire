@@ -12,8 +12,7 @@ export const FX_COLORS = {
   shard: rgb(1, 0.82, 0.35),
   heal: rgb(0.35, 1, 0.5),
   glint: rgb(0.92, 0.95, 1), // sparkles: silver-white, so they never read as a clap ring
-  pulseFire: rgb(1, 0.55, 0.15, 0.4),
-  pulseSun: rgb(1, 0.95, 0.6, 0.45)
+  pulseFire: rgb(1, 0.55, 0.15, 0.4)
 }
 
 type Pool = { list: Entity[]; gen: number[]; next: number }
@@ -45,7 +44,6 @@ let shards: Pool
 let heal: Pool
 let glint: Pool
 let pulses: Pool
-let pulseSun: Pool
 let jitter = 0
 
 export function setupFx() {
@@ -54,19 +52,18 @@ export function setupFx() {
   shards = makePool(T.FX_SHARDS, FX_COLORS.shard)
   heal = makePool(10, FX_COLORS.heal)
   glint = makePool(10, FX_COLORS.glint)
-  // Flat translucent discs that grow (Dawnbreak, Thunderstep, Shardling bursts).
+  // Flat translucent discs that grow (Thunderstep, Shardling bursts).
   const discs = (n: number, c: Color4): Pool => {
     const list: Entity[] = []
     for (let i = 0; i < n; i++) list.push(cylinder(v3(0, -20, 0), v3(0, 0, 0), c, { glow: true, intensity: 1.2 }))
     return { list, gen: list.map(() => 0), next: 0 }
   }
   pulses = discs(4, FX_COLORS.pulseFire)
-  pulseSun = discs(2, FX_COLORS.pulseSun)
 }
 
 /** Hide every pooled effect (restart). */
 export function resetFx() {
-  for (const p of [embers, glass, shards, heal, glint, pulses, pulseSun]) {
+  for (const p of [embers, glass, shards, heal, glint, pulses]) {
     p.list.forEach((e, i) => {
       p.gen[i]++
       Tween.deleteFrom(e)
@@ -116,9 +113,8 @@ export function rise(at: V3, kind: 'heal' | 'shard', count = 8, height = 3) {
 }
 
 /** A flat disc that grows from `from` to `to` metres across (cosmetic). */
-export function pulse(at: V3, to: number, seconds: number, kind: 'fire' | 'sun' = 'fire') {
-  const p = kind === 'sun' ? pulseSun : pulses
-  const { e, gen, i } = take(p)
+export function pulse(at: V3, to: number, seconds: number) {
+  const { e, gen, i } = take(pulses)
   jitter = (jitter + 0.0007) % 0.01
   const t = Transform.getMutable(e)
   t.position = v3(at.x, at.y, at.z)
@@ -126,5 +122,5 @@ export function pulse(at: V3, to: number, seconds: number, kind: 'fire' | 'sun' 
   const a = v3(0.3 + jitter, 0.08, 0.3)
   t.scale = a
   Tween.setScale(e, a, v3(to, 0.08, to), seconds * 1000, EasingFunction.EF_EASEOUTQUAD)
-  release(p, i, gen, seconds)
+  release(pulses, i, gen, seconds)
 }

@@ -3,7 +3,7 @@
 //
 //   red      LIGHTNING: the strike discs and the aim beam (step off the disc)
 //   orange   PRISM SWEEP: the sweeping beam (jump it, or hide). It flashes white before it reverses
-//   gold     YOU: your wisp, its sparks, the Lance, the Ward, a parried orb, the gate and signs. Also the RUNES (stomp them)
+//   gold     YOU: your wisp, its sparks, the Ward, a parried orb, the gate and signs. Also the RUNES (stomp them)
 //   green    HEAL: the potions on the tiers (and their light), heal numbers
 //   mint     UPDRAFTS: live vents, their air columns and the guide pillars over them
 //   cyan     THUNDERCLAP: the low ring and its pillar (jump it)

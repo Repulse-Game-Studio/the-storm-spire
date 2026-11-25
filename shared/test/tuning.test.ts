@@ -4,7 +4,7 @@ import { T } from '../src/spire/tuning.ts'
 
 test('fight constants', () => {
   assert.equal(T.FIGHT_SECONDS, 300)
-  assert.equal(T.BOSS_HP, 5600)
+  assert.equal(T.BOSS_HP, 5200)
   assert.equal(T.PLAYER_HP, 100)
 })
 
@@ -38,7 +38,7 @@ test('wisp tuning', () => {
 
 test('ability display names', () => {
   const names = Object.fromEntries(Object.entries(T.ABILITIES).map(([k, v]) => [k, v.name]))
-  assert.deepEqual(names, { ward: 'Grounding Ward', lance: 'Beacon Lance', dash: 'Gale Dash', sunflare: 'Dawnbreak' })
+  assert.deepEqual(names, { ward: 'Grounding Ward', dash: 'Gale Dash' })
   assert.ok(!('TONIC_HEAL' in T) && !('satchel' in T.TALENTS), 'no potion inventory: potions lie on the tiers')
   assert.deepEqual([...T.ABILITY_ORDER].sort(), Object.keys(T.ABILITIES).sort())
 })
