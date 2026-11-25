@@ -141,6 +141,19 @@ overloaded. It shoots the **nearest Shardling within 10 m of you** first, else t
 target is within 60 m and nothing is in the way (a shelter or a pad's slab). No target, no shot: it waits
 and fires the moment one is in the clear.
 
+**How the wisp looks** (`shared/src/spire/wisplook.ts`, drawn in `companion.ts` and `player.ts`). The look shows
+the upgrades, and every colour stays light, warm or pearly so it can't be read as an attack (red and orange mean
+"dodge"):
+- **The path sets the colour.** Gold until level 2, then, with a swell, a burst of sparkles and the level-up chime:
+  **Sunfire** a white-hot little sun (pale gold core, bright gold halo), **Prism** pearly and slowly drifting through
+  soft rainbow tints, **Swarm** honey-lime with four tiny motes buzzing around it. The HUD badge's flame takes the
+  same colour.
+- **It shoots what its path is:** gold and Sunfire fire **fireballs with a comet tail**, Prism **thin spinning
+  crystal shards that glint**, Swarm **little motes that wobble** on their way (the wobble is only drawn: hits use the
+  true flight line). Overcharged (Lightning Rod) and Slipstream-boosted bolts are drawn bigger, a boosted tail longer.
+- **Power shows too:** every 2 ranks of wisp talents (the aspect doesn't count) it grows 14 %, glows 25 % brighter and
+  gains a spark orbiting it, up to 3. Each evolution adds a ring around it. The twin and the third wisp share the look.
+
 **How the wisp grows:**
 - Every level: **+10 % damage** and a **3 % shorter interval** (compounding).
 - The wisp talents (below):
@@ -150,6 +163,9 @@ and fires the moment one is in the clear.
   - **Piercing Light** through Shardlings.
   - **Twin Wisp**: a second, smaller wisp on your left shoulder, firing on its own timer at 50 % damage.
   - **Soul Siphon** heals.
+- **The path**: at level 2 you choose an aspect (**Sunfire** burn, **Prism** shards or a **Swarm** of motes), and
+  only its own path card follows. **Evolutions** (Chain Spark, Constellation) unlock from maxed talents, and two
+  **risky** cards (Glass Wisp, Stormbound) trade HP or safety for damage (see **Talents**).
 - Every level-up offer includes **at least one wisp talent** while any is still open.
 
 At level 6 with Wisp Edge II, Wisp Haste I, Forkspark I and Twin Wisp, it does about 33 dps. The **Stats**
@@ -158,7 +174,7 @@ deal no Sunspark damage). The end screen counts its shots and hits (**Wisp hits*
 
 ### The loop
 
-- You spawn at a base camp at the south foot, with a short trail (three steps and one updraft vent)
+- You spawn at a base camp at the south foot, with a short trail (four 0.8 m steps you hop up, no updraft)
   to the **Terrace gate**. The lobby title and a gold beam with the gate marker tell you what to do
   (see **Onboarding and HUD**). **Walk through the gate** (or press **Start**) and the clock starts.
 - **The first minute is fixed**: 3 s before the first move, then phase 1 always opens with **lightning**
@@ -336,10 +352,20 @@ Current result (40 seeds):
 
 | | 1:00 | 2:00 | 3:00 | 4:00 | 5:00 |
 |---|---|---|---|---|---|
-| Typical run: level · eye HP | 2.0 · 4747 | 4.0 · 3606 | 5.0 · 2076 | 5.9 · 652 | dead (mean kill 4:01, 35/40 seeds) |
-| No wisp talents: level · eye HP | 2.0 · 4802 | 4.0 · 4195 | 4.0 · 3630 | 5.0 · 2910 | 2370 left (54 % dealt, 0/40 kill it) |
+| Typical run: level · eye HP | 2.0 · 4747 | 4.0 · 3588 | 5.0 · 1986 | 6.0 · 352 | dead (mean kill 4:01, 38/40 seeds) |
+| No wisp talents: level · eye HP | 2.0 · 4802 | 4.0 · 4207 | 4.0 · 3658 | 5.0 · 2979 | 2440 left (53 % dealt, 0/40 kill it) |
 
-Typical levels: 2 at 0:37, 4 at 1:23, 6 at 3:32. Typical phase breaks (Overload starts): 1:07, 2:21, 3:23.
+Typical levels: 2 at 0:37, 4 at 1:22, 6 at 3:24. Typical phase breaks (Overload starts): 1:07, 2:16, 3:14.
+The no-wisp-talent run never takes an aspect, so every later offer is the aspects again and it ends with no talents
+at all (in the game you can't skip: the tray takes card 1).
+
+**Paths, evolutions and new upgrades (2026-11-25).** The first level-up is the choice of an aspect (Sunfire, Prism,
+Swarm), each with its own path card; two evolutions, five ability/climbing upgrades and two risky cards were added
+(see **Talents**). The boss HP stayed at 5200: the typical kill is still ~4:01. The model now counts Sunfire's burn
+(at full stacks, scaled by the 70 % uptime like everything else, so it's on the safe side), Prism's shards (all into
+the eye), Chain Spark's arcs, Swarm's motes, the third wisp, Glass Wisp and Stormbound (4 stacks on average). The
+ability and climbing upgrades aren't in the model. `balance.test.ts` checks that the three aspects kill the eye within
+15 s of each other (now about 4:00 / 3:56 / 4:00 for Sunfire / Prism / Swarm).
 
 **Two-ability kit (2026-11-25).** Beacon Lance and Dawnbreak were removed and the ward and the dash are there from the
 start. They were talent-free damage, so the eye went from 5600 to 5200 HP to keep the ~4:00 kill, and the
@@ -361,8 +387,54 @@ later phases, and dodge XP (8, was 12) and damage XP (0.085, was 0.15) are scale
 
 ### Talents (1 of 3 on every level-up)
 
-| Talent | Max | Effect per rank |
+**The offer** (`talentOffer` in `shared/src/spire/balance.ts`):
+- **The first level-up (level 2) is the wisp's path:** the three **aspects**, Sunfire, Prism and Swarm, under the
+  title "Choose your wisp". You take one, and the other two are gone for the run.
+- After that, a card is offered only once its **needs** are met: an aspect's **path card** needs that aspect, an
+  **evolution** needs its two talents maxed. An evolution that's ready is always **card 1** until you take it.
+- Every offer still has at least one wisp card while any is open, and a wisp card goes first (the default highlight
+  and what the timeout takes).
+- Aspects, path cards, evolutions and risky cards say so in a small line at the top of the card (WISP PATH, PATH CARD,
+  EVOLUTION, RISKY).
+
+**The path** (one aspect per run, and its own card):
+
+| Talent | Needs | Max | Effect per rank |
+|---|---|---|---|
+| Sunfire | – | 1 | Every wisp hit on the eye adds a **burn stack** (up to 5) and keeps them all burning for 4 s. Each stack burns 9 % of a main bolt's damage per second, ticking every 0.5 s, **even when the wisp can't see the eye** |
+| Kindle | Sunfire | 2 | +4 burn stacks and +25 % burn damage |
+| Prism | – | 1 | Every wisp hit on the eye splits off **1 shard** for 30 % of the hit: it hits the nearest Shardling within 10 m of you, else the eye |
+| Refraction | Prism | 2 | +1 shard per hit |
+| Swarm | – | 1 | The wisp fires **3 motes** of 42 % (fanned ±11°, homing back in) instead of one bolt. Each rolls its own crit |
+| Hive | Swarm | 2 | +1 mote per volley |
+
+**Evolutions** (offered as card 1 once both talents are maxed):
+
+| Talent | Needs | Effect |
 |---|---|---|
+| Chain Spark | Forkspark II + Keen Light III | Every wisp crit arcs on for 50 % of its damage: to the nearest other Shardling within 8 m of the hit, else the eye |
+| Constellation | Twin Wisp + Wisp Haste III | A third wisp over your head (2.4 m up), its own timer, 50 % damage |
+
+**Ability and climbing upgrades:**
+
+| Talent | Max | Effect |
+|---|---|---|
+| Slipstream | 1 | Gale Dash leaves a pale gale trail for 5 s (points sampled while the dash runs). A wisp bolt that passes within 1.8 m of it deals **double** (once; it grows) |
+| Shatterstep | 1 | While the dash's i-frames run (0.45 s), every Shardling within 2 m of you shatters |
+| Lightning Rod | 1 | A lightning strike (a bolt disc or a Skyfall circle) that catches you **while the ward is up** is grounded: no damage, and the next wisp bolt deals **×4** (up to 3 stored; the badge shows ROD ×n) |
+| Updraft Rider | 1 | Starting to ride a live updraft in the fight fires a free fan of 6 full wisp bolts at the eye (at most every 4 s) |
+| Grounded | 1 | Charged stone no longer slows you and burns for half |
+
+**Risky** (wisp cards with a cost):
+
+| Talent | Max | Effect |
+|---|---|---|
+| Glass Wisp | 1 | +60 % wisp damage, −30 max HP |
+| Stormbound | 1 | Every move you dodge: +1 stack (+6 % wisp damage, up to 10). Every hit you take: −3 stacks. The badge shows STORM n |
+
+Over the wisp badge, a small line shows the live state: BURN n (Sunfire), ROD ×n (Lightning Rod), STORM n (Stormbound).
+The debug panel's **< Give … >** grants any talent (needs and aspects ignored: it's for testing).
+
 **Wisp talents** (every offer has at least one while any is open):
 
 | Talent | Max | Effect per rank |
@@ -568,6 +640,21 @@ small screen.
 
 ## What to check in the client
 
+- **The base-camp trail** (the updraft vent there is gone): can you hop up the four 0.8 m steps to the Terrace with a
+  walking jump as well as a running one, and does nothing launch you any more?
+- **The wisp's new look** (not seen in the client yet): the path-change swell and colour at level 2 (use **Give**
+  on Sunfire, Prism, Swarm in a running fight), Prism's drift (smooth enough at 24 steps per 6 s?), Swarm's buzzing
+  motes, the orbiting sparks and rings (Give Wisp Edge a few times, then Chain Spark), and the three projectiles:
+  are the fireball and its tail big enough at 20 m, does the crystal spin read, do the motes wobble visibly? Do they
+  ever look like an enemy attack? Watch the frame rate with Swarm + 3 wisps (each bolt is now up to 4 entities).
+- **The new talents** (none played yet; use the debug **< Give … >** button): the "Choose your wisp" offer at level 2
+  and the small tag line on the cards (does it fit, is it readable on the yellow selected card?). Sunfire's BURN
+  count and ember puffs on the eye; Prism's shards to nearby Shardlings; Swarm's motes (do 5 motes + 2 forks from 3
+  wisps run out of the 40-bolt pool?); Chain Spark's arcs; the third wisp over your head (does it block the camera?);
+  the Slipstream trail spheres and the bigger boosted bolts; Shatterstep through a Shardling pack; Lightning Rod
+  (ward right as a disc strikes: GROUNDED!, ROD x1, a big bolt); Updraft Rider's fan as you step into a vent;
+  Grounded on charged stone; Glass Wisp's lower max HP; Stormbound's STORM count and the "drained" line. Does the
+  line over the wisp badge sit clear of the HP bar?
 - **The glow planes** (new, `glow.ts`; not seen in the client yet): do the lightning bolts, the red aim beam, the
   Prism Sweep and the Thunderclap rings show at all (a plane seen from its back may be invisible: they're turned so
   +Z points away from the camera, like the decals), and do they read as well as the old boxes? Is the sweep easy to
@@ -606,7 +693,7 @@ Most of this hasn't been run in a client yet. Run it with the Explorer MCP or `n
 - **HUD at 1280×720**: does anything overflow? Check the longest cast (TALL THUNDERCLAP), the FIRST TIME warning lines in the cast slot, the five-slot kit, and the debug panel.
 
 - **Ring heights** against a single and a double jump: the cyan ring (0.8 m) and the violet tall ring (1.7 m).
-- **Updraft strength for the 14 m lifts** (the Push knob): tiers are now 12 m apart, and `VENT_IMPULSE` / `VENT_FORCE` went from 12 / 30 to 18 / 45 (×1.5) as a first guess. Do the vents carry you all the way up in a few seconds without launching you far past the tier? The short base-camp vent (1.3 m → 4 m) has its own `APPROACH_VENT_IMPULSE` / `APPROACH_VENT_FORCE` at the old 12 / 30, so it should feel as before.
+- **Updraft strength for the 14 m lifts** (the Push knob): tiers are now 12 m apart, and `VENT_IMPULSE` / `VENT_FORCE` went from 12 / 30 to 18 / 45 (×1.5) as a first guess. Do the vents carry you all the way up in a few seconds without launching you far past the tier?
 - **Dropping 12 m** to a lower tier (a missed jump, a gust): does it read as a fall rather than a teleport, and is the way back up obvious?
 - **Aiming at the eye from a lower tier**: it hovers 9.5 m above the fight tier, 21.5 m above the tier below, so does the camera and aim assist reach it?
 - **Does the open centre read well?** With no column, is the shaft of sky readable as "the eye's space", is the eye easy to keep in view while climbing, and do players try to jump into the hole?

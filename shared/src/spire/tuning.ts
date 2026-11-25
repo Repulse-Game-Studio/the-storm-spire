@@ -53,9 +53,35 @@ export type TalentId =
   | 'featherflame'
   | 'secondwind'
   | 'thunderstep'
+  // the wisp's path: the first level-up offers the three aspects (take one); each has its own card after that
+  | 'sunfire'
+  | 'kindle'
+  | 'prism'
+  | 'refract'
+  | 'swarm'
+  | 'hive'
+  // evolutions: offered (as card 1) once their two talents are maxed
+  | 'chainspark'
+  | 'constellation'
+  // ability and climbing upgrades
+  | 'slipstream'
+  | 'shatterstep'
+  | 'lightningrod'
+  | 'updraftrider'
+  | 'grounded'
+  // risky: a big upside with a cost
+  | 'glasswisp'
+  | 'stormbound'
 
-/** `wisp`: powers the wisp (every level-up offers at least one while any is still pickable). */
-export type TalentDef = { name: string; max: number; desc: string; wisp: boolean }
+/** What a card is, beyond a plain talent (the level-up card shows it as a small line over the name). */
+export type TalentTag = 'aspect' | 'path' | 'evolution' | 'risky'
+
+/**
+ * `wisp`: powers the wisp (every level-up offers at least one while any is still pickable).
+ * `needs`: ranks of other talents that must be reached before it's offered (an aspect's path card needs the aspect,
+ * an evolution its two talents maxed). `tag`: aspects are the first level-up's choice and exclude each other.
+ */
+export type TalentDef = { name: string; max: number; desc: string; wisp: boolean; tag?: TalentTag; needs?: Partial<Record<TalentId, number>> }
 
 export const T = {
   // ---- Fight timer ----
@@ -255,9 +281,6 @@ export const T = {
   // Tier vents: Stormglass had 12 / 30 for 8 m lifts; tiers are now 12 m apart (14 m columns), so ×1.5 as a first guess.
   VENT_IMPULSE: 18, // scaled by Push
   VENT_FORCE: 45, // scaled by Push
-  // The base-camp vent (1.3 m up to the Terrace at 4 m) keeps the old strength.
-  APPROACH_VENT_IMPULSE: 12, // scaled by Push
-  APPROACH_VENT_FORCE: 30, // scaled by Push
 
   // ---- Runes (stomp weak points) ----
   RUNE_RADIUS: 1.5,
@@ -346,7 +369,26 @@ export const T = {
     prismheart: { name: 'Prismheart', max: 2, desc: 'Parries deal +40 % and heal 10 HP.', wisp: false },
     featherflame: { name: 'Featherlight', max: 1, desc: 'Jump +0.6 m higher, glide falls 40 % slower.', wisp: false },
     secondwind: { name: 'Second Wind', max: 1, desc: 'Once per run, a lethal hit leaves you at 1 HP.', wisp: false },
-    thunderstep: { name: 'Thunderstep', max: 2, desc: 'Rune stomps deal +75 % and send a ring that burns Shardlings within 6 m.', wisp: false }
+    thunderstep: { name: 'Thunderstep', max: 2, desc: 'Rune stomps deal +75 % and send a ring that burns Shardlings within 6 m.', wisp: false },
+    // The path (the first level-up offers these three; you take one, and only its own card follows)
+    sunfire: { name: 'Sunfire', max: 1, desc: 'Wisp hits set the eye burning: up to 5 stacks, each burns 9 % of a bolt per second, even out of sight.', wisp: true, tag: 'aspect' },
+    kindle: { name: 'Kindle', max: 2, desc: 'Sunfire: +4 burn stacks and +25 % burn damage.', wisp: true, tag: 'path', needs: { sunfire: 1 } },
+    prism: { name: 'Prism', max: 1, desc: 'Wisp hits on the eye split off a shard for 30 %: it hits a Shardling near you, else the eye.', wisp: true, tag: 'aspect' },
+    refract: { name: 'Refraction', max: 2, desc: 'Prism: +1 shard split off every hit.', wisp: true, tag: 'path', needs: { prism: 1 } },
+    swarm: { name: 'Swarm', max: 1, desc: 'The wisp fires 3 motes of 42 % instead of one bolt. Each rolls its own crit.', wisp: true, tag: 'aspect' },
+    hive: { name: 'Hive', max: 2, desc: 'Swarm: +1 mote in every volley.', wisp: true, tag: 'path', needs: { swarm: 1 } },
+    // Evolutions
+    chainspark: { name: 'Chain Spark', max: 1, desc: 'Wisp crits arc on for half their damage, to a Shardling near the hit, else the eye.', wisp: true, tag: 'evolution', needs: { splitspark: 2, keen: 3 } },
+    constellation: { name: 'Constellation', max: 1, desc: 'A third wisp over your head (50 % damage).', wisp: true, tag: 'evolution', needs: { twinwisp: 1, wisphaste: 3 } },
+    // Ability and climbing upgrades
+    slipstream: { name: 'Slipstream', max: 1, desc: 'Gale Dash leaves a gale trail for 5 s. Wisp bolts through it deal double.', wisp: false },
+    shatterstep: { name: 'Shatterstep', max: 1, desc: 'Gale Dash shatters every Shardling you pass through.', wisp: false },
+    lightningrod: { name: 'Lightning Rod', max: 1, desc: 'Ward a lightning strike to ground it: no damage, and your next wisp bolt deals x4.', wisp: false },
+    updraftrider: { name: 'Updraft Rider', max: 1, desc: 'Riding an updraft fires a free volley of 6 wisp bolts at the eye.', wisp: false },
+    grounded: { name: 'Grounded', max: 1, desc: 'Charged stone no longer slows you and burns for half.', wisp: false },
+    // Risky
+    glasswisp: { name: 'Glass Wisp', max: 1, desc: '+60 % wisp damage, but -30 max HP.', wisp: true, tag: 'risky' },
+    stormbound: { name: 'Stormbound', max: 1, desc: 'Every move you dodge: +6 % wisp damage (up to 10). Every hit you take: lose 3.', wisp: true, tag: 'risky' }
   } as Record<TalentId, TalentDef>,
   QUICKWICK_CD: 0.12,
   TALLOWSKIN_HP: 25,
@@ -359,6 +401,44 @@ export const T = {
   THUNDERSTEP_DMG: 0.75,
   THUNDERSTEP_RADIUS: 6,
   THUNDERSTEP_ADD_DAMAGE: 40,
+  // The path
+  SUNFIRE_STACKS: 5, // burn stacks on the eye (each wisp hit on it adds one and refreshes them all)
+  SUNFIRE_SECONDS: 4, // they burn out this long after the last hit
+  SUNFIRE_BURN: 0.09, // each stack burns this fraction of a main bolt's damage per second
+  SUNFIRE_TICK: 0.5, // burn ticks this often
+  KINDLE_STACKS: 4, // Kindle: + stacks per rank …
+  KINDLE_BURN: 0.25, // … and + burn damage per rank
+  PRISM_SPLITS: 1, // Prism: shards split off every wisp hit on the eye (+1 per Refraction rank) …
+  PRISM_SPLIT_DMG: 0.3, // … each dealing this fraction of the hit
+  PRISM_SHARD_RANGE: 10, // a Shardling within this of you takes the shard, else it hits the eye
+  SWARM_MOTES: 3, // Swarm: motes per volley instead of the main bolt (+1 per Hive rank) …
+  SWARM_MOTE_DMG: 0.42, // … each dealing this fraction of a main bolt
+  SWARM_SPREAD_DEG: 11, // they fan out this far and home back in
+  // Evolutions
+  CHAIN_DMG: 0.5, // Chain Spark: a crit arcs on for this fraction of its damage …
+  CHAIN_RANGE: 8, // … to a Shardling within this of the hit, else the eye
+  CONSTELLATION_DAMAGE: 0.5, // the third wisp deals this fraction
+  CONSTELLATION_OFFSET: { right: 0, up: 2.4, back: 0.45 }, // it floats over your head
+  // Ability and climbing upgrades
+  SLIP_SECONDS: 5, // Slipstream: the gale trail lasts this long …
+  SLIP_RADIUS: 1.8, // … a bolt this close to it is boosted (once) …
+  SLIP_MUL: 2, // … by this much
+  SLIP_POINTS: 10, // trail points (sampled while the dash runs)
+  SLIP_SAMPLE: 0.06, // seconds between trail points
+  SHATTER_RADIUS: 2, // Shatterstep: Shardlings this close while the dash's i-frames run shatter …
+  SHATTER_DAMAGE: 999,
+  ROD_MUL: 4, // Lightning Rod: the next wisp bolt after grounding a strike deals this much …
+  ROD_MAX: 3, // … charges stored at most (one per bolt)
+  UPDRAFT_VOLLEY: 6, // Updraft Rider: bolts in the free volley (each a full main bolt) …
+  UPDRAFT_SPREAD_DEG: 14,
+  UPDRAFT_COOLDOWN: 4, // … at most once this often
+  GROUNDED_BURN: 0.5, // Grounded: charged stone ticks for this fraction
+  // Risky
+  GLASS_DMG: 0.6, // Glass Wisp: + wisp damage …
+  GLASS_HP: 30, // … − max HP
+  STORMBOUND_DMG: 0.06, // Stormbound: + wisp damage per stack …
+  STORMBOUND_MAX: 10,
+  STORMBOUND_LOSS: 3, // … stacks lost per hit taken
 
   // ---- Movement (AvatarLocomotionSettings for the whole scene) ----
   LOCOMOTION: { jumpHeight: 1.8, runJumpHeight: 2.2, doubleJumpHeight: 2.0, glidingSpeed: 9, glidingFallingSpeed: 1.8 },

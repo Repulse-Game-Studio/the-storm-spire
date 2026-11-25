@@ -78,6 +78,58 @@ test('wisp formulas: growth per level, Wisp Edge, Wisp Haste, Forkspark, Twin Wi
   assert.ok(B.wispDps(5, {}, T) > B.wispDps(4, {}, T))
 })
 
+test('wisp formulas: the path, the evolutions and the risky cards', () => {
+  const near = (a: number, b: number) => Math.abs(a - b) < 1e-9
+  const d = B.wispDamage(1, {}, T)
+  assert.ok(near(B.volleyMul({ swarm: 1 }, T), T.SWARM_MOTES * T.SWARM_MOTE_DMG))
+  assert.ok(near(B.volleyMul({ swarm: 1, hive: 2 }, T), (T.SWARM_MOTES + 2) * T.SWARM_MOTE_DMG))
+  assert.equal(B.volleyMul({ hive: 2 }, T), 1, 'Hive does nothing without Swarm')
+  assert.equal(B.prismSplits({ prism: 1, refract: 1 }, T), T.PRISM_SPLITS + 1)
+  assert.equal(B.prismSplits({ refract: 2 }, T), 0)
+  assert.equal(B.sunfireStacks({ sunfire: 1, kindle: 1 }, T), T.SUNFIRE_STACKS + T.KINDLE_STACKS)
+  assert.ok(near(B.wispDamage(1, { glasswisp: 1 }, T), d * (1 + T.GLASS_DMG)))
+  assert.ok(near(B.wispDamage(1, { stormbound: 1 }, T, 99), d * (1 + T.STORMBOUND_DMG * T.STORMBOUND_MAX)), 'Stormbound caps')
+  assert.equal(B.wispDamage(1, {}, T, 5), d, 'stacks do nothing without Stormbound')
+  assert.equal(B.wispCountOf({ twinwisp: 1, constellation: 1 }), 3)
+  // Every aspect, path card, evolution and risky card adds DPS.
+  const base: B.Ranks = { splitspark: 2, keen: 3, twinwisp: 1, wisphaste: 3 }
+  for (const [id, r] of [['sunfire', {}], ['prism', {}], ['swarm', {}], ['kindle', { sunfire: 1 }], ['refract', { prism: 1 }], ['hive', { swarm: 1 }], ['chainspark', {}], ['constellation', {}], ['glasswisp', {}]] as [TalentId, B.Ranks][]) {
+    const before = B.wispDps(4, { ...base, ...r }, T, WEAK)
+    assert.ok(B.wispDps(4, { ...base, ...r, [id]: 1 }, T, WEAK) > before, id)
+  }
+})
+
+test('the offer: the aspects first, then only the chosen one\'s path card; an evolution is card 1 once it is ready', () => {
+  const D = T.TALENTS
+  const aspects = ['sunfire', 'prism', 'swarm']
+  assert.deepEqual(B.talentOffer({}, D, seeded(1)), aspects)
+  for (let s = 1; s <= 200; s++) {
+    const rnd = seeded(s)
+    const o = B.talentOffer({ prism: 1 }, D, rnd)
+    assert.equal(o.length, 3)
+    assert.ok(!o.some((id) => D[id].tag === 'aspect'), 'no second aspect')
+    assert.ok(!o.includes('kindle') && !o.includes('hive'), 'no other path card')
+    assert.ok(o.some((id) => D[id].wisp), 'a wisp card')
+    assert.ok(!o.includes('chainspark') && !o.includes('constellation'), 'no evolution before its talents are maxed')
+    const e = B.talentOffer({ swarm: 1, splitspark: 2, keen: 3 }, D, rnd)
+    assert.equal(e[0], 'chainspark')
+    assert.equal(new Set(e).size, 3)
+  }
+  assert.ok(B.openTalents({ prism: 1 }, D).includes('refract'))
+  assert.ok(!B.openTalents({}, D).includes('refract'))
+  assert.ok(!B.openTalents({ sunfire: 1, chainspark: 1, splitspark: 2, keen: 3 }, D).includes('chainspark'), 'taken')
+})
+
+test('the three aspects are balanced: a typical run kills the eye at about the same time with each', () => {
+  const means = ['sunfire', 'prism', 'swarm'].map((a) => {
+    const pick: B.RunPlan['pick'] = (offer, r, level) => (offer.includes(a as TalentId) ? (a as TalentId) : bestWisp(offer, r, level))
+    const k = runs(pick).map((r) => r.killAt).filter((x): x is number => x !== null)
+    assert.ok(k.length >= SEEDS * 0.85, `${a}: only ${k.length}/${SEEDS} kill it`)
+    return avg(k)
+  })
+  assert.ok(Math.max(...means) - Math.min(...means) <= 15, `mean kills ${means.map((m) => m.toFixed(0)).join(' / ')}`)
+})
+
 test('the picker always offers a wisp talent while one is open', () => {
   const all = Object.keys(T.TALENTS) as TalentId[]
   const other = all.filter((id) => !isWisp(id))

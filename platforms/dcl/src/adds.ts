@@ -68,6 +68,8 @@ export function setupAdds() {
 }
 
 export const aliveShards = () => shardlings.filter((s) => s.state !== 'off')
+/** Can a bolt hit it? Not while it rises out of the stone. */
+export const hittable = (s: Shardling) => s.state !== 'off' && s.state !== 'emerge'
 export const shardCenter = (s: Shardling): V3 => v3(s.x, s.y + 0.7, s.z)
 
 /** `n` Shardlings rise at random points on the fight tier's pads. */

@@ -139,7 +139,7 @@ export function updateClimb(fdt: number) {
     climb.dotT += fdt
     if (climb.dotT >= T.CHARGE_TICK) {
       climb.dotT -= T.CHARGE_TICK
-      climbHooks.hurt(T.CHARGE_TICK_DAMAGE, null, 0, 'Charged stone', true)
+      climbHooks.hurt(T.CHARGE_TICK_DAMAGE * (run.talents.grounded > 0 ? T.GROUNDED_BURN : 1), null, 0, 'Charged stone', true)
     }
   } else climb.dotT = 0
 
