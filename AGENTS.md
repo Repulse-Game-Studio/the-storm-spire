@@ -85,6 +85,7 @@ tools/
   make-models.mjs       Builds assets/models from CC0 Quaternius sources (recipes: models.recipes.mjs)
   glb.mjs               Tiny GLB reader/writer used by make-models (no Blender, no dependencies)
   make-sfx.mjs          Synthesises assets/sfx/*.wav
+  make-hud.mjs          Draws assets/ui/*.png (HUD shapes, glyphs, markers) from SVG with headless Chrome
   preview-art.mjs       Writes a quick three.js art preview to tools/.cache/preview.html
   generate-placeholder-assets.mjs  Regenerates the placeholder floor/sky/marker
   launch-dcl-proton.sh  Opens the preview in a Windows DCL client under Proton (Linux)
@@ -295,6 +296,7 @@ files.
 | `npm test` | `node --test shared/test/*.test.ts`: layout, rules, storm rules, arena, balance, onboarding, decoration. Needs Node 22.18+ |
 | `npm run models` | Rebuild `assets/models/*.glb` from the recipes (downloads sources once into `tools/.cache/`) |
 | `npm run sfx` | Regenerate `assets/sfx/*.wav` |
+| `npm run hud` | Redraw `assets/ui/*.png` and the HUD font metrics (`tools/make-hud.mjs`; needs Chrome or Chromium, `CHROME=` to point at it). Shape numbers live in `platforms/dcl/src/hud/shapes.ts` |
 | `npm run preview:art` | Write `tools/.cache/preview.html`, a quick three.js look at the art (see `docs/GAME.md`, Art) |
 | `npm run sync:dcl` | Copy assets and regenerate `scene.json` fields manually |
 | `npm run assets:placeholders` | Regenerate placeholder assets |

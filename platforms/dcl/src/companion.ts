@@ -1,6 +1,6 @@
 // The wisps: little warm-gold companions that float at your shoulders and are your ONLY Sunspark. You can't shoot;
-// the wisp fires on its own every wispGap() seconds during the fight (fight time: nothing fires while the talent
-// picker has time frozen), through player.fireSunspark (bolts, homing, crits, pupil weak spot, Forkspark, Piercing
+// the wisp fires on its own every wispGap() seconds during the fight (fight time; it keeps firing while the talent
+// tray is open), through player.fireSunspark (bolts, homing, crits, pupil weak spot, Forkspark, Piercing
 // Light, Soul Siphon). It starts weak (WISP_DAMAGE every WISP_INTERVAL); levels and the wisp talents make it strong.
 // Twin Wisp adds a second one on your left shoulder that fires on its own timer at TWIN_WISP_DAMAGE.
 //
@@ -112,7 +112,7 @@ function render(w: Wisp, at: V3) {
   h.scale = v3(hd, hd, hd)
 }
 
-/** Per frame. `dt` real time (follow, bob), `fdt` fight time (0 while the talent picker freezes it): the fire timer. */
+/** Per frame. `dt` real time (follow, bob), `fdt` fight time: the fire timer. */
 export function updateCompanion(dt: number, fdt: number) {
   wisps.forEach((w, i) => {
     const want = i === 0 || run.talents.twinwisp > 0
@@ -145,7 +145,7 @@ export function updateCompanion(dt: number, fdt: number) {
 }
 
 function tryFire(w: Wisp, at: V3) {
-  // A running, unfrozen fight only (canAct).
+  // A running fight only (canAct).
   if (!run.wisp || !playerHooks.canAct()) {
     w.target = '-'
     return

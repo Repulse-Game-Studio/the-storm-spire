@@ -8,13 +8,13 @@
 //    strikes everything it can see. Get behind a shelter. finalSkyfall() is the 0:00 finale.
 import { Entity, Transform } from '@dcl/sdk/ecs'
 import { Color4 } from '@dcl/sdk/math'
-import { floatText, glintBurst, NUM } from './fx'
+import { glintBurst } from './fx'
 import { CENTER, PADS, TIER_Y, tierInnerR, tierOuterR } from '@shared/spire/layout'
 import { after, box, clamp, hide, paint, playerChest, playerFeet, rand, rgb, v3 } from './lib'
 import { randomPointOnTier } from '@shared/spire/rules'
 import { padUnderPlayer, surfaceAt } from './level'
 import { eyePos } from './sentinel'
-import { flash, run, say } from './state'
+import { flash, popSkill, run, say } from './state'
 import { sfx } from './sfx'
 import { alpha, HUE } from './palette'
 import { boltFx, eyeSeesPlayer, fightTier, hold, phase, centrePoint, centrePolar, radialYaw, stormHooks, teleT } from './stormkit'
@@ -208,7 +208,7 @@ function updateSweep(dt: number) {
       stormHooks.hurt(T.SWEEP_DAMAGE, centrePoint(b.deg - sweep.dir * 8, p.r, ty), T.SWEEP_KNOCK, 'The prism sweep cut you down.')
     } else if (padUnderPlayer()?.tier === sweep.tier) {
       if (!low) run.stats.sweepsJumped++
-      floatText(v3(f.x, f.y + 2.4, f.z), low ? 'SHELTERED' : 'JUMPED!', low ? NUM.parry : NUM.heal, 3.5)
+      popSkill(low ? 'sheltered' : 'jumped')
     }
   }
   sweep.traveled += Math.abs(step)
@@ -305,8 +305,7 @@ function strike(final: boolean) {
     stormHooks.hurt(T.SKYFALL_DAMAGE, from, T.SKYFALL_KNOCK, 'Skyfall: the eye saw you in the open.')
   } else {
     run.stats.skyfallsSheltered++
-    floatText(v3(chest.x, chest.y + 1.6, chest.z), 'SHELTERED', NUM.parry, 4.5)
-    say('Sheltered from the Skyfall!', 2)
+    popSkill('sheltered')
   }
 }
 

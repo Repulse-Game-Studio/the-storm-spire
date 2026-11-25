@@ -4,8 +4,10 @@
 //      (Decentraland can only load files inside the scene folder; the copy is git-ignored).
 //   2. Writes title, parcels, base, spawn point and worldConfiguration from
 //      shared/world.json into scene.json.
+//   3. Writes platforms/dcl/src/hud/art.generated.json: which HUD images (assets/ui) and fonts (assets/fonts) exist,
+//      so the HUD draws its colour fallback for a missing file (git-ignored).
 // Pass --watch to keep copying assets while `npm run dcl` is running.
-import { cpSync, existsSync, readFileSync, rmSync, watch, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, readdirSync, readFileSync, rmSync, watch, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -13,11 +15,21 @@ const REPO = join(dirname(fileURLToPath(import.meta.url)), '..')
 const SRC = join(REPO, 'assets')
 const DEST = join(REPO, 'platforms/dcl/assets/shared')
 const SCENE_JSON = join(REPO, 'platforms/dcl/scene.json')
+const ART_JSON = join(REPO, 'platforms/dcl/src/hud/art.generated.json')
 
 function copyAssets() {
   rmSync(DEST, { recursive: true, force: true })
   cpSync(SRC, DEST, { recursive: true, filter: (p) => !p.endsWith('.md') && !p.endsWith('.blend') })
   console.log('[sync-dcl] copied assets/ -> platforms/dcl/assets/shared/')
+  writeArtManifest()
+}
+
+function writeArtManifest() {
+  const list = (dir) => (existsSync(join(SRC, dir)) ? readdirSync(join(SRC, dir)).filter((f) => !f.endsWith('.md') && !f.endsWith('.txt')).map((f) => `${dir}/${f}`) : [])
+  const next = JSON.stringify({ files: [...list('ui'), ...list('fonts')].sort() }, null, 2) + '\n'
+  if (existsSync(ART_JSON) && readFileSync(ART_JSON, 'utf8') === next) return
+  writeFileSync(ART_JSON, next)
+  console.log('[sync-dcl] updated src/hud/art.generated.json')
 }
 
 function writeSceneJson() {

@@ -14,7 +14,6 @@ import {
   MaterialTransparencyMode,
   MeshCollider,
   MeshRenderer,
-  TextShape,
   Transform,
   TriggerArea,
   triggerAreaEventsSystem
@@ -124,12 +123,21 @@ export function paint(e: Entity, color: Color4, glow = false, intensity = 1.5) {
   Material.setPbrMaterial(e, mat)
 }
 
-export function label(text: string, pos: V3, size = 3, color = Color4.White()) {
+/**
+ * A world marker: a flat billboard plane (Y axis) with an unlit alpha-tested texture. The texture is set later with
+ * `markerTexture` (the art may not be in the scene yet). Starts hidden.
+ */
+export function marker(size: number) {
   const e = engine.addEntity()
-  place(e, pos, v3(1, 1, 1))
-  TextShape.create(e, { text, fontSize: size, textColor: color, outlineWidth: 0.15, outlineColor: Color3.Black() })
+  place(e, v3(CENTER.x, -20, CENTER.z), ZERO())
+  MeshRenderer.setPlane(e)
   Billboard.create(e, { billboardMode: BillboardMode.BM_Y })
-  return e
+  return { e, size }
+}
+export function markerTexture(e: Entity, src: string) {
+  // Unlit, alpha-tested cut-out: the client only cuts the alpha out when it has an alphaTexture (the same image).
+  const tex = Material.Texture.Common({ src })
+  Material.setBasicMaterial(e, { texture: tex, alphaTexture: tex, alphaTest: 0.5, castShadows: false })
 }
 
 /** A box trigger zone. Callbacks get the entity number of whoever triggered it. */

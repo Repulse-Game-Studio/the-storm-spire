@@ -21,6 +21,7 @@
     "assets:placeholders": "node tools/generate-placeholder-assets.mjs",
     "models": "node tools/make-models.mjs",
     "sfx": "node tools/make-sfx.mjs",
+    "hud": "node tools/make-hud.mjs",
     "preview:art": "node tools/preview-art.mjs"
   },
   "devDependencies": {

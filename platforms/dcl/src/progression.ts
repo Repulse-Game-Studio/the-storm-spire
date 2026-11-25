@@ -1,13 +1,12 @@
 // RPG progression inside one run: XP, level-ups (HP, the wisp, spell damage, cooldowns, ability unlocks), the
-// 1-of-3 talent picker (time freezes while it's open; always offers a wisp talent while one is open) and every stat
+// 1-of-3 talent tray (the fight keeps running; card 1 is a wisp talent while one is open) and every stat
 // derived from level + talents. The wisp's formulas live in balance.ts (shared with test/balance.test.ts).
 import { AvatarLocomotionSettings, engine } from '@dcl/sdk/ecs'
-import { Color4 } from '@dcl/sdk/math'
-import { floatText, NUM, rise } from './fx'
+import { rise } from './fx'
 import { critChanceOf, offerTalents, volleyMul, wispDamage, wispDps, wispInterval } from '@shared/spire/balance'
-import { playerChest, playerFeet, v3 } from './lib'
-import { UNLOCK_TOAST } from '@shared/spire/onboarding'
-import { banner, maxLevel, run, screen, xpToNext } from './state'
+import { playerFeet, v3 } from './lib'
+import { UNLOCK_LINE } from '@shared/spire/onboarding'
+import { flash, hud, maxLevel, run, say, screen, xpToNext } from './state'
 import { sfx } from './sfx'
 import { AbilityId, T, TalentId } from '@shared/spire/tuning'
 
@@ -69,9 +68,11 @@ export function applyLocomotion() {
 
 // ---------------- XP and levels ----------------
 
+const LEVEL_GOLD = { r: 1, g: 0.82, b: 0.35, a: 0.8 } // the vignette on a level-up
+
 let xpFrac = 0
 
-/** Add XP (fractions accumulate). Shows "+N XP" at `at` when given. */
+/** Add XP (fractions accumulate). With `at` (a discrete reward, not damage) the HUD shows a "+N XP" counter. */
 export function grantXp(amount: number, at?: { x: number; y: number; z: number }) {
   if (amount <= 0) return
   xpFrac += amount
@@ -79,7 +80,6 @@ export function grantXp(amount: number, at?: { x: number; y: number; z: number }
   if (whole <= 0) return
   xpFrac -= whole
   run.stats.xp += whole
-  if (at) floatText(v3(at.x, at.y + 0.6, at.z), `+${whole} XP`, NUM.xp, 3)
   if (run.level >= maxLevel()) return
   run.xp += whole
   while (run.level < maxLevel() && run.xp >= xpToNext()) {
@@ -97,24 +97,20 @@ function levelUp() {
   sfx('levelup')
   const f = playerFeet()
   rise(v3(f.x, f.y + 0.5, f.z), 'shard', 12, 3.5)
-  floatText(v3(f.x, f.y + 2.4, f.z), `LEVEL ${run.level}`, NUM.crit, 5)
+  hud.levelPop = 0.6
+  flash(LEVEL_GOLD, 0.6)
   const unlocks = T.ABILITY_ORDER.filter((id) => T.ABILITIES[id].unlock === run.level)
-  const sub = unlocks.length
-    ? `NEW: ${unlocks.map((id) => `${T.ABILITIES[id].name} [${T.ABILITIES[id].key}]`).join(', ')}`
-    : `Wisp +${Math.round(T.WISP_DMG_PER_LEVEL * 100)} % damage, ${Math.round(T.WISP_INTERVAL_PER_LEVEL * 100)} % faster · +${T.HP_PER_LEVEL} max HP · −${Math.round(T.CD_PER_LEVEL * 100)} % cooldowns`
-  banner(`LEVEL ${run.level}!`, sub, Color4.create(1, 0.85, 0.3, 1), 3)
   if (unlocks.length) {
-    // The new slot pulses NEW and a one-line toast says how to use it.
+    // The new slot pops in and the cast slot says how to use it.
     screen.newAbility = unlocks[0]
     screen.newT = T.NEW_ABILITY_SECONDS
-    screen.toast = UNLOCK_TOAST[unlocks[0]] ?? `${T.ABILITIES[unlocks[0]].name} unlocked`
-    screen.toastT = T.TOAST_SECONDS
+    say(UNLOCK_LINE[unlocks[0]] ?? T.ABILITIES[unlocks[0]].name, T.UNLOCK_LINE_SECONDS)
   }
   run.pendingPicks++
   if (run.picks.length === 0) openPicker()
 }
 
-// ---------------- Talent picker ----------------
+// ---------------- Talent tray ----------------
 
 const ALL_TALENTS = Object.keys(T.TALENTS) as TalentId[]
 
@@ -126,13 +122,15 @@ function openPicker() {
     run.talents.wispedge++
     return
   }
-  // At least one wisp talent on every offer while any is still pickable (balance.offerTalents).
+  // At least one wisp talent on every offer while any is still pickable, and it's card 1 (balance.offerTalents).
   run.picks = offerTalents(open, (id) => T.TALENTS[id].wisp, Math.random)
   run.pickLeft = T.PICK_SECONDS
-  run.frozen = run.flow === 'fight'
+  run.pickHighlight = 0
+  run.pickHold = -1
+  hud.trayT = 0 // slides in (levelUp already played the sound)
 }
 
-/** Pick card `i` of the current offer (keys 1/2/3, a click, or the auto-pick). */
+/** Take card `i` of the current offer (hold E, a click, or the timeout). */
 export function pickTalent(i: number) {
   const id = run.picks[i]
   if (!id) return
@@ -140,8 +138,7 @@ export function pickTalent(i: number) {
   run.talentOrder.push(id)
   run.pendingPicks = Math.max(0, run.pendingPicks - 1)
   sfx('pick')
-  const c = playerChest()
-  floatText(v3(c.x, c.y + 1.5, c.z), T.TALENTS[id].name, NUM.crit, 4)
+  say(`${T.TALENTS[id].name} ${roman(run.talents[id])}`, T.TALENT_LINE_SECONDS)
   // Immediate effects.
   if (id === 'tallowskin') {
     run.maxHp = computeMaxHp()
@@ -151,21 +148,28 @@ export function pickTalent(i: number) {
   if (id === 'satchel') run.tonics = Math.min(tonicCap(), run.tonics + 1)
   if (id === 'featherflame') applyLocomotion()
   run.picks = []
-  run.frozen = false
+  run.pickHold = -1
   if (run.pendingPicks > 0) openPicker()
 }
 
-/** Real-time tick for the picker countdown (auto-picks the first card). */
+/** Tap E: move the highlight to the next card (wrapping). */
+export function nextPick() {
+  if (!run.picks.length) return
+  run.pickHighlight = (run.pickHighlight + 1) % run.picks.length
+  run.pickLeft = Math.max(run.pickLeft, 3) // a choice in progress isn't cut off by the timeout
+}
+
+/** Tray countdown (real time): the highlighted card is taken when it runs out. */
 export function updatePicker(dt: number) {
   if (run.picks.length === 0) return
   run.pickLeft -= dt
-  if (run.pickLeft <= 0) pickTalent(0)
+  if (run.pickLeft <= 0) pickTalent(run.pickHighlight)
 }
 
 export function closePicker() {
   run.picks = []
   run.pendingPicks = 0
-  run.frozen = false
+  run.pickHold = -1
 }
 
 export function resetProgression() {

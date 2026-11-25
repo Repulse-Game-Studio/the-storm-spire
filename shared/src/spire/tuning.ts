@@ -111,7 +111,7 @@ export const T = {
   CAST_SECONDS: { bolts: 2.4, orb: 2.8, clap: 2.8, sweep: 3.0, shards: 2.4, skyfall: 3.8 } as Record<StormAttack, number>,
   DODGE_XP: 12, // a move you come through without being hit (Shardlings and gusts don't count)
   CAST_LIVE_MIN: 1.2, // after it fires, the bar stays up ("NOW") at least this long, and while the attack is still running
-  PHASE_BANNER_SECONDS: 3,
+  PHASE_BANNER_SECONDS: 2.3, // the phase change: ~0.7 s entrance, then the name holds ~1.5 s
   TELEGRAPH_MIN: 0.8, // no telegraph is ever shorter than this, whatever chargeMul says
 
   // ---- The eye (the Sentinel): always over the arena centre, it only moves up and down ----
@@ -282,7 +282,8 @@ export const T = {
   // Checked by test/balance.test.ts: level 2 by ~0:40, 4 by ~2:00, 6 by ~3:30 in a typical run.
   XP_TO_NEXT: [60, 90, 120, 290, 350, 420, 500],
   XP_PER_DAMAGE: 0.15, // XP per damage dealt to the Sentinel
-  PICK_SECONDS: 12, // the talent picker auto-picks the first card after this (time is frozen)
+  PICK_SECONDS: 20, // the talent tray takes the highlighted card after this (the fight keeps running)
+  PICK_HOLD_SECONDS: 0.4, // hold E this long to take the highlighted card (a tap moves the highlight)
 
   // ---- Abilities ----
   ABILITIES: {
@@ -350,11 +351,11 @@ export const T = {
     wisphaste: { name: 'Wisp Haste', max: 3, desc: 'The wisp fires 15 % faster.', wisp: true },
     wispedge: { name: 'Wisp Edge', max: 3, desc: '+35 % wisp damage.', wisp: true },
     splitspark: { name: 'Forkspark', max: 2, desc: 'The wisp fires +1 side bolt (50 % damage).', wisp: true },
-    keen: { name: 'Keen Light', max: 3, desc: '+12 % critical chance (crits deal ×2).', wisp: true },
+    keen: { name: 'Keen Light', max: 3, desc: '+12 % critical chance (crits deal x2).', wisp: true },
     piercing: { name: 'Piercing Light', max: 1, desc: 'Wisp bolts pierce Shardlings and fly on to the eye.', wisp: true },
     twinwisp: { name: 'Twin Wisp', max: 1, desc: 'A second wisp on your left shoulder (50 % damage).', wisp: true },
     siphon: { name: 'Soul Siphon', max: 2, desc: 'Every wisp hit on the eye heals 1 HP.', wisp: true },
-    quickwick: { name: 'Quickflash', max: 3, desc: '−12 % to all cooldowns.', wisp: false },
+    quickwick: { name: 'Quickflash', max: 3, desc: '-12 % to all cooldowns.', wisp: false },
     tallowskin: { name: 'Stormhide', max: 3, desc: '+25 max HP and a full heal.', wisp: false },
     perfectward: { name: 'Perfect Ground', max: 2, desc: 'Ward lasts +0.15 s, parries deal +50 %.', wisp: false },
     prismheart: { name: 'Prismheart', max: 2, desc: 'Parries deal +40 % and heal 10 HP.', wisp: false },
@@ -385,20 +386,41 @@ export const T = {
   FX_EMBERS: 28, // pool sizes
   FX_GLASS: 16,
   FX_SHARDS: 14,
-  FX_NUMBERS: 14, // floating damage numbers
-  NUMBER_RISE: 1.6,
-  NUMBER_SECONDS: 0.85,
   FADE_SECONDS: 0.9,
   END_SCREEN_DELAY: 1.8,
 
   // ---- Onboarding / HUD timing (strings live in onboarding.ts) ----
-  TITLE_CARD_SECONDS: 6, // the arrival card (fades; dismissed early when you walk up the trail)
+  TITLE_CARD_SECONDS: 6, // the lobby title (fades; dismissed early when you walk up the trail)
   TITLE_DISMISS_Z: 2.5, // … i.e. once your feet are this far north of the spawn point
-  HINT_ROTATE_SECONDS: 6, // the objective line's secondary hint rotates this often
-  WISP_BLOCKED_HINT: 2, // the wisp has had nothing in the clear for this long → "Out of sight?" hint
-  LOW_HP_HINT: 0.35, // below this HP fraction (with a tonic left) → the tonic hint
-  NEW_ABILITY_SECONDS: 4, // a newly unlocked ability's slot pulses "NEW" this long
-  TOAST_SECONDS: 5, // the unlock toast
+  NEW_ABILITY_SECONDS: 4, // a newly unlocked ability's slot pops in and its stripe pulses this long
+  UNLOCK_LINE_SECONDS: 5, // the unlock line in the cast slot
+  TALENT_LINE_SECONDS: 2.5, // the line naming a talent you took
+  TONIC_LINE_SECONDS: 2, // the line for a tonic picked up
+  POP_SECONDS: 0.8, // the skill pop over the avatar (DODGED, PARRY…)
+  CHIP_SECONDS: 0.4, // the white "just lost" segment on an HP bar shrinks this long
+  VIGNETTE_SECONDS: 0.4, // the edge vignette after a hit, heal or level-up
+
+  // ---- HUD look (platforms/dcl/src/hud/, after the approved mock) ----
+  HUD: {
+    /** 'split': four slanted phase segments with a lightning bolt between each. 'connected': one slanted bar with
+     * the bolts sitting on it at the phase thresholds. A passed phase greys its bolt either way. */
+    bossBar: 'split' as 'split' | 'connected',
+    castSlide: 0.16, // the cast slabs slide in from the sides (the "what to do" part starts castDelay later)
+    castDelay: 0.08,
+    castSlideDist: 140, // px
+    seamWipe: 0.42, // the phase-change bolt draws across the screen, left to right
+    namePopAt: 0.38, // then the phase name pops in…
+    namePop: 0.3,
+    flashAt: 0.3, // a single soft white flash as the bolt lands (one per phase change)
+    flashSeconds: 0.5,
+    flashPeak: 0.4,
+    bannerFade: 0.25, // the banner fades out over its last this many seconds
+    cardRise: 0.22, // the level-up cards rise in one after another
+    cardStagger: 0.06,
+    cardLift: 16, // px: the selected card sits higher
+    wispRing: 0.5, // the wisp badge's ring grows and fades this long after each shot
+    lowHp: 0.3 // below this HP fraction the HP bar turns magenta and pulses
+  },
 
   // ---- Player height ----
   // Every height check (grounded, on a tier, jumped a ring, charged stone) needs the feet: the PlayerEntity
