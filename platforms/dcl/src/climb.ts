@@ -101,7 +101,7 @@ export function nearestEntry(tier: number, p: V3): V3 {
   return v3(best.x, best.y, best.z)
 }
 
-/** fdt = fight time (the talent tray no longer stops it). */
+/** fdt = fight time (0 while the talent tray pauses the fight). */
 export function updateClimb(fdt: number) {
   clock += fdt
   washCd = Math.max(0, washCd - fdt)

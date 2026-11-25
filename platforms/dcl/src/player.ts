@@ -691,7 +691,7 @@ export function debugStomp() {
 
 const pressed = (a: InputAction) => inputSystem.isTriggered(a, PointerEventType.PET_DOWN)
 
-/** The talent tray: tap E = next card, hold E for PICK_HOLD_SECONDS = take it. The fight keeps running. */
+/** The talent tray: tap E = next card, hold E for PICK_HOLD_SECONDS = take it. The fight is paused meanwhile. */
 function updateTray(dt: number) {
   if (run.picks.length === 0) {
     run.pickHold = -1
