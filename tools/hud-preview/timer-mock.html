@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Timer and phase variants</title>
+<style>
+  @font-face { font-family: Arch; src: url('/assets/fonts/Archivo-BlackItalic.ttf'); }
+  html, body { margin: 0; background: #0c0a14; color: #e8e4f4; }
+  .panel { position: relative; width: 1000px; height: 250px; margin: 0 0 14px; overflow: hidden; background: url('plates/plate-fight.jpg') right top / 1920px 1080px; font-family: Arch, sans-serif; color: #fff; }
+  .lbl { position: absolute; left: 14px; top: 12px; font: 600 17px Inter, Arial, sans-serif; background: #000c; padding: 5px 10px; border-radius: 6px; }
+  .legend { position: absolute; left: 14px; bottom: 14px; font: 13px/1.5 Inter, Arial, sans-serif; background: #000a; padding: 6px 10px; border-radius: 6px; max-width: 360px; }
+  .pair { position: absolute; right: 40px; top: 30px; display: flex; gap: 60px; align-items: flex-start; }
+  .one { position: relative; }
+  .cap { position: absolute; left: 0; right: 0; bottom: -26px; text-align: center; font: 12px Inter, Arial, sans-serif; color: #b9b2d6; }
+  svg.abs { position: absolute; left: 0; top: 0; overflow: visible; }
+  .t { position: absolute; white-space: nowrap; }
+  .num { text-shadow: 4px 4px 0 #07050f, -2px -2px 0 #07050f, 2px -2px 0 #07050f, -2px 2px 0 #07050f, 2px 2px 0 #07050f; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute"><defs>
+  <filter id="ink" x="-10%" y="-20%" width="120%" height="140%"><feTurbulence type="fractalNoise" baseFrequency="0.05" numOctaves="3" seed="4"/><feDisplacementMap in="SourceGraphic" scale="6"/></filter>
+  <filter id="brush" x="-5%" y="-60%" width="110%" height="220%"><feTurbulence type="fractalNoise" baseFrequency="0.012 0.3" numOctaves="3" seed="2"/><feDisplacementMap in="SourceGraphic" scale="12"/></filter>
+  <filter id="splat" x="-30%" y="-30%" width="160%" height="160%"><feTurbulence type="fractalNoise" baseFrequency="0.05" numOctaves="4" seed="11"/><feDisplacementMap in="SourceGraphic" scale="16"/></filter>
+</defs></svg>
+<div id="root"></div>
+<script>
+const INK = '#07050f', YEL = '#ffe14d', VIO = '#170a38', RIM = '#9378ff', HOT = '#ff3b47'
+const STATES = [
+  { time: '3:12', phase: 'TEMPEST', late: false, cap: 'normal' },
+  { time: '0:25', phase: 'EYE OF THE STORM', late: true, cap: 'last 30 s (pulses)' }
+]
+const tw = (s, px) => s.length * px * 0.62
+
+// ---------- A: ink medallion clock, phase on a brush stroke under it ----------
+function A(s) {
+  const D = 150, r = D / 2
+  const ring = s.late ? HOT : YEL
+  const pw = Math.max(150, tw(s.phase, 17) + 40)
+  return `<div class="one" style="width:${Math.max(D, pw)}px;height:${D + 30}px">
+    <svg class="abs" width="${Math.max(D, pw)}" height="${D + 30}">
+      <g transform="translate(${(Math.max(D, pw) - D) / 2} 0)" filter="url(#ink)"><circle cx="${r + 5}" cy="${r + 5}" r="${r - 4}" fill="${INK}"/><circle cx="${r}" cy="${r}" r="${r - 4}" fill="${INK}"/><circle cx="${r}" cy="${r}" r="${r - 11}" fill="${s.late ? '#3a0a1e' : '#2a1760'}" stroke="${ring}" stroke-width="5"/><circle cx="${r + 56}" cy="${r - 48}" r="6" fill="${INK}"/></g>
+      <g filter="url(#brush)" transform="translate(${(Math.max(D, pw) - pw) / 2} ${D - 22})"><path d="M4 8 C ${pw * 0.3} 0, ${pw * 0.7} 6, ${pw} 2 L ${pw - 8} 34 C ${pw * 0.6} 40, ${pw * 0.3} 32, 0 38 Z" fill="${ring}"/></g>
+    </svg>
+    <div class="t num" style="left:0;right:0;top:${r - 26}px;text-align:center;font-size:38px;color:${s.late ? '#ffd0d4' : '#fff'}">${s.time}</div>
+    <div class="t" style="left:0;right:0;top:${D - 14}px;text-align:center;font-size:17px;color:${INK}">${s.phase}</div>
+    <div class="cap">${s.cap}</div></div>`
+}
+
+// ---------- B: ink tile (like the skill squares), phase on a tab hanging off the bottom ----------
+function B(s) {
+  const W = 176, H = 92
+  const tab = s.late ? HOT : YEL
+  const pw = tw(s.phase, 16) + 30
+  return `<div class="one" style="width:${Math.max(W, pw) + 10}px;height:${H + 40}px">
+    <svg class="abs" width="${W + 10}" height="${H + 40}">
+      <g filter="url(#ink)"><rect x="10" y="10" width="${W - 6}" height="${H - 6}" fill="${INK}"/><rect x="2" y="2" width="${W - 6}" height="${H - 6}" fill="${s.late ? '#3a0a1e' : VIO}" stroke="${s.late ? HOT : INK}" stroke-width="5"/><rect x="5" y="5" width="${W - 12}" height="${H - 12}" fill="none" stroke="${s.late ? HOT : RIM}" stroke-width="3"/></g>
+    </svg>
+    <div class="t num" style="left:0;width:${W - 4}px;top:12px;text-align:center;font-size:52px;color:${s.late ? '#ffd0d4' : '#fff'}">${s.time}</div>
+    <div class="t" style="right:${Math.max(0, (W - 4) - pw) / 2 + 6}px;top:${H - 16}px;font-size:16px;color:${INK};background:${tab};padding:3px 12px;transform:skewX(-14deg);box-shadow:4px 4px 0 ${INK}">${s.phase}</div>
+    <div class="cap" style="bottom:-30px">${s.cap}</div></div>`
+}
+
+// ---------- C: brush strokes, time on a dark stroke, phase on a yellow stroke under it ----------
+function C(s) {
+  const W = 210
+  const pw = Math.max(170, tw(s.phase, 17) + 46)
+  const stroke = (w, h, fill) => `<path d="M4 ${h * 0.2} C ${w * 0.3} 0, ${w * 0.7} ${h * 0.1}, ${w} ${h * 0.12} L ${w - 10} ${h * 0.92} C ${w * 0.6} ${h}, ${w * 0.3} ${h * 0.85}, 0 ${h * 0.95} Z" fill="${fill}"/>`
+  return `<div class="one" style="width:${Math.max(W, pw) + 10}px;height:140px">
+    <svg class="abs" width="${Math.max(W, pw) + 10}" height="140">
+      <g filter="url(#brush)" transform="translate(${Math.max(W, pw) - W} 8)"><g transform="translate(6 6)">${stroke(W, 70, INK)}</g>${stroke(W, 70, s.late ? '#3a0a1e' : '#2a1760')}</g>
+      <g filter="url(#brush)" transform="translate(${Math.max(W, pw) - pw + 4} 76)"><g transform="translate(5 5)">${stroke(pw, 34, INK)}</g>${stroke(pw, 34, s.late ? HOT : YEL)}</g>
+    </svg>
+    <div class="t num" style="right:10px;width:${W}px;top:10px;text-align:center;font-size:56px;color:${s.late ? '#ffd0d4' : '#fff'}">${s.time}</div>
+    <div class="t" style="right:6px;width:${pw}px;top:82px;text-align:center;font-size:17px;color:${INK}">${s.phase}</div>
+    <div class="cap" style="bottom:-6px">${s.cap}</div></div>`
+}
+
+const legend = 'Top right of the screen. Left: a normal moment. Right: the last 30 s, which turns red and pulses.'
+document.getElementById('root').innerHTML = [
+  `<div class="panel"><div class="lbl">A · Clock medallion</div><div class="legend">${legend} The clock is an ink medallion like the wisp; the phase sits on a brush stroke across its foot.</div><div class="pair">${STATES.map(A).join('')}</div></div>`,
+  `<div class="panel"><div class="lbl">B · Ink tile + tab</div><div class="legend">${legend} The clock is an ink tile like the skill squares; the phase hangs off it on a slanted tab, like the key tabs.</div><div class="pair">${STATES.map(B).join('')}</div></div>`,
+  `<div class="panel"><div class="lbl">C · Brush strokes</div><div class="legend">${legend} Same strokes as the HP bar: the time on a dark stroke, the phase on a yellow one under it.</div><div class="pair">${STATES.map(C).join('')}</div></div>`
+].join('')
+</script>
+</body>
+</html>

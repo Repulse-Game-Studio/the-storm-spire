@@ -98,7 +98,7 @@ export const run = {
   aimSource: T.AIM_FALLBACK as 'camera' | 'avatar',
 
   stats: freshStats(),
-  bestGrade: '',
+  bestScore: -1, // the best style score this session (-1: no run finished yet)
   bestWinLeft: -1,
   runs: 0
 }
@@ -188,7 +188,7 @@ export function freshHud() {
     vignette: Color4.create(1, 0.1, 0.05, 1),
     vignetteT: 0,
     vignetteLen: 1,
-    weakPop: 0, // the WEAK SPOT chip pops on every weak-spot hit
+    weakPop: 0, // the WEAK SPOT chip flashes white on every weak-spot hit
     levelPop: 0,
     slotFlash: {} as Partial<Record<AbilityId, number>>, // a key press flashes its slot (even on cooldown)
     trayT: 0 // seconds since the level-up cards opened (they rise in)

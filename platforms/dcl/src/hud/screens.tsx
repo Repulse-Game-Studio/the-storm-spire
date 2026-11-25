@@ -1,45 +1,46 @@
-// The lobby title (left: a small yellow caption, the tall poster title, the yellow tape) and the end screen (win or
-// death) in the same language: a violet slab with the rim and the hard shadow, heavy italic, yellow accents.
+// The lobby title (left: the caption on a white brush stroke, the inked logo struck by the bolt, the call to action
+// on a yellow stroke) and the end screen (win or death): a violet slab with the rim and the hard shadow, heavy italic, yellow accents.
 import ReactEcs, { UiEntity } from '@dcl/sdk/react-ecs'
 import { END, LOBBY } from '@shared/spire/onboarding'
-import { T, TalentId } from '@shared/spire/tuning'
-import { gradeFor, restart, retry, runScore } from '../fight'
+import { RANKS, rankIndex, SCORE, ScoreRow } from '@shared/spire/score'
+import { T } from '@shared/spire/tuning'
+import { restart, retry, runStyle } from '../fight'
 import { run, screen } from '../state'
 import { ui } from './art'
-import { Box, fitSize, Glyph, KeyCap, Pip, SlabBox, slabBoxW, textW, Txt } from './parts'
-import { SLABS, TAPE } from './shapes'
-import { C, clamp01, fmt, withA } from './theme'
+import { barX, BrushBar, fitSize, Glyph, Img, slabBoxW, StrokeBox, textW, Txt } from './parts'
+import { BRUSH, LOGO, SLABS, STAGE_COL } from './shapes'
+import { C, clamp01, fmt, hex, withA } from './theme'
 
 export function Lobby() {
   if (run.flow !== 'lobby' || screen.titleT <= 0) return null
   const a = clamp01(screen.titleT / 0.6)
-  const tapeW = Math.ceil(textW(LOBBY.tape, 30, 'anton') + 68)
-  const tex = ui('tape')
-  const s = (TAPE.notch + 1) / TAPE.texW
+  const kickW = Math.ceil(textW(LOBBY.kicker, 20, 'archivo') + 90)
+  const goalW = Math.ceil(textW(LOBBY.goal, 32, 'anton') + 120)
+  const time = fmt(T.FIGHT_SECONDS)
+  const rule = [
+    { v: LOBBY.rule, color: C.white },
+    { v: time, color: C.yel }
+  ]
+  // Everything lines up with the logo's letters (LOGO.inkLeft), not the edge of its image.
+  const x = LOGO.inkLeft
   return (
-    <UiEntity uiTransform={{ positionType: 'absolute', position: { top: 290, left: 120 }, flexDirection: 'column', opacity: a }}>
-      <Txt v={LOBBY.kicker} size={22} w={700} h={26} face="archivo" color={C.yel} align="middle-left" shadow={2} />
-      <UiEntity uiTransform={{ height: 12 }} />
-      {LOBBY.title.map((line) => (
-        <Txt key={line} v={line} size={170} w={Math.ceil(textW(line, 170, 'anton') + 40)} h={153} face="anton" align="middle-left" shadow={8} />
-      ))}
-      <UiEntity uiTransform={{ height: 12 }} />
-      <UiEntity
-        uiTransform={{ width: tapeW, height: TAPE.h, justifyContent: 'center', alignItems: 'center' }}
-        uiBackground={tex ? { textureMode: 'nine-slices', texture: { src: tex }, textureSlices: { left: s, right: s, top: 0, bottom: 0 } } : { color: C.yel }}
-      >
-        <Txt v={LOBBY.tape} size={30} w={tapeW - 60} h={TAPE.h} face="anton" color={C.violet} />
+    <UiEntity uiTransform={{ positionType: 'absolute', position: { top: 270, left: 100 }, width: LOGO.w, height: LOGO.h + 130, opacity: a }}>
+      {ui('logo') ? (
+        <Img name="logo" w={LOGO.w} h={LOGO.h} abs={{ top: 0, left: 0 }} />
+      ) : (
+        <Txt v={LOBBY.title.join(' ')} size={110} w={LOGO.w} h={LOGO.h} face="anton" align="middle-left" shadow={8} abs={{ top: 0, left: x }} />
+      )}
+      <StrokeBox w={kickW} h={42} tint={C.white} abs={{ top: 8, left: x }}>
+        <Txt v={LOBBY.kicker} size={20} w={kickW - 60} h={42} face="archivo" color={C.ink} />
+      </StrokeBox>
+      <StrokeBox w={goalW} h={62} tint={C.yel} abs={{ top: LOGO.h + 12, left: x }}>
+        <Txt v={LOBBY.goal} size={32} w={goalW - 80} h={62} face="anton" color={C.ink} />
+      </StrokeBox>
+      <UiEntity uiTransform={{ positionType: 'absolute', position: { top: LOGO.h + 88, left: x + 6 }, height: 34, flexDirection: 'row', alignItems: 'center' }}>
+        {rule.map((r) => (
+          <Txt key={r.v} v={r.v} size={26} w={Math.ceil(textW(r.v, 26, 'archivo') + 12)} h={34} face="archivo" color={r.color} outline={2} shadow={3} />
+        ))}
       </UiEntity>
-    </UiEntity>
-  )
-}
-
-function Row(props: { key?: string | number; k: string; v: string; w: number; size?: number }) {
-  const s = props.size ?? 18
-  return (
-    <UiEntity uiTransform={{ width: props.w, height: s + 10, flexDirection: 'row', alignItems: 'center' }}>
-      <Txt v={props.k} size={s} w={props.w * 0.62} h={s + 10} color={withA(C.white, 0.75)} align="middle-left" />
-      <Txt v={props.v} size={s} w={props.w * 0.38} h={s + 10} face="archivo" align="middle-right" />
     </UiEntity>
   )
 }
@@ -55,96 +56,165 @@ function deathTip(): string {
   return END.tips.move
 }
 
-function Btn(props: { v: string; k: string; yellow?: boolean; onClick: () => void }) {
-  const name = props.yellow ? 'btn' : 'btnV'
-  const tw = Math.ceil(textW(props.v, 24, 'archivo') + 12)
-  const body = tw + 80
+const BTN_GAP = 30
+const btnW = (v: string, k: string) => Math.ceil(textW(`${k}   ${v}`, 28, 'archivo') + 110)
+
+/** A button on a brush stroke: the key, then the label. Clickable. */
+function Btn(props: { key?: string; v: string; k: string; yellow?: boolean; x: number; onClick: () => void }) {
+  const label = `${props.k}   ${props.v}`
+  const w = btnW(props.v, props.k)
   return (
-    <SlabBox name={name} w={slabBoxW(name, body)} onClick={props.onClick} margin={{ left: 12, right: 12 }}>
-      <KeyCap k={props.k} />
-      <UiEntity uiTransform={{ width: 10, height: 1 }} />
-      <Txt v={props.v} size={24} w={tw} h={SLABS.btn.h} face="archivo" color={props.yellow ? C.ink : C.white} />
-    </SlabBox>
+    <UiEntity uiTransform={{ positionType: 'absolute', position: { top: 960, left: props.x }, width: w, height: 60 }} onMouseDown={props.onClick}>
+      <StrokeBox w={w} h={60} tint={props.yellow ? C.yel : LILAC} abs={{ top: 0, left: 0 }}>
+        <Txt v={label} size={28} w={w - 60} h={60} face="archivo" color={C.ink} />
+      </StrokeBox>
+    </UiEntity>
   )
 }
 
-const PW = 860
-const PH = 640
+const LILAC = hex('#cfc8ea')
+const STAGE_TINT = STAGE_COL.map((h) => hex(h))
+const MUTED = hex('#b9b2d6')
+// Two columns across the screen inside 120 px margins: the breakdown takes ~57 %, the rank ~40 % (centred in it).
+const LEFT = 120
+const COL_W = 950
+const RANK_L = LEFT + COL_W + 60
+const RANK_W = 1920 - 120 - RANK_L
+const RANK_X = RANK_L + RANK_W / 2
+const ROW_H = 48
+const MUL_W = 230
+const PTS_W = 200
+/** "12,345" */
+const n = (v: number) => Math.round(v).toLocaleString('en-US')
+const signed = (v: number) => `${v < 0 ? '\u2212' : '+'}${n(Math.abs(v))}`
+/** What a row's middle column says: "14 x 150", "0:54 x 100/s", "214 HP x 10". */
+function rowMul(r: ScoreRow): string {
+  const each = n(Math.abs(SCORE[r.id].each))
+  if (r.id === 'time') return `${fmt(r.count)} \u00d7 ${each}/s`
+  if (r.id === 'hurt') return `${n(r.count)} HP \u00d7 ${each}`
+  return `${n(r.count)} \u00d7 ${each}`
+}
 
+/** The boss bar as it stood when you fell, the phase bolts on it (spent ones grey) and a marker: YOU FELL HERE. */
+function FellBar(props: { top: number }) {
+  const S = END.style
+  const f = Math.max(0, run.bossHp / T.BOSS_HP)
+  const bw = COL_W
+  const w = COL_W
+  const pct = `${Math.round(f * 100)}%`
+  const pctW = Math.ceil(textW(pct, 44, 'archivo') + 10)
+  const label = S.hpLeft
+  const phase = S.phase(run.stats.phaseReached + 1, T.STORM_PHASES.length)
+  const phaseW = Math.ceil(textW(phase, 20, 'archivo') + 80)
+  const thresholds = T.STORM_PHASES.map((p, i) => ({ at: p.hpFrom, phase: i })).filter((t) => t.at < 1)
+  const mx = Math.round(barX(BRUSH.boss.slab, bw, f))
+  const B = 74
+  return (
+    <UiEntity uiTransform={{ positionType: 'absolute', position: { top: props.top, left: LEFT }, width: w, height: 130 }}>
+      {/* Left: the boss HP left, big and red, with its label; right, over the bar's end: the phase on a stroke. */}
+      <Txt v={pct} size={44} w={pctW} h={52} face="archivo" align="middle-left" color={C.hurt} outline={3} shadow={4} abs={{ top: -6, left: 2 }} />
+      <Txt v={label} size={20} w={400} h={30} face="archivo" align="middle-left" color={LILAC} outline={1} abs={{ top: 12, left: pctW + 6 }} />
+      <StrokeBox w={phaseW} h={40} tint={STAGE_TINT[Math.min(run.stats.phaseReached, STAGE_TINT.length - 1)]} abs={{ top: 2, left: w - phaseW - 6 }}>
+        <Txt v={phase} size={20} w={phaseW - 50} h={40} face="archivo" color={C.ink} />
+      </StrokeBox>
+      <UiEntity uiTransform={{ positionType: 'absolute', position: { top: 58, left: 0 }, width: bw, height: SLABS.bossInk.h }}>
+        <BrushBar bar="boss" w={bw} fills={[{ to: f, color: C.hurt }]} />
+        {thresholds.map((t) => (
+          <Img key={t.phase} name={run.stage >= t.phase ? 'bolt_spent' : 'bolt'} w={B} h={B} abs={{ top: SLABS.bossInk.h / 2 - B / 2, left: Math.round(barX(BRUSH.boss.slab, bw, t.at)) - B / 2 }} />
+        ))}
+      </UiEntity>
+      <Img name="notch_up" w={26} h={26} abs={{ top: 58 + SLABS.bossInk.h + 6, left: mx - 13 }} />
+      <Txt v={S.fell} size={17} w={200} h={26} face="archivo" align="middle-left" outline={1} abs={{ top: 58 + SLABS.bossInk.h + 6, left: mx + 22 }} />
+    </UiEntity>
+  )
+}
+
+/**
+ * The end screen (win or death), Devil May Cry style. Left: the title on a dark stroke; on a death, the boss bar as
+ * it stood with YOU FELL HERE; then the style score row by row (count x points, penalties in red) and the total.
+ * Right (40 % of the width, everything centred in it): the rank letter stamped in an ink splat (yellow on a win, red on a death), its name, the D..SSS ladder with
+ * yours lit, your best this session, and on a death a tip. Retry / back to start centred at the bottom.
+ */
 export function EndScreen() {
   if ((run.flow !== 'dead' && run.flow !== 'won') || run.endDelay > 0) return null
   const won = run.flow === 'won'
-  const s = run.stats
-  const score = runScore(won)
-  const grade = gradeFor(score)
-  const R = END.rows
-  const rows: [string, string][] = [
-    [R.damage, `${Math.round(s.damageDealt)}`],
-    [R.wisp, `${s.wispHits}/${s.wispShots}`],
-    [R.crits, `${s.crits} / ${s.weakSpots}`],
-    [R.skill, `${s.dodges} / ${s.parries} / ${s.stomps}`],
-    [R.spells, `${s.lances} (${s.lanceHits}) / ${s.dashes} / ${s.sunflares}`],
-    [R.shards, `${s.shardlings}`],
-    [R.jumps, `${s.sweepsJumped} / ${s.ringsJumped}`],
-    [R.skyfalls, `${s.skyfallsDodged} / ${s.washBacks}`],
-    [R.hits, `${s.hitsTaken} / ${Math.round(s.damageTaken)}`],
-    [R.potions, `${s.potions}`],
-    [R.best, run.bestWinLeft >= 0 ? fmt(run.bestWinLeft) : '-'],
-    run.god ? [R.god, 'ON'] : ['', '']
-  ]
-  const Hd = END.head
-  const talents = (Object.keys(run.talents) as TalentId[]).filter((id) => run.talents[id] > 0)
+  const S = END.style
+  const { rows, total } = runStyle(won)
+  const ri = rankIndex(total)
+  const rank = RANKS[ri]
+  const accent = won ? C.yel : C.hurt
   const title = won ? END.won : END.lost
-  const inner = PW - 60
+  const titleSize = fitSize(title, 64, 900, 'archivo')
+  const titleW = Math.ceil(textW(title, titleSize, 'archivo') + 160)
+  const rowsTop = won ? 260 : 370
+  const totalTop = rowsTop + rows.length * ROW_H + 8
+  const best = run.bestScore >= 0 ? `${RANKS[rankIndex(run.bestScore)].letter} \u00b7 ${n(run.bestScore)}` : ''
+  const SPL = Math.min(460, RANK_W + 20)
+  const nameW = Math.ceil(textW(rank.name, 34, 'archivo') + 120)
+  // Each rank's own lettering when it's drawn (T.HUD.rankArt), else the letter on a splat in the outcome's colour.
+  const art = `rank_${rank.letter.toLowerCase()}`
+  const custom = T.HUD.rankArt === 'custom' && ui(art) ? art : ''
+  // The letter(s) fit inside the splat's solid middle: S up to 280 px, SSS shrinks to fit.
+  const letterSize = fitSize(rank.letter, 280, SPL * 0.6, 'archivo')
+  const tip = won ? '' : deathTip()
+  // Both buttons side by side, centred on the screen.
+  const btnX = Math.round((1920 - btnW(END.retry, 'E') - BTN_GAP - btnW(END.back, 'F')) / 2)
+  // The rank column (art, name, ladder, best, tip) is centred top to bottom on the screen.
+  const colH = SPL + (tip ? 276 : 154)
+  const y0 = Math.round((1080 - colH) / 2)
   return (
-    <UiEntity
-      uiTransform={{ positionType: 'absolute', position: { top: 0, left: 0 }, width: '100%', height: '100%', justifyContent: 'center', alignItems: 'center' }}
-      uiBackground={{ color: withA(C.ink, won ? 0.45 : 0.6) }}
-    >
-      <Box w={PW} h={PH} fill={C.violet} rim={C.rim} column align="center" justify="flex-start" pad={24}>
-        <Txt v={title} size={fitSize(title, 60, inner, 'archivo')} w={inner} h={70} face="archivo" color={won ? C.yel : C.magenta} shadow={5} />
-        <Txt v={won ? END.wonLine(fmt(run.timeLeft), Math.ceil(run.hp), run.maxHp) : run.deathReason} size={20} w={inner} h={28} />
-        <UiEntity uiTransform={{ width: inner, height: 150, flexDirection: 'row', alignItems: 'center', margin: { top: 8 } }}>
-          <UiEntity uiTransform={{ width: 200, height: 120, justifyContent: 'center', alignItems: 'center' }}>
-            <SlabBox name="lvl" w={slabBoxW('lvl', 90)}>
-              <Txt v={grade} size={60} w={90} h={90} face="archivo" color={C.ink} />
-            </SlabBox>
-          </UiEntity>
-          <UiEntity uiTransform={{ width: inner - 220, flexDirection: 'column' }}>
-            <Row k={Hd.score} v={`${score} / 100${run.bestGrade ? `  BEST ${run.bestGrade}` : ''}`} w={inner - 220} size={20} />
-            <Row k={Hd.time} v={fmt(s.elapsed)} w={inner - 220} size={20} />
-            <Row k={Hd.phase} v={`${s.phaseReached + 1}/${T.STORM_PHASES.length}  ${T.STORM_PHASES[s.phaseReached].name.toUpperCase()}`} w={inner - 220} size={20} />
-            <Row k={Hd.hp} v={`${Math.ceil(run.bossHp)} / ${T.BOSS_HP}`} w={inner - 220} size={20} />
-          </UiEntity>
+    <UiEntity uiTransform={{ positionType: 'absolute', position: { top: 0, left: 0 }, width: '100%', height: '100%' }} uiBackground={{ color: withA(C.ink, 0.84) }}>
+      <StrokeBox w={titleW} h={110} tint={C.violet} abs={{ top: 60, left: LEFT - 10 }}>
+        <Txt v={title} size={titleSize} w={titleW - 120} h={110} face="archivo" color={accent} />
+      </StrokeBox>
+      {won ? (
+        <Txt v={S.wonLine(fmt(run.timeLeft))} size={24} w={COL_W} h={34} face="archivo" align="middle-left" color={LILAC} outline={1} abs={{ top: 196, left: LEFT + 4 }} />
+      ) : (
+        <FellBar top={200} />
+      )}
+      {rows.map((r, i) => (
+        <UiEntity key={r.id} uiTransform={{ positionType: 'absolute', position: { top: rowsTop + i * ROW_H, left: LEFT }, width: COL_W, height: 44, flexDirection: 'row', alignItems: 'center' }}>
+          <Glyph id={SCORE[r.id].icon} size={40} color={C.white} />
+          <UiEntity uiTransform={{ width: 16, height: 1 }} />
+          <Txt v={S.rows[r.id]} size={24} w={COL_W - 40 - 16 - MUL_W - PTS_W} h={44} face="archivo" align="middle-left" outline={1} />
+          <Txt v={rowMul(r)} size={21} w={MUL_W} h={44} face="archivo" align="middle-right" color={MUTED} />
+          <Txt v={signed(r.points)} size={28} w={PTS_W} h={44} face="archivo" align="middle-right" color={r.points < 0 ? C.hurt : C.yel} outline={2} shadow={3} />
         </UiEntity>
-        <UiEntity uiTransform={{ width: inner, height: 4, margin: { top: 6, bottom: 8 } }} uiBackground={{ color: withA(C.rim, 0.5) }} />
-        <UiEntity uiTransform={{ width: inner, height: 170, flexDirection: 'row', justifyContent: 'space-between' }}>
-          {[0, 1].map((col) => (
-            <UiEntity key={col} uiTransform={{ width: inner / 2 - 20, flexDirection: 'column' }}>
-              {rows.slice(col * 6, col * 6 + 6).map(([k, v], i) => (
-                <Row key={i} k={k} v={v} w={inner / 2 - 20} />
-              ))}
-            </UiEntity>
-          ))}
+      ))}
+      <UiEntity uiTransform={{ positionType: 'absolute', position: { top: totalTop, left: LEFT }, width: COL_W, height: 6 }} uiBackground={{ color: C.ink }}>
+        <UiEntity uiTransform={{ positionType: 'absolute', position: { top: 6, left: 0 }, width: COL_W, height: 2 }} uiBackground={{ color: C.rim }} />
+      </UiEntity>
+      <Txt v={S.total} size={34} w={300} h={60} face="archivo" align="middle-left" outline={2} shadow={4} abs={{ top: totalTop + 18, left: LEFT }} />
+      <Txt v={n(total)} size={72} w={500} h={86} face="archivo" align="middle-right" color={accent} outline={3} shadow={5} abs={{ top: totalTop + 8, left: LEFT + COL_W - 500 }} />
+
+      {custom ? (
+        <Img name={custom} w={SPL} h={SPL} abs={{ top: y0, left: RANK_X - SPL / 2 }} />
+      ) : (
+        <UiEntity uiTransform={{ positionType: 'absolute', position: { top: y0, left: RANK_X - SPL / 2 }, width: SPL, height: SPL }}>
+          <Img name="splat_blank" w={SPL} h={SPL} color={accent} abs={{ top: 0, left: 0 }} fallback={accent} />
+          <Txt v={rank.letter} size={letterSize} w={SPL} h={SPL} face="archivo" color={C.ink} abs={{ top: 0, left: 0 }} />
         </UiEntity>
-        <UiEntity uiTransform={{ width: inner, height: 52, flexDirection: 'row', justifyContent: 'center', alignItems: 'center' }}>
-          {talents.map((id) => (
-            <UiEntity key={id} uiTransform={{ width: 48, height: 52, flexDirection: 'column', alignItems: 'center' }}>
-              <Glyph id={id} size={36} color={C.yel} />
-              <UiEntity uiTransform={{ height: 12, flexDirection: 'row' }}>
-                {Array.from({ length: Math.min(run.talents[id], 4) }, (_x, i) => (
-                  <Pip key={i} size={10} color={C.yel} />
-                ))}
-              </UiEntity>
-            </UiEntity>
-          ))}
-        </UiEntity>
-        {!won ? <Txt v={deathTip()} size={18} w={inner} h={46} wrap /> : <UiEntity uiTransform={{ width: 1, height: 46 }} />}
-        <UiEntity uiTransform={{ width: inner, height: 70, flexDirection: 'row', justifyContent: 'center', alignItems: 'center' }}>
-          <Btn v={END.retry} k="E" yellow onClick={retry} />
-          <Btn v={END.back} k="F" onClick={restart} />
-        </UiEntity>
-      </Box>
+      )}
+      <StrokeBox w={nameW} h={64} tint={C.white} abs={{ top: y0 + SPL - 25, left: RANK_X - nameW / 2 }}>
+        <Txt v={rank.name} size={34} w={nameW - 80} h={64} face="archivo" color={C.ink} />
+      </StrokeBox>
+      <UiEntity uiTransform={{ positionType: 'absolute', position: { top: y0 + SPL + 65, left: RANK_L }, width: RANK_W, height: 56, flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'center' }}>
+        {RANKS.map((r, i) => {
+          const on = i === ri
+          const size = on ? 42 : 26
+          return <Txt key={r.letter} v={r.letter} size={size} w={Math.ceil(textW(r.letter, size, 'archivo') + 14)} h={Math.round(size * 1.3)} face="archivo" color={on ? C.white : hex('#4a3d80')} outline={on ? 2 : 0} shadow={on ? 3 : 0} />
+        })}
+      </UiEntity>
+      {best ? (
+        <Txt v={`${S.best}   ${best}`} size={18} w={RANK_W} h={26} face="archivo" color={MUTED} abs={{ top: y0 + SPL + 128, left: RANK_L }} />
+      ) : null}
+      {tip ? (
+        <StrokeBox w={RANK_W + 40} h={96} tint={C.white} drop={0.02} abs={{ top: y0 + SPL + 180, left: RANK_L - 20 }}>
+          <Txt v={tip} size={17} w={RANK_W - 50} h={96} face="archivo" color={C.ink} wrap />
+        </StrokeBox>
+      ) : null}
+      <Btn v={END.retry} k="E" yellow x={btnX} onClick={retry} />
+      <Btn v={END.back} k="F" x={btnX + btnW(END.retry, 'E') + BTN_GAP} onClick={restart} />
     </UiEntity>
   )
 }

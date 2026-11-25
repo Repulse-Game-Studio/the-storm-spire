@@ -54,7 +54,7 @@ function startGust() {
   const text = `GUST from the ${b.from}`
   // Don't stomp on the cast bar or another countdown line: fall back to the status line.
   if (warning.t > 0 || casting()) say(`${text} in ${T.GUST_WARN.toFixed(0)}: brace or move inward`, T.GUST_WARN)
-  else warnFor('gust', text, 'Brace: move inward, away from the edge', T.GUST_WARN, 'orange')
+  else warnFor('gust', text, 'Step inward', T.GUST_WARN, 'orange')
 }
 
 const jitter = (s: number) => s * rand(1 - T.GUST_JITTER, 1 + T.GUST_JITTER)

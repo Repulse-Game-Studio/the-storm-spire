@@ -25,6 +25,7 @@
     "fx": "node tools/make-fx.mjs",
     "fxlab": "npm --prefix platforms/dcl-fxlab start --",
     "hud": "node tools/make-hud.mjs",
+    "hud:preview": "node tools/hud-preview/serve.mjs",
     "preview:art": "node tools/preview-art.mjs"
   },
   "devDependencies": {

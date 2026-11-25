@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Storm Spire HUD preview</title>
+<style>
+  @font-face { font-family: HudArchivo; src: url('/assets/fonts/Archivo-BlackItalic.ttf'); }
+  @font-face { font-family: HudAnton; src: url('/assets/fonts/Anton-Regular.ttf'); }
+  /* The client's built-in sans (used for the card descriptions and end-screen rows) is Inter in the explorer;
+     the local Inter or the system sans stands in for it here. */
+  @font-face { font-family: HudSans; src: local('Inter'), local('Inter Regular'), local('Arial'); }
+  :root {
+    --bg: #0c0a14; --panel: #15121f; --line: #2a2540; --ink: #e8e4f4; --mute: #8c86a3;
+    --acc: #ffe14d; --pin: #ff33d9;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); font: 14px/1.4 system-ui, sans-serif; }
+  body { display: grid; grid-template-columns: 250px 1fr 320px; grid-template-rows: auto 1fr; height: 100vh; }
+  header { grid-column: 1 / -1; display: flex; gap: 10px; align-items: center; padding: 8px 12px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  header h1 { font-size: 15px; margin: 0 8px 0 0; white-space: nowrap; }
+  header .sp { flex: 1; }
+  button, select, input[type=text] { font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 5px 10px; }
+  button { cursor: pointer; }
+  button:hover { border-color: #4a4370; }
+  button.on { background: var(--acc); color: #07050f; border-color: var(--acc); }
+  #scrub { width: 200px; }
+  #time { font-variant-numeric: tabular-nums; color: var(--mute); min-width: 110px; }
+  aside { overflow: auto; border-right: 1px solid var(--line); padding: 8px; }
+  #list h3 { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: var(--mute); margin: 14px 6px 4px; }
+  #list button { display: flex; width: 100%; text-align: left; border: 0; background: none; padding: 6px 8px; border-radius: 6px; gap: 6px; }
+  #list button span { flex: 1; }
+  #list button em { font-style: normal; background: var(--pin); color: #fff; border-radius: 9px; font-size: 11px; padding: 0 6px; align-self: center; }
+  #list button em:empty { display: none; }
+  #list button:hover { background: var(--panel); }
+  #list button.on { background: var(--panel); color: var(--ink); border: 0; box-shadow: inset 3px 0 var(--acc); }
+  main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+  #info { padding: 6px 12px; color: var(--mute); min-height: 30px; }
+  #info b { color: var(--ink); margin-right: 8px; }
+  #stage-wrap { position: relative; flex: 1; min-height: 0; overflow: hidden; }
+  #stage { position: absolute; width: 1920px; height: 1080px; transform-origin: 0 0; overflow: hidden; background: #000; }
+  #plate { position: absolute; inset: 0; background-size: cover; background-position: center; }
+  #plate.dark { background: #1b1830; }
+  #plate.checker { background: repeating-conic-gradient(#2a2a2a 0 25%, #3a3a3a 0 50%) 0 0 / 40px 40px; }
+  #hud { position: absolute; inset: 0; display: flex; pointer-events: none; }
+  #hud [data-click] { pointer-events: auto; cursor: pointer; }
+  #hud.probe, #hud.probe * { pointer-events: auto !important; }
+  #stage-wrap.commenting #stage { cursor: crosshair; }
+  #stage-wrap.commenting #hud [data-click] { pointer-events: none; }
+  #pins { position: absolute; inset: 0; pointer-events: none; }
+  .pin, #ghost { position: absolute; width: 40px; height: 40px; margin: -40px 0 0 0; border-radius: 20px 20px 20px 2px; background: var(--pin); color: #fff; border: 3px solid #fff; font: 700 20px system-ui; pointer-events: auto; padding: 0; box-shadow: 0 3px 10px #0008; }
+  .pin.done { background: #5b5f6b; }
+  #ghost { pointer-events: none; opacity: .8; }
+  #draft { position: absolute; width: 420px; background: var(--panel); border: 2px solid var(--pin); border-radius: 10px; padding: 14px; z-index: 5; font-size: 22px; box-shadow: 0 10px 40px #000a; }
+  #draft .tgt { color: var(--mute); font-size: 18px; margin-bottom: 8px; }
+  #draft textarea { width: 100%; height: 130px; font: 22px/1.35 system-ui; color: var(--ink); background: #0c0a14; border: 1px solid var(--line); border-radius: 6px; padding: 8px; }
+  #draft .row { display: flex; gap: 8px; justify-content: flex-end; margin-top: 8px; }
+  #draft button { font-size: 20px; }
+  #side { border-left: 1px solid var(--line); border-right: 0; display: flex; flex-direction: column; gap: 8px; }
+  #side .bar { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  #side label { color: var(--mute); display: flex; gap: 6px; align-items: center; }
+  #storage { color: var(--mute); font-size: 12px; }
+  #comments { display: flex; flex-direction: column; gap: 8px; }
+  .comment { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; transition: border-color .3s; }
+  .comment.flash { border-color: var(--pin); }
+  .comment.done { opacity: .55; }
+  .comment .meta { display: flex; gap: 6px; align-items: center; }
+  .comment .num { background: var(--pin); color: #fff; border-radius: 9px; font-size: 11px; padding: 0 6px; }
+  .comment.done .num { background: #5b5f6b; }
+  .comment .goto { color: var(--acc); margin-left: auto; font-size: 12px; text-align: right; }
+  .comment .target { color: var(--mute); font: 11px ui-monospace, monospace; margin: 2px 0 4px; }
+  .comment .text { white-space: pre-wrap; }
+  .comment .actions { display: flex; gap: 6px; margin-top: 6px; }
+  .comment .actions button { font-size: 12px; padding: 2px 8px; }
+  .empty { color: var(--mute); }
+  kbd { background: var(--panel); border: 1px solid var(--line); border-radius: 4px; padding: 0 5px; font-size: 12px; }
+  @media (max-width: 1100px) { body { grid-template-columns: 200px 1fr; } #side { grid-column: 1 / -1; max-height: 40vh; border-left: 0; border-top: 1px solid var(--line); } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Storm Spire HUD</h1>
+  <button id="play">Pause</button>
+  <button id="replay">Replay</button>
+  <input id="scrub" type="range" min="0" max="1" step="0.01" value="0">
+  <span id="time"></span>
+  <label>Plate <select id="plate-sel">
+    <option value="">auto</option><option value="fight">fight</option><option value="fight2">fight 2</option>
+    <option value="lobby">lobby</option><option value="dark">flat violet</option><option value="checker">checker</option>
+  </select></label>
+  <label>Stage <select id="stage-sel"><option value="-1">per state</option></select></label>
+  <label>Clock <select id="clock-sel"><option value="">per state</option><option value="normal">3:12</option><option value="last">last 30 s</option><option value="overload">Overload</option></select></label>
+  <label>Rank <select id="rank-sel"><option value="-1">per state</option></select></label>
+  <label>Rank art <select id="rankart-sel"><option value="custom">custom</option><option value="splat">splat</option></select></label>
+  <label>Strike <select id="seam-sel"><option value="ink">ink</option><option value="tear">tear</option><option value="line">line</option></select></label>
+  <label>Boss bar <select id="bar-sel"><option value="">per state</option><option value="split">split</option><option value="connected">connected</option></select></label>
+  <span class="sp"></span>
+  <button id="comment-btn" title="C">Comment</button>
+</header>
+<aside><div id="list"></div></aside>
+<main>
+  <div id="info"><b id="title"></b><span id="note"></span></div>
+  <div id="stage-wrap">
+    <div id="stage">
+      <div id="plate"></div>
+      <div id="hud"></div>
+      <div id="pins"></div>
+      <div id="ghost" class="pin" hidden></div>
+      <div id="draft" hidden>
+        <div class="tgt">On: <span id="draft-target"></span></div>
+        <textarea id="draft-text" placeholder="What should change here?"></textarea>
+        <div class="row"><button id="draft-cancel">Cancel</button><button id="draft-save" class="on">Save (Ctrl+Enter)</button></div>
+      </div>
+    </div>
+  </div>
+</main>
+<aside id="side">
+  <div class="bar"><label>Name <input id="author" type="text" placeholder="your name" size="12"></label></div>
+  <div class="bar"><label><input id="only-here" type="checkbox" checked> This state only</label></div>
+  <div class="bar"><button id="copy-md">Copy as Markdown</button><button id="export">Export JSON</button>
+    <label style="cursor:pointer"><input id="import" type="file" accept=".json" hidden><span style="text-decoration:underline">Import</span></label></div>
+  <div id="storage"></div>
+  <div id="comments"></div>
+  <p class="empty" style="font-size:12px"><kbd>C</kbd> comment mode · <kbd>Space</kbd> play/pause · <kbd>↑</kbd><kbd>↓</kbd> states · <kbd>Esc</kbd> cancel</p>
+</aside>
+<script src="app.js"></script>
+</body>
+</html>

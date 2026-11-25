@@ -400,18 +400,18 @@ export const T = {
   TALENT_LINE_SECONDS: 2.5, // the line naming a talent you took
   POTION_LINE_SECONDS: 2, // the line for a potion drunk (or left: full HP)
   POP_SECONDS: 0.8, // the skill pop over the avatar (DODGED, PARRY…)
-  CHIP_SECONDS: 0.4, // the white "just lost" segment on an HP bar shrinks this long
+  CHIP_SECONDS: 1.1, // the red "just lost" part of an HP bar shows this long: it holds, then drains over HUD.chipDrain
   VIGNETTE_SECONDS: 0.4, // the edge vignette after a hit, heal or level-up
 
   // ---- HUD look (platforms/dcl/src/hud/, after the approved mock) ----
   HUD: {
     /** 'split': four slanted phase segments with a lightning bolt between each. 'connected': one slanted bar with
      * the bolts sitting on it at the phase thresholds. A passed phase greys its bolt either way. */
-    bossBar: 'split' as 'split' | 'connected',
+    bossBar: 'connected' as 'split' | 'connected',
     castSlide: 0.16, // the cast slabs slide in from the sides (the "what to do" part starts castDelay later)
     castDelay: 0.08,
     castSlideDist: 140, // px
-    seamWipe: 0.42, // the phase-change bolt draws across the screen, left to right
+    seamWipe: 0.42, // the phase-change bolt grows along its zigzag across the screen
     namePopAt: 0.38, // then the phase name pops in…
     namePop: 0.3,
     flashAt: 0.3, // a single soft white flash as the bolt lands (one per phase change)
@@ -420,9 +420,14 @@ export const T = {
     bannerFade: 0.25, // the banner fades out over its last this many seconds
     cardRise: 0.22, // the level-up cards rise in one after another
     cardStagger: 0.06,
-    cardLift: 16, // px: the selected card sits higher
+    cardLift: 32, // px: the selected card sits higher
     wispRing: 0.5, // the wisp badge's ring grows and fades this long after each shot
-    lowHp: 0.3 // below this HP fraction the HP bar turns magenta and pulses
+    lowHp: 0.3, // below this HP fraction the HP bar turns magenta and pulses
+    /** The phase-change strike: 'line' (the drawn zigzag), or the painted 'ink' or 'tear' art. */
+    seam: 'ink' as 'line' | 'ink' | 'tear',
+    rankArt: 'custom' as 'custom' | 'splat', // end-screen rank: each rank's own lettering (assets/ui-src/ranks) or the letter on a splat
+    castTips: 2, // each attack's how-to line shows in the middle for its first this many casts, then never again
+    chipDrain: 0.7 // the red "just lost" part drains away over the last this many seconds of CHIP_SECONDS
   },
 
   // ---- Player height ----
@@ -439,12 +444,3 @@ export const T = {
   FEET_CAL_AGREE: 0.05,
   FEET_CAL_DRIFT: 0.3
 }
-
-/** Grade thresholds on the end screen (score out of 100). */
-export const GRADES: [string, number][] = [
-  ['S', 90],
-  ['A', 75],
-  ['B', 60],
-  ['C', 45],
-  ['D', 0]
-]

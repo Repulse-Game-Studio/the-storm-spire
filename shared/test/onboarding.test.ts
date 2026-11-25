@@ -58,11 +58,11 @@ test('HUD strings: no dashes, no decorative Unicode (the middle dot is allowed),
 test('first-time warning lines: long once per run, short after', () => {
   const seen = new Set<string>()
   const first = O.warnSub('gust', 'short', seen)
-  assert.ok(first.startsWith('FIRST TIME'))
+  assert.equal(first, O.FIRST_TIME.gust)
   seen.add('gust')
   assert.equal(O.warnSub('gust', 'short', seen), 'short')
-  for (const [k, v] of Object.entries(O.FIRST_TIME)) assert.ok(v.length <= 110, `${k}: ${v.length} chars`)
-  for (const k of ['gust', 'overload', 'charging'] as const) assert.ok(O.FIRST_TIME[k].startsWith('FIRST TIME'), k)
+  // The warning's second line: a few words, not a sentence.
+  for (const [k, v] of Object.entries(O.FIRST_TIME)) assert.ok(v.length <= 45, `${k}: ${v.length} chars`)
   assert.deepEqual(Object.keys(O.FIRST_TIME).sort(), ['cast', 'charging', 'gust', 'overload', 'skyfall'])
 })
 

@@ -15,8 +15,9 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { promisify } from 'node:util'
 import { crc32, deflateSync, inflateSync } from 'node:zlib'
-import { BADGE, BOLT, CARD, COL, SEAM, SLABS, SLANT, slabGeom, TAPE } from '../platforms/dcl/src/hud/shapes.ts'
+import { BADGE, BOLT, BRUSH, CARD, COL, INKCARD, INKCLOCK, INKTILE, LANCE_ART, LOGO, STROKE, SEAM, SLABS, SLANT, slabGeom, TAPE } from '../platforms/dcl/src/hud/shapes.ts'
 import { ATLAS, ICON_CELL } from '../shared/src/spire/uiatlas.ts'
+import { T } from '../shared/src/spire/tuning.ts'
 
 const run = promisify(execFile)
 const REPO = join(dirname(fileURLToPath(import.meta.url)), '..')
@@ -145,8 +146,8 @@ async function rasterise(html, w, h) {
   const png = join(TMP, `a${id}.png`)
   writeFileSync(file, `<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;padding:0;background:transparent;overflow:hidden}</style></head><body>${html}</body></html>`)
   await run(CHROME, [
-    '--headless=new', '--disable-gpu', '--hide-scrollbars', '--force-device-scale-factor=1', '--default-background-color=00000000',
-    `--user-data-dir=${join(TMP, `profile${id % 6}`)}`, `--window-size=${w},${h}`, `--screenshot=${png}`, pathToFileURL(file).href
+    '--headless=new', '--disable-gpu', '--hide-scrollbars', '--force-device-scale-factor=1', '--default-background-color=00000000', '--allow-file-access-from-files',
+    `--user-data-dir=${join(TMP, `profile${id}`)}`, `--window-size=${w},${h}`, `--screenshot=${png}`, pathToFileURL(file).href
   ])
   const img = decodePng(readFileSync(png))
   if (img.w !== w || img.h !== h) throw new Error(`chrome gave ${img.w}x${img.h}, wanted ${w}x${h}`)
@@ -157,8 +158,8 @@ const svg = (w, h, view, body, extra = '') =>
   `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="${view}" preserveAspectRatio="none" ${extra} style="display:block">${body}</svg>`
 
 const written = []
-async function emit(name, html, w, h) {
-  const img = bleed(await rasterise(html, w, h))
+async function emit(name, html, w, h, post = (img) => img) {
+  const img = bleed(post(await rasterise(html, w, h)))
   writeFileSync(join(OUT, `${name}.png`), encodePng(img))
   written.push(`${name}.png`)
 }
@@ -182,6 +183,88 @@ function slabHtml(s) {
   return [svg(g.texW, g.texH, `0 0 ${g.texW} ${g.boxH}`, body), g.texW, g.texH]
 }
 
+const INK_FILTER = (id, freq, scale, seed) =>
+  `<filter id="${id}" x="-10%" y="-10%" width="120%" height="120%"><feTurbulence type="fractalNoise" baseFrequency="${freq}" numOctaves="3" seed="${seed}"/><feDisplacementMap in="SourceGraphic" scale="${scale}"/></filter>`
+
+/** The inked level-up card body: violet (or yellow and white-rimmed when highlighted), rough edges, offset shadow. */
+function inkCardHtml(on) {
+  const { w, h, inset: o, tex } = INKCARD
+  const bw = w - o * 2 - 16, bh = h - o * 2 - 16
+  const body = on ? COL.yel : COL.violet
+  return svg(tex, tex, `0 0 ${w} ${h}`,
+    `<defs>${INK_FILTER('i', 0.035, 9, 4)}</defs><g filter="url(#i)">` +
+    `<rect x="${o + 14}" y="${o + 14}" width="${bw}" height="${bh}" fill="${COL.ink}"/>` +
+    `<rect x="${o + 4}" y="${o + 4}" width="${bw}" height="${bh}" fill="${body}" stroke="${COL.ink}" stroke-width="7"/>` +
+    (on ? `<rect x="${o - 4}" y="${o - 4}" width="${bw + 16}" height="${bh + 16}" fill="none" stroke="#fff" stroke-width="4"/>` : '') +
+    `</g>`)
+}
+
+/** The ink medallion behind a card's icon (ink disc, violet face, a few flecks) and its ring (white, tinted). */
+function medalHtml(ring) {
+  const { medal: m, medalTex: tex } = INKCARD
+  const c = m / 2
+  const body = ring
+    ? `<circle cx="${c}" cy="${c}" r="84" fill="none" stroke="#fff" stroke-width="5"/>`
+    : `<circle cx="${c}" cy="${c}" r="96" fill="${COL.ink}"/><circle cx="${c}" cy="${c}" r="84" fill="#2a1760"/>` +
+      `<circle cx="${c + 86}" cy="${c - 72}" r="8" fill="${COL.ink}"/><circle cx="${c - 92}" cy="${c + 70}" r="6" fill="${COL.ink}"/><circle cx="${c + 96}" cy="${c + 62}" r="4" fill="${COL.ink}"/>`
+  return svg(tex, tex, `0 0 ${m} ${m}`, `<defs>${INK_FILTER('i', 0.035, 9, 4)}</defs><g filter="url(#i)">${body}</g>`)
+}
+
+/** One layer of a brush-stroke bar (see BRUSH): the under layer (shadow + face) or the edge layer (ink rim). */
+function brushHtml(bar, edge) {
+  const { slab, body, scale } = BRUSH[bar]
+  const s = SLABS[slab]
+  const m = BRUSH.margin, sh = BRUSH.shadow
+  const lean = s.h * SLANT
+  const w = body + lean + m * 2 + sh, h = s.h + m * 2 + sh
+  const P = (d, grow = 0) => pts([[m + lean - grow + d, m - grow + d], [m + lean + body + grow + d, m - grow + d], [m + body + grow + d, m + s.h + grow + d], [m - grow + d, m + s.h + grow + d]])
+  const flt = `<filter id="b" x="-5%" y="-60%" width="110%" height="220%"><feTurbulence type="fractalNoise" baseFrequency="0.012 0.3" numOctaves="3" seed="2"/><feDisplacementMap in="SourceGraphic" scale="${scale}"/></filter>`
+  const art = edge
+    ? `<polygon points="${P(0)}" fill="none" stroke="${COL.ink}" stroke-width="${s.rimW + 1}" stroke-linejoin="round"/>`
+    : `<polygon points="${P(sh, 1)}" fill="${COL.ink}"/><polygon points="${P(0, 1)}" fill="#2a1760"/>`
+  return [svg(pot2(w), pot2(h), `0 0 ${w} ${h}`, `<defs>${flt}</defs><g filter="url(#b)">${art}</g>`), w, h]
+}
+/** Levels the HUD can show (state.ts maxLevel). */
+const LEVELS = T.XP_TO_NEXT.length + 1
+const pot2 = (n) => { let p = 16; while (p < n) p *= 2; return p }
+
+
+/**
+ * The yellow ink splat with the level number inked into it (splat_<n>, one per level): the digits are knocked out
+ * of the yellow in ink, with the same rough edge, so the number reads as part of the blot.
+ */
+function splatHtml(n, fill = COL.yel) {
+  const S = BRUSH.splat
+  const blob = 'M28 46 Q 70 4 122 34 Q 166 66 134 120 Q 104 166 50 146 Q 2 124 28 46 Z'
+  const size = `${n}`.length > 1 ? 74 : 96
+  return `<style>@font-face{font-family:ArchInk;src:url(${pathToFileURL(join(FONTS, 'Archivo-BlackItalic.ttf')).href})}</style>` + svg(256, 256, `-10 -10 ${S + 20} ${S + 20}`,
+    `<defs><filter id="s" x="-30%" y="-30%" width="160%" height="160%"><feTurbulence type="fractalNoise" baseFrequency="0.06" numOctaves="4" seed="11"/><feDisplacementMap in="SourceGraphic" scale="20"/></filter>` +
+    `<filter id="d" x="-20%" y="-20%" width="140%" height="140%"><feTurbulence type="fractalNoise" baseFrequency="0.09" numOctaves="3" seed="5"/><feDisplacementMap in="SourceGraphic" scale="5"/></filter></defs>` +
+    `<g filter="url(#s)" transform="translate(-6 -10) scale(${S / 150})"><path d="${blob}" fill="${COL.ink}" transform="translate(7 7)"/><path d="${blob}" fill="${fill}"/></g>` +
+    (n === '' ? '' : `<g filter="url(#d)"><text x="${S / 2 - 4}" y="${S / 2 + size * 0.36}" text-anchor="middle" font-family="ArchInk" font-size="${size}" fill="${COL.ink}">${n}</text></g>`))
+}
+
+/**
+ * An inked box `w` x `h` (art inset `o`, hard shadow `sh`): the face (white, tinted in the client) with ink edge and
+ * shadow, or only its rim (white, tinted). Ability slots (INKTILE) and the clock (INKCLOCK).
+ */
+function inkBoxHtml({ w, h, inset: o, shadow: sh, tex }, rim) {
+  const [tw, th] = Array.isArray(tex) ? tex : [tex, tex]
+  const body = rim
+    ? `<rect x="${o + 3}" y="${o + 3}" width="${w - 6}" height="${h - 6}" fill="none" stroke="#fff" stroke-width="5"/>`
+    : `<rect x="${o + sh}" y="${o + sh}" width="${w}" height="${h}" fill="${COL.ink}"/><rect x="${o}" y="${o}" width="${w}" height="${h}" fill="#fff" stroke="${COL.ink}" stroke-width="5"/>`
+  return svg(tw, th, `0 0 ${w + o * 2 + sh} ${h + o * 2 + sh}`, `<defs>${INK_FILTER('i', 0.05, 6, 4)}</defs><g filter="url(#i)">${body}</g>`)
+}
+/** The phase stroke under the clock (STROKE): ink shadow, then the white stroke that the client tints. */
+function strokeHtml() {
+  const { w, h, pad: p, shadow: sh, tex } = STROKE
+  const d = `M4 ${h * 0.2} C ${w * 0.3} 0, ${w * 0.7} ${h * 0.1}, ${w} ${h * 0.12} L ${w - 10} ${h * 0.92} C ${w * 0.6} ${h}, ${w * 0.3} ${h * 0.85}, 0 ${h * 0.95} Z`
+  return svg(tex[0], tex[1], `${-p} ${-p} ${w + p * 2 + sh} ${h + p * 2 + sh}`,
+    `<defs><filter id="b" x="-5%" y="-60%" width="110%" height="220%"><feTurbulence type="fractalNoise" baseFrequency="0.012 0.3" numOctaves="3" seed="2"/><feDisplacementMap in="SourceGraphic" scale="10"/></filter></defs>` +
+    `<g filter="url(#b)"><path d="${d}" fill="${COL.ink}" transform="translate(${sh} ${sh})"/><path d="${d}" fill="#fff"/></g>`)
+}
+const tileBox = () => ({ ...INKTILE, w: INKTILE.sq, h: INKTILE.sq })
+
 function cardHtml(fill, rim) {
   const { tex: S, cut: c, rimW: r } = CARD
   const outer = [[0, 0], [S, 0], [S, S - c], [S - c, S], [0, S]]
@@ -196,20 +279,35 @@ function tapeHtml() {
   return svg(texW, texH, `0 0 ${w} ${h}`, `<polygon points="${pts([[0, 0], [w, 0], [w - n, h / 2], [w, h], [0, h], [n, h / 2]])}" fill="${COL.yel}"/>`)
 }
 
-const BOLT_PATH = 'M15 1 4 22h8L8 39 23 15h-9l5-14Z'
+/** The bolt: the hand-inked source art scaled into the texture (greyed out for a passed phase). */
 function boltHtml(spent) {
-  const { box, w, tex } = BOLT
-  const s = Math.min(w / 26, box / 40)
-  const tx = (box - 26 * s) / 2
-  const ty = (box - 40 * s) / 2
-  const shape = (extra) => `<path d="${BOLT_PATH}" transform="translate(${tx} ${ty}) scale(${s})" ${extra}/>`
-  const glow = spent
-    ? ''
-    : `<defs><filter id="g" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="4"/></filter></defs>` +
-      shape(`fill="rgba(255,225,77,0.8)" stroke="rgba(255,225,77,0.8)" stroke-width="4" filter="url(#g)"`)
-  const fill = spent ? COL.spent : COL.yel
-  return svg(tex, tex, `0 0 ${box} ${box}`, glow + shape(`fill="${fill}" stroke="${COL.ink}" stroke-width="2.6" stroke-linejoin="round" paint-order="stroke"`))
+  const { box, h, tilt, tex, src } = BOLT
+  const px = (h * tex) / box
+  const filter = spent ? 'filter:grayscale(1) brightness(0.55) contrast(1.15);' : ''
+  return `<div style="position:relative;width:${tex}px;height:${tex}px"><img src="${pathToFileURL(join(REPO, 'assets', src)).href}" style="position:absolute;left:50%;top:50%;height:${px}px;transform:translate(-50%,-50%) rotate(${tilt}deg);${filter}"></div>`
 }
+
+/** The lance art for the charge meter, stretched onto its texture (the client stretches it back to LANCE_ART). */
+function lanceArtHtml() {
+  const [tw, th] = LANCE_ART.tex
+  return `<img src="${pathToFileURL(join(REPO, 'assets', LANCE_ART.src)).href}" style="display:block;width:${tw}px;height:${th}px">`
+}
+
+/** The minimum-charge notch on the lance: an inked wedge pointing down at the shaft (white, tinted), or up (`up`). */
+function notchHtml(up) {
+  const d = up ? 'M16 6 L28 30 L4 30 Z' : 'M4 4 L28 4 L16 28 Z'
+  return svg(32, 32, '-2 -2 36 36',
+    `<defs>${INK_FILTER('n', 0.08, 2, 3)}</defs><g filter="url(#n)"><path d="${d}" fill="${COL.ink}" transform="translate(2.5 2.5)"/><path d="${d}" fill="#fff" stroke="${COL.ink}" stroke-width="3" stroke-linejoin="round"/></g>`)
+}
+
+/** The lobby logo (hand-lettered, the bolt as the I of SPIRE), stretched onto its texture. */
+function logoHtml() {
+  const [tw, th] = LOGO.tex
+  return `<img src="${pathToFileURL(join(REPO, 'assets', LOGO.src)).href}" style="display:block;width:${tw}px;height:${th}px">`
+}
+
+/** One rank's custom lettering (assets/ui-src/ranks/rank_<letter>.png), fitted onto a square texture. */
+const rankArtHtml = (file) => `<img src="${pathToFileURL(file).href}" style="display:block;width:512px;height:512px;object-fit:contain">`
 
 function badgeHtml() {
   const { d, tex } = BADGE
@@ -233,6 +331,17 @@ function seamHtml(half) {
   const line = (stroke, width) => `<path d="${d}" fill="none" stroke="${stroke}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round"/>`
   return svg(SEAM.tex[0], SEAM.tex[1], `${half * SEAM.halfW} 0 ${SEAM.halfW} ${SEAM.halfH}`,
     line('rgba(147,120,255,0.55)', 26) + line(COL.yel, 7) + line('#fff', 2.5))
+}
+
+/** One half of a painted strike (ink or tear): the source art squeezed to SEAM.artH px tall, centred on artMid. */
+function seamArtHtml(style, half) {
+  const [tw, th] = SEAM.tex
+  const sx = tw / SEAM.halfW
+  const sy = th / SEAM.halfH
+  const h = SEAM.artH * sy
+  const top = SEAM.artMid * sy - h / 2
+  const src = pathToFileURL(join(REPO, 'assets', SEAM.art[style])).href
+  return `<div style="position:relative;width:${tw}px;height:${th}px;overflow:hidden"><img src="${src}" style="position:absolute;top:${top}px;left:${-half * tw}px;width:${2 * SEAM.halfW * sx}px;height:${h}px"></div>`
 }
 
 function glowHtml() {
@@ -289,6 +398,102 @@ function glyphsHtml() {
     body += `<svg x="${c * ATLAS.cell + pad}" y="${r * ATLAS.cell + pad}" width="${size}" height="${size}" viewBox="0 0 24 24">${GLYPHS[id]}</svg>`
   }
   return svg(ATLAS.w, ATLAS.h, `0 0 ${ATLAS.w} ${ATLAS.h}`, body)
+}
+
+/** The full-colour ink icons (assets/ui-src/icons/<id>.png) on the same grid. Ids with no painting keep the vector glyph, in gold. */
+function glyphsColorHtml() {
+  const pad = 6
+  const size = ATLAS.cell - pad * 2
+  let body = ''
+  for (const [id, [c, r]] of Object.entries(ICON_CELL)) {
+    const file = join(REPO, 'assets', 'ui-src', 'icons', `${id}.png`)
+    const pos = `position:absolute;left:${c * ATLAS.cell + pad}px;top:${r * ATLAS.cell + pad}px;width:${size}px;height:${size}px`
+    body += existsSync(file)
+      ? `<img src="${pathToFileURL(file).href}" style="${pos}">`
+      : `<svg style="${pos};padding:10px;box-sizing:border-box" viewBox="0 0 24 24">${GLYPHS[id].replaceAll('#fff', COL.yel)}</svg>`
+  }
+  return `<div style="position:relative;width:${ATLAS.w}px;height:${ATLAS.h}px">${body}</div>`
+}
+
+/**
+ * Turn painted yellow art white so the client can tint it any colour: each pixel's brightness is scaled so the
+ * art's yellow becomes white; the black ink stays black, the alpha is kept.
+ */
+function whiten(img) {
+  const lum = (r, g, b) => 0.299 * r + 0.587 * g + 0.114 * b
+  const y = lum(255, 225, 77)
+  for (let i = 0; i < img.px.length; i += 4) {
+    const v = Math.min(255, Math.round((lum(img.px[i], img.px[i + 1], img.px[i + 2]) * 255) / y))
+    img.px[i] = img.px[i + 1] = img.px[i + 2] = v
+  }
+  return img
+}
+
+// ---------------- Strike frames (the phase-change bolt growing along its own shape) ----------------
+
+const STRIKE_JSON = join(REPO, 'platforms/dcl/src/hud/strike.generated.json')
+const strikeHeads = {}
+
+/**
+ * SEAM.frames frames of a painted strike, stacked in one atlas, each showing the bolt grown a little further from the
+ * left edge. "Further" is the distance walked through the painted pixels, so the bolt draws along its zigzags and
+ * branches instead of being wiped left to right. The leading edge of each frame is pushed to white (the hot tip);
+ * the head point of each frame (in 1920 x 1080 HUD pixels, relative to the seam box) goes to strike.generated.json.
+ */
+async function strikeFrames(style) {
+  const N = SEAM.frames
+  const W = SEAM.frameW
+  const k = W / SEAM.w
+  const H = Math.round(SEAM.halfH * k)
+  const src = pathToFileURL(join(REPO, 'assets', SEAM.art[style])).href
+  const top = (SEAM.artMid - SEAM.artH / 2) * k
+  const art = whiten(await rasterise(`<div style="position:relative;width:${W}px;height:${H}px"><img src="${src}" style="position:absolute;left:0;top:${top}px;width:${W}px;height:${SEAM.artH * k}px"></div>`, W, H))
+  const solid = (i) => art.px[i * 4 + 3] > 40
+  const dist = new Float32Array(W * H).fill(Infinity)
+  const queue = new Int32Array(W * H)
+  let qh = 0, qt = 0
+  for (let y = 0; y < H; y++)
+    for (let x = 0; x < 3; x++) {
+      const i = y * W + x
+      if (solid(i)) { dist[i] = 0; queue[qt++] = i }
+    }
+  while (qh < qt) {
+    const i = queue[qh++]
+    const x = i % W, y = (i / W) | 0
+    for (let dy = -1; dy <= 1; dy++)
+      for (let dx = -1; dx <= 1; dx++) {
+        const xx = x + dx, yy = y + dy
+        if (xx < 0 || yy < 0 || xx >= W || yy >= H) continue
+        const j = yy * W + xx
+        if (dist[j] !== Infinity || !solid(j)) continue
+        dist[j] = dist[i] + 1
+        queue[qt++] = j
+      }
+  }
+  let max = 0
+  for (let i = 0; i < W * H; i++) if (dist[i] !== Infinity) max = Math.max(max, dist[i])
+  // Specks the walk can't reach light up when the front passes their column.
+  for (let i = 0; i < W * H; i++) if (dist[i] === Infinity && art.px[i * 4 + 3] > 0) dist[i] = (max * (i % W)) / W
+  const band = max * 0.07
+  const out = { w: W, h: H * N, px: Buffer.alloc(W * H * N * 4) }
+  const heads = []
+  for (let f = 0; f < N; f++) {
+    const t = (max * (f + 1)) / N
+    let hx = 0, hy = 0, hn = 0
+    for (let i = 0; i < W * H; i++) {
+      const d = dist[i]
+      if (!(d <= t)) continue
+      const o = i * 4, p = (f * W * H + i) * 4
+      const hot = f < N - 1 && d > t - band ? 1 - (t - d) / band : 0
+      for (let c = 0; c < 3; c++) out.px[p + c] = Math.round(art.px[o + c] + (255 - art.px[o + c]) * hot)
+      out.px[p + 3] = art.px[o + 3]
+      if (d > t - band * 0.4 && solid(i)) { hx += i % W; hy += (i / W) | 0; hn++ }
+    }
+    heads.push(hn ? [Math.round(hx / hn / k), Math.round(hy / hn / k)] : [SEAM.w, SEAM.artMid])
+  }
+  strikeHeads[style] = heads
+  writeFileSync(join(OUT, `strike_${style}.png`), encodePng(bleed(out)))
+  written.push(`strike_${style}.png`)
 }
 
 // ---------------- World markers (flat cues over the gate, updrafts, runes and shelters) ----------------
@@ -386,20 +591,49 @@ async function main() {
   }
   jobs.push(() => emit('card', cardHtml(COL.violet, COL.rim), CARD.tex, CARD.tex))
   jobs.push(() => emit('card_on', cardHtml(COL.yel, COL.white), CARD.tex, CARD.tex))
+  jobs.push(() => emit('inkcard', inkCardHtml(false), INKCARD.tex, INKCARD.tex))
+  jobs.push(() => emit('inktile', inkBoxHtml(tileBox(), false), INKTILE.tex, INKTILE.tex))
+  jobs.push(() => emit('inkclock', inkBoxHtml(INKCLOCK, false), ...INKCLOCK.tex))
+  jobs.push(() => emit('inkclock_rim', inkBoxHtml(INKCLOCK, true), ...INKCLOCK.tex))
+  jobs.push(() => emit('stroke', strokeHtml(), ...STROKE.tex))
+  for (const bar of ['hp', 'xp', 'boss', 'cast'])
+    for (const edge of [false, true]) {
+      const [html, w, h] = brushHtml(bar, edge)
+      jobs.push(() => emit(`brush_${bar}${edge ? '_edge' : ''}`, html, pot2(w), pot2(h)))
+    }
+  for (let n = 1; n <= LEVELS; n++) jobs.push(() => emit(`splat_${n}`, splatHtml(n), 256, 256))
+  // A plain white splat (tinted in the client): the rank stamp on the end screen.
+  jobs.push(() => emit('splat_blank', splatHtml('', '#fff'), 256, 256))
+  jobs.push(() => emit('inktile_rim', inkBoxHtml(tileBox(), true), INKTILE.tex, INKTILE.tex))
+  jobs.push(() => emit('inkcard_on', inkCardHtml(true), INKCARD.tex, INKCARD.tex))
+  jobs.push(() => emit('medal', medalHtml(false), INKCARD.medalTex, INKCARD.medalTex))
+  jobs.push(() => emit('medal_ring', medalHtml(true), INKCARD.medalTex, INKCARD.medalTex))
   jobs.push(() => emit('tape', tapeHtml(), TAPE.texW, TAPE.texH))
   jobs.push(() => emit('bolt', boltHtml(false), BOLT.tex, BOLT.tex))
+  jobs.push(() => emit('lance_art', lanceArtHtml(), ...LANCE_ART.tex))
+  jobs.push(() => emit('logo', logoHtml(), ...LOGO.tex))
+  for (const r of ['d', 'c', 'b', 'a', 's', 'ss', 'sss']) {
+    const file = join(REPO, 'assets', 'ui-src', 'ranks', `rank_${r}.png`)
+    if (existsSync(file)) jobs.push(() => emit(`rank_${r}`, rankArtHtml(file), 512, 512))
+  }
+  jobs.push(() => emit('notch_down', notchHtml(false), 32, 32))
+  jobs.push(() => emit('notch_up', notchHtml(true), 32, 32))
   jobs.push(() => emit('bolt_spent', boltHtml(true), BOLT.tex, BOLT.tex))
   jobs.push(() => emit('badge', badgeHtml(), BADGE.tex, BADGE.tex))
   jobs.push(() => emit('ring', ringHtml(), BADGE.tex, BADGE.tex))
   jobs.push(() => emit('seam_l', seamHtml(0), SEAM.tex[0], SEAM.tex[1]))
   jobs.push(() => emit('seam_r', seamHtml(1), SEAM.tex[0], SEAM.tex[1]))
+  for (const style of ['ink', 'tear']) for (const [i, side] of ['l', 'r'].entries()) jobs.push(() => emit(`seam_${style}_${side}`, seamArtHtml(style, i), SEAM.tex[0], SEAM.tex[1], whiten))
+  for (const style of ['ink', 'tear']) jobs.push(() => strikeFrames(style))
   jobs.push(() => emit('glow', glowHtml(), 256, 128))
   jobs.push(() => emit('pip', pipHtml(), 32, 32))
   jobs.push(() => emit('glyphs', glyphsHtml(), ATLAS.w, ATLAS.h))
+  jobs.push(() => emit('glyphs_c', glyphsColorHtml(), ATLAS.w, ATLAS.h))
   for (const [name, body] of Object.entries(MARKS)) jobs.push(() => emit(name, svg(256, 256, '0 0 256 256', body), 256, 256))
   jobs.push(async () => vignette())
   jobs.push(measureFonts)
   await pool(jobs)
+  writeFileSync(STRIKE_JSON, JSON.stringify({ frames: SEAM.frames, heads: strikeHeads }) + '\n')
   console.log(`[make-hud] wrote ${written.length} images to assets/ui/`)
 }
 

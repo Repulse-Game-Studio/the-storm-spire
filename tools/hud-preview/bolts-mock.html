@@ -1,0 +1,34 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><style>
+@font-face { font-family: A; src: url('/assets/fonts/Archivo-BlackItalic.ttf'); }
+body { margin: 0; background: #2a1760; font: 22px A, sans-serif; color: #fff; }
+.row { position: relative; height: 130px; padding: 0 40px; display: flex; align-items: center; gap: 30px; }
+.lab { width: 260px; font-size: 22px; text-shadow: 3px 3px 0 #07050f; }
+</style></head><body>
+<script>
+const W = 760, H = 30, S = Math.tan(14 * Math.PI / 180) * H
+const bar = (f) => `
+  <polygon points="${S+5},5 ${W+5},5 ${W-S+5},${H+5} 5,${H+5}" fill="#07050f"/>
+  <polygon points="${S},0 ${W},0 ${W-S},${H} 0,${H}" fill="#170a38" stroke="#9378ff" stroke-width="3"/>
+  <polygon points="${S+3},3 ${f*W},3 ${f*W-S+3},${H-3} 6,${H-3}" fill="#73f2ff"/>`
+// Bolt shapes, each drawn centred at (0,0).
+const V = {
+  'Now (simple zigzag)': (c) => `<g transform="translate(-12,-18.5) scale(0.93)"><path d="M15 1 4 22h8L8 39 23 15h-9l5-14Z" fill="${c}" stroke="#07050f" stroke-width="2.6" stroke-linejoin="round" paint-order="stroke"/></g>`,
+  'A  Sharp tall bolt': (c) => `<path d="M4 -30 L-9 3 L-1 3 L-7 30 L10 -6 L2 -6 L9 -30 Z" fill="${c}" stroke="#07050f" stroke-width="2.6" stroke-linejoin="miter" paint-order="stroke"/>`,
+  'B  Jagged double bolt': (c) => `<path d="M3 -32 L-8 -8 L-1 -8 L-9 10 L-2 10 L-8 32 L9 2 L2 2 L10 -14 L3 -14 L10 -32 Z" fill="${c}" stroke="#07050f" stroke-width="2.6" stroke-linejoin="miter" paint-order="stroke"/>`,
+  'C  Crack through the bar': (c) => `<polyline points="3,-24 -4,-9 4,-2 -5,9 3,16 -3,26" fill="none" stroke="#07050f" stroke-width="9" stroke-linejoin="miter"/><polyline points="3,-24 -4,-9 4,-2 -5,9 3,16 -3,26" fill="none" stroke="${c}" stroke-width="4.5" stroke-linejoin="miter"/>`,
+  'D  Diamond with bolt': (c) => `<path d="M0 -24 L17 0 L0 24 L-17 0 Z" fill="#170a38" stroke="${c}" stroke-width="3"/><path d="M0 -24 L17 0 L0 24 L-17 0 Z" fill="none" stroke="#07050f" stroke-width="1" transform="translate(3,3)"/><path d="M3 -15 L-6 2 L0 2 L-3 15 L6 -2 L0 -2 L4 -15 Z" fill="${c}"/>`
+}
+const glow = (c) => `<filter id="g${c.slice(1)}" x="-1" y="-1" width="3" height="3"><feGaussianBlur stdDeviation="4"/></filter>`
+let html = ''
+for (const [name, fn] of Object.entries(V)) {
+  const marks = [0.34, 0.64, 0.9].map((a, i) => {
+    const x = a * (W - S) + S / 2, y = H / 2
+    const c = i === 2 ? '#5b5f6b' : '#ffe14d'
+    const g = i === 2 ? '' : `<g filter="url(#gffe14d)" opacity="0.8">${fn(c)}</g>`
+    return `<g transform="translate(${x},${y})">${g}${fn(c)}</g>`
+  }).join('')
+  html += `<div class="row"><div class="lab">${name}</div><svg width="${W+40}" height="110" viewBox="-10 -40 ${W+40} 110"><defs>${glow('#ffe14d')}</defs>${bar(0.55)}${marks}</svg></div>`
+}
+document.body.innerHTML = html
+</script></body></html>

@@ -1,30 +1,30 @@
-// The level-up pick: centred, three cut-corner cards that rise in. The fight keeps running: tap E moves the
-// highlight, hold E takes the highlighted card, it's taken for you after PICK_SECONDS. The selected card is yellow
-// with near-black text and sits higher. Cards are clickable too.
+// The level-up pick: centred, three inked cards that rise in. The fight keeps running: tap E moves the highlight,
+// hold E takes the highlighted card, it's taken for you after PICK_SECONDS. Each card: a WISP/PLAYER tag, the
+// icon big in an ink medallion ringed in the tag's colour, the name, the description, rank pips and NEW! or the rank
+// this pick reaches. The selected card is yellow with a white rim, near-black text, and sits higher. Cards are
+// clickable too.
 import ReactEcs, { UiEntity } from '@dcl/sdk/react-ecs'
 import { TRAY } from '@shared/spire/onboarding'
 import { T } from '@shared/spire/tuning'
 import { pickTalent } from '../progression'
 import { hud, run, screen } from '../state'
-import { ui } from './art'
-import { fitSize, Glyph, KeyCap, Pip, textW, Txt } from './parts'
-import { CARD } from './shapes'
-import { C, easeOut, withA } from './theme'
+import { fitSize, Glyph, Img, KeyCap, Pip, SlabBox, slabBoxW, textW, Txt } from './parts'
+import { INKCARD } from './shapes'
+import { C, easeOut, wave, withA } from './theme'
 
 const H = T.HUD
-const TOP = 300
-const CW = 300
-const PAD = 20
-const DESC = 19
-const LINE = 25
+const TOP = 230
+const { w: CW, h: CH, inset: O, medal: M, medalY: MY } = INKCARD
+const ICON = 140
+/** The card body inside the box: from O + 4 to O + 4 + (CW - 2 O - 16) across. */
+const BODY_L = O + 4
+const BODY_W = CW - O * 2 - 16
+const MID = BODY_L + BODY_W / 2
+const TEXT_W = BODY_W - 40
+const DESC = 21
+const PIP = 24
 
-/** Lines the description wraps to in the card (estimated: the built-in sans has no metrics). */
-const descLines = (desc: string) => Math.max(1, Math.ceil((textW(desc, DESC, 'sans') * 1.08) / (CW - PAD * 2)))
-/** One height for the three cards: the tallest description decides. */
-const cardH = () => 22 + 64 + 10 + 32 + 8 + Math.max(...run.picks.map((id) => descLines(T.TALENTS[id].desc))) * LINE + 10 + 20 + 20
-
-function Card(props: { key?: string; i: number; h: number }) {
-  const CH = props.h
+function Card(props: { key?: string; i: number }) {
   const id = run.picks[props.i]
   const D = T.TALENTS[id]
   const have = run.talents[id]
@@ -32,44 +32,53 @@ function Card(props: { key?: string; i: number; h: number }) {
   const hold = on && run.pickHold >= 0 ? Math.min(1, run.pickHold / T.PICK_HOLD_SECONDS) : 0
   const k = easeOut((hud.trayT - H.cardStagger * props.i) / H.cardRise)
   const lift = on ? H.cardLift : 0
-  const ink = on ? C.ink : C.yel
+  const kind = D.wisp ? C.amber : C.cyan
+  const tag = D.wisp ? TRAY.wisp : TRAY.player
+  const tagW = slabBoxW('chip', Math.ceil(textW(tag, 16, 'archivo') + 20))
   const name = D.name.toUpperCase()
-  const tex = ui(on ? 'card_on' : 'card')
-  const s = CARD.corner / CARD.tex
-  const bg = tex
-    ? { textureMode: 'nine-slices' as const, texture: { src: tex }, textureSlices: { top: s, bottom: s, left: s, right: s } }
-    : { color: on ? C.yel : C.violet }
+  const rank = have ? TRAY.rank(have + 1) : TRAY.isNew
+  const rankW = Math.ceil(textW(rank, 18, 'archivo') + 8)
+  const pipsW = D.max * PIP + (D.max - 1) * 6
+  const rowW = pipsW + 12 + rankW
+  // Ranks you have: the tag colour, or solid ink on the yellow highlighted card (amber and cyan vanish on it). The
+  // rank this pick adds: white (on the yellow card, white on a pulsing ink diamond). The rest: faint.
+  const ring = Math.round(PIP + 10 + 4 * wave())
+  const pip = (r: number) =>
+    on ? (r < have ? C.ink : r === have ? C.white : withA(C.ink, 0.15)) : r < have ? kind : r === have ? C.white : withA(C.white, 0.22)
   return (
-    <UiEntity uiTransform={{ width: CW, height: CH + H.cardLift, margin: { left: props.i ? 24 : 0 }, flexShrink: 0 }}>
+    <UiEntity uiTransform={{ width: CW, height: CH + H.cardLift, margin: { left: props.i ? 4 : 0 }, flexShrink: 0 }}>
       <UiEntity
-        uiTransform={{
-          positionType: 'absolute',
-          position: { top: H.cardLift - lift + 40 * (1 - k), left: 0 },
-          width: CW,
-          height: CH,
-          flexDirection: 'column',
-          alignItems: 'center',
-          padding: { top: 22, left: PAD, right: PAD, bottom: 20 },
-          opacity: k
-        }}
-        uiBackground={bg}
+        uiTransform={{ positionType: 'absolute', position: { top: H.cardLift - lift + 40 * (1 - k), left: 0 }, width: CW, height: CH, opacity: k }}
         onMouseDown={() => pickTalent(props.i)}
       >
-        <Glyph id={id} size={64} color={ink} />
-        <UiEntity uiTransform={{ width: 1, height: 10 }} />
-        <Txt v={name} size={fitSize(name, 28, CW - PAD * 2, 'archivo')} w={CW - PAD * 2} h={32} face="archivo" color={ink} />
-        <UiEntity uiTransform={{ width: 1, height: 8 }} />
-        <Txt v={D.desc} size={DESC} w={CW - PAD * 2} h={CH - 22 - 64 - 10 - 32 - 8 - 10 - 20 - 20} color={on ? C.ink : C.white} align="top-center" wrap />
-        <UiEntity uiTransform={{ width: 1, height: 10 }} />
-        <UiEntity uiTransform={{ height: 20, flexDirection: 'row', alignItems: 'center' }}>
+        <Img name={on ? 'inkcard_on' : 'inkcard'} w={CW} h={CH} abs={{ top: 0, left: 0 }} fallback={on ? C.yel : C.violet} />
+        <Img name="medal" w={M} h={M} abs={{ top: MY - M / 2, left: MID - 6 - M / 2 }} />
+        <Img name="medal_ring" w={M} h={M} color={kind} abs={{ top: MY - M / 2, left: MID - 6 - M / 2 }} />
+        <Glyph id={id} size={ICON} color={C.white} abs={{ top: MY - ICON / 2, left: MID - 6 - ICON / 2 }} />
+        <SlabBox name="chip" w={tagW} tint={kind} abs={{ top: O + 14, left: O + 14 }}>
+          <Txt v={tag} size={16} w={tagW - 16} h={24} face="archivo" color={C.ink} />
+        </SlabBox>
+        <Txt v={name} size={fitSize(name, 32, TEXT_W, 'archivo')} w={TEXT_W} h={40} face="archivo" color={on ? C.ink : C.yel} shadow={on ? 0 : 3} abs={{ top: O + 248, left: MID - TEXT_W / 2 }} />
+        <Txt v={D.desc} size={DESC} w={TEXT_W} h={92} color={on ? C.ink : C.white} align="top-center" wrap abs={{ top: O + 300, left: MID - TEXT_W / 2 }} />
+        <UiEntity uiTransform={{ positionType: 'absolute', position: { top: CH - O - 16 - 58, left: MID - rowW / 2 }, width: rowW, height: 30, flexDirection: 'row', alignItems: 'center' }}>
           {Array.from({ length: D.max }, (_x, r) => (
-            <UiEntity key={r} uiTransform={{ width: 20, height: 20, margin: { left: r ? 6 : 0 } }}>
-              <Pip size={20} color={r < have ? ink : withA(on ? C.ink : C.white, 0.25)} />
+            <UiEntity key={r} uiTransform={{ width: PIP, height: PIP, margin: { left: r ? 6 : 0 } }}>
+              {on && r === have ? (
+                // The rank this pick adds, on the yellow card: a white diamond on a pulsing ink one.
+                <UiEntity uiTransform={{ positionType: 'absolute', position: { top: -(ring - PIP) / 2, left: -(ring - PIP) / 2 }, width: ring, height: ring }}>
+                  <Pip size={ring} color={C.ink} />
+                </UiEntity>
+              ) : null}
+              <UiEntity uiTransform={{ positionType: 'absolute', position: { top: 0, left: 0 }, width: PIP, height: PIP }}>
+                <Pip size={PIP} color={pip(r)} />
+              </UiEntity>
             </UiEntity>
           ))}
+          <UiEntity uiTransform={{ width: 12 }} />
+          <Txt v={rank} size={18} w={rankW} h={30} face="archivo" color={on ? C.ink : have ? C.white : C.yel} />
         </UiEntity>
         {hold > 0 ? (
-          <UiEntity uiTransform={{ positionType: 'absolute', position: { bottom: 8, left: 14 }, width: CW - 60, height: 6 }} uiBackground={{ color: withA(C.ink, 0.25) }}>
+          <UiEntity uiTransform={{ positionType: 'absolute', position: { top: CH - O - 16 - 20, left: BODY_L + 20 }, width: BODY_W - 40, height: 6 }} uiBackground={{ color: withA(C.ink, 0.25) }}>
             <UiEntity uiTransform={{ width: `${Math.round(hold * 100)}%`, height: '100%' }} uiBackground={{ color: C.ink }} />
           </UiEntity>
         ) : null}
@@ -101,20 +110,18 @@ export function LevelUp() {
   // A banner (phase change, Overload) owns the middle of the screen for a moment; the cards wait under it (the
   // timer keeps running).
   if (screen.bannerT > 0 && screen.banner) return null
-  const title = TRAY.title(run.level)
-  const tw = Math.ceil(textW(title, 76, 'anton') + 20)
+  const title = TRAY.title
+  const tw = Math.ceil(textW(title, 64, 'archivo') + 30)
   const enter = easeOut(hud.trayT / H.cardRise)
-  const h = cardH()
   return (
     <UiEntity uiTransform={{ positionType: 'absolute', position: { top: TOP, left: 0 }, width: '100%', flexDirection: 'column', alignItems: 'center' }}>
       <UiEntity uiTransform={{ height: 90, flexDirection: 'row', alignItems: 'center', opacity: enter }}>
-        <Txt v={title} size={76} w={tw} h={90} face="anton" color={C.yel} shadow={5} />
-        {run.pendingPicks > 1 ? <Txt v={TRAY.more(run.pendingPicks - 1)} size={30} w={60} h={40} face="archivo" color={C.yel} shadow={3} /> : null}
+        <Txt v={title} size={64} w={tw} h={90} face="archivo" color={C.yel} outline={3} shadow={5} />
       </UiEntity>
       <UiEntity uiTransform={{ height: 2 }} />
       <UiEntity uiTransform={{ flexDirection: 'row', alignItems: 'flex-end' }}>
         {run.picks.map((id, i) => (
-          <Card key={id} i={i} h={h} />
+          <Card key={id} i={i} />
         ))}
       </UiEntity>
       <Foot />

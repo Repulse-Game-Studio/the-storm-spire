@@ -118,7 +118,7 @@ export function updateClimb(fdt: number) {
     const text = `${TIER_NAMES[crackling].toUpperCase()} CHARGING`
     const left = Math.max(0, T.CHARGE_DELAY - climb.sinceAdvance)
     if (warning.text === text && warning.t > 0) warning.t = left
-    else if (warning.t <= 0) warnFor('charging', text, 'Leave it before the storm burns through', left, 'orange')
+    else if (warning.t <= 0) warnFor('charging', text, 'Ride an updraft up', left, 'orange')
   }
 
   const feet = playerFeet()

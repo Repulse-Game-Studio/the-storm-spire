@@ -1,17 +1,21 @@
-// The phase change (a lightning bolt drawn across the screen left to right, then the name pops in with a thick
-// outline, a hard shadow and a violet glow; no band), the same treatment for the other banners (Overload, the win),
-// the skill pop over the avatar, the lance charge line, the edge vignette and the black fade.
+// The phase change (a lightning bolt that grows along its own zigzag across the screen, then the name pops in on a
+// dark ink brush stroke, in the phase's colour with a thick ink outline, the kicker and subtitle on strokes), the
+// same treatment for the other banners (Overload, the win), the skill pop over the avatar, the lance charge meter,
+// the edge vignette and the black fade.
 import ReactEcs, { UiEntity } from '@dcl/sdk/react-ecs'
 import { Color4 } from '@dcl/sdk/math'
+import { LANCE } from '@shared/spire/onboarding'
 import { T } from '@shared/spire/tuning'
 import { hud, run, screen } from '../state'
 import { cast } from '../stormkit'
 import { ui } from './art'
-import { BarFill, CenterRow, fitSize, Img, SlabBox, slabBoxW, slabH, textW, Txt } from './parts'
-import { SEAM, SLABS } from './shapes'
-import { C, clamp01, easeInOut, easeOut, popScale, withA } from './theme'
+import { CenterRow, fitSize, Glyph, Img, SlabBox, slabBoxW, slabH, StrokeBox, textW, Txt } from './parts'
+import { LANCE_ART, SEAM, SLABS, STAGE_COL } from './shapes'
+import strike from './strike.generated.json'
+import { anim, C, clamp01, easeInOut, easeOut, hex, mix, popScale, withA } from './theme'
 
 const H = T.HUD
+const STAGE = STAGE_COL.map((h) => hex(h))
 const SEAM_TOP = 290 - (SEAM.halfH - SEAM.h) / 2
 
 export function PhaseChange() {
@@ -28,27 +32,75 @@ export function PhaseChange() {
   const size = Math.round(base * scale)
   const nameW = Math.ceil(textW(name, size, 'archivo') + 40)
   const sub = screen.bannerSub
-  const subBody = sub ? Math.ceil(textW(sub, 26, 'archivo') + 48) : 0
+  const subBody = sub ? Math.ceil(textW(sub, 26, 'archivo') + 110) : 0
+  const kicker = screen.bannerKicker
+  const kickerW = kicker ? Math.ceil(textW(kicker, 22, 'archivo') + 90) : 0
+  // The name sits on a dark ink brush stroke a little wider than it (sized for the settled name, not the pop).
+  const plateW = Math.ceil(textW(name, base, 'archivo') + 220)
+  // A phase change wears its storm phase's colour (STAGE_COL, as on the clock); Overload and the win are yellow.
+  const accent = screen.bannerPhase ? STAGE[Math.min(run.stage, STAGE.length - 1)] : C.yel
   return (
     <UiEntity uiTransform={{ positionType: 'absolute', position: { top: 0, left: 0 }, width: '100%', height: '100%' }}>
-      <UiEntity uiTransform={{ positionType: 'absolute', position: { top: SEAM_TOP, left: 0 }, width: Math.round(SEAM.w * wipe), height: SEAM.halfH, overflow: 'hidden', opacity: out }}>
-        <Img name="seam_l" w={SEAM.halfW} h={SEAM.halfH} abs={{ top: 0, left: 0 }} />
-        <Img name="seam_r" w={SEAM.halfW} h={SEAM.halfH} abs={{ top: 0, left: SEAM.halfW }} />
-      </UiEntity>
-      <UiEntity uiTransform={{ positionType: 'absolute', position: { top: 300 + 32, left: 0 }, width: '100%', flexDirection: 'row', justifyContent: 'center', opacity: textA }}>
-        <Img name="glow" w={nameW + 240} h={300} color={withA(C.rim, 0.8)} abs={{ top: -70, left: (1920 - nameW - 240) / 2 }} />
-      </UiEntity>
-      <UiEntity uiTransform={{ positionType: 'absolute', position: { top: 300, left: 0 }, width: '100%', flexDirection: 'column', alignItems: 'center', opacity: textA }}>
-        {screen.bannerKicker ? <Txt v={screen.bannerKicker} size={24} w={700} h={32} face="archivo" color={C.yel} shadow={2} /> : <UiEntity uiTransform={{ height: 32 }} />}
-        <UiEntity uiTransform={{ width: nameW, height: 160, justifyContent: 'center', alignItems: 'center' }}>
-          <Txt v={name} size={size} w={nameW} h={160} face="archivo" outline={3} shadow={6} abs={{ top: 0, left: 0 }} />
+      {H.seam === 'line' ? (
+        <UiEntity uiTransform={{ positionType: 'absolute', position: { top: SEAM_TOP, left: 0 }, width: Math.round(SEAM.w * wipe), height: SEAM.halfH, overflow: 'hidden', opacity: out }}>
+          <Img name="seam_l" w={SEAM.halfW} h={SEAM.halfH} abs={{ top: 0, left: 0 }} />
+          <Img name="seam_r" w={SEAM.halfW} h={SEAM.halfH} abs={{ top: 0, left: SEAM.halfW }} />
+        </UiEntity>
+      ) : (
+        <Strike style={H.seam} since={since} out={out} tint={accent} />
+      )}
+      <UiEntity uiTransform={{ positionType: 'absolute', position: { top: 290, left: 0 }, width: '100%', flexDirection: 'column', alignItems: 'center', opacity: textA }}>
+        {kicker ? (
+          <StrokeBox w={kickerW} h={40} tint={C.white}>
+            <Txt v={kicker} size={22} w={kickerW - 40} h={40} face="archivo" color={C.ink} />
+          </StrokeBox>
+        ) : (
+          <UiEntity uiTransform={{ height: 40 }} />
+        )}
+        <UiEntity uiTransform={{ width: plateW, height: 170, justifyContent: 'center', alignItems: 'center' }}>
+          <StrokeBox w={plateW} h={150} tint={C.violet} abs={{ top: 10, left: 0 }} />
+          <Txt v={name} size={size} w={nameW} h={170} face="archivo" color={accent} outline={5} shadow={7} abs={{ top: 0, left: (plateW - nameW) / 2 }} />
         </UiEntity>
         {sub ? (
-          <SlabBox name="sub" w={slabBoxW('sub', subBody)} margin={{ top: 10 }}>
-            <Txt v={sub} size={26} w={subBody - 20} h={SLABS.sub.h} face="archivo" color={C.ink} />
-          </SlabBox>
+          <StrokeBox w={subBody} h={54} tint={accent}>
+            <Txt v={sub} size={26} w={subBody - 60} h={54} face="archivo" color={C.ink} />
+          </StrokeBox>
         ) : null}
       </UiEntity>
+    </UiEntity>
+  )
+}
+
+/** Rows of the strike atlas, as React-ECS uvs (bottom-left, top-left, top-right, bottom-right; v up). */
+function frameUvs(f: number): number[] {
+  const t = 1 - f / strike.frames
+  const b = 1 - (f + 1) / strike.frames
+  return [0, b, 0, t, 1, t, 1, b]
+}
+
+/**
+ * The painted strike growing along its own zigzag (frames from make-hud), a hot glow riding the tip, then the
+ * full-resolution halves once it has crossed the screen.
+ */
+function Strike(props: { style: 'ink' | 'tear'; since: number; out: number; tint: Color4 }) {
+  const p = props.since / H.seamWipe
+  const box = { positionType: 'absolute' as const, position: { top: SEAM_TOP, left: 0 }, width: SEAM.w, height: SEAM.halfH, opacity: props.out }
+  if (p >= 1)
+    return (
+      <UiEntity uiTransform={box}>
+        <Img name={`seam_${props.style}_l`} w={SEAM.halfW} h={SEAM.halfH} color={props.tint} abs={{ top: 0, left: 0 }} />
+        <Img name={`seam_${props.style}_r`} w={SEAM.halfW} h={SEAM.halfH} color={props.tint} abs={{ top: 0, left: SEAM.halfW }} />
+      </UiEntity>
+    )
+  const f = Math.min(strike.frames - 1, Math.floor(p * strike.frames))
+  const [hx, hy] = strike.heads[props.style][f]
+  const flick = 0.75 + 0.25 * Math.sin(props.since * 90)
+  const G = 220
+  return (
+    <UiEntity uiTransform={box}>
+      <Img name={`strike_${props.style}`} w={SEAM.w} h={SEAM.halfH} uvs={frameUvs(f)} color={props.tint} abs={{ top: 0, left: 0 }} />
+      <Img name="glow" w={G * 2} h={G} color={withA(props.tint, 0.55 * flick)} abs={{ top: hy - G / 2, left: hx - G }} />
+      <Img name="glow" w={G} h={G / 2} color={withA(C.white, 0.9 * flick)} abs={{ top: hy - G / 4, left: hx - G / 2 }} />
     </UiEntity>
   )
 }
@@ -72,25 +124,50 @@ export function SkillPop() {
   const size = Math.round(40 * popScale(since / 0.2))
   const w = Math.ceil(textW(p.text, size, 'archivo') + 30)
   return (
-    <CenterRow top={Math.round(440 - 24 * easeOut(since / T.POP_SECONDS))}>
+    // Lifted over the lance charge bar while it's up, so the two never overlap.
+    <CenterRow top={Math.round((run.lanceCharge >= 0 ? 340 : 440) - 24 * easeOut(since / T.POP_SECONDS))}>
       <Txt v={p.text} size={size} w={w} h={56} face="archivo" color={POP_COLOR[p.tone]} shadow={4} opacity={clamp01(p.t / 0.25)} />
     </CenterRow>
   )
 }
 
+/**
+ * The Beacon Lance charge, in the middle of the screen above the avatar's head: a hand-inked lance that fills with
+ * light from the butt to the tip as you hold, with a hot glow riding the front. Under the minimum (a release would
+ * fizzle) the light is dim; two inked wedges pinch the shaft at the minimum (white, yellow once passed). Full: the whole lance flashes white, a glow swells
+ * behind it and a star flares at the tip. The word under it says what to do.
+ */
 export function LanceBar() {
   if (run.lanceCharge < 0 || run.flow !== 'fight') return null
   const k = Math.min(1, run.lanceCharge / T.LANCE_MAX_CHARGE)
-  const w = slabBoxW('thin', 220)
+  const min = T.LANCE_MIN_CHARGE / T.LANCE_MAX_CHARGE
+  const full = k >= 1
+  const armed = k >= min
+  const p = 0.5 + 0.5 * Math.sin(anim.t * 18)
+  const { w, h } = LANCE_ART
+  const light = full ? mix(C.yel, C.white, 0.4 + 0.6 * p) : armed ? C.yel : withA(C.yel, 0.5)
+  const lit = Math.round(w * k)
+  const word = full ? LANCE.full : armed ? LANCE.charging : LANCE.hold
+  const size = full ? Math.round(30 * (1 + 0.08 * p)) : 24
+  const wordW = Math.ceil(textW(word, size, 'archivo') + 16)
+  const STAR = Math.round(110 + 24 * p)
+  const NOTCH = 22
+  const notch = armed ? C.yel : C.white
   return (
-    <CenterRow top={520}>
-      <UiEntity uiTransform={{ width: w, height: slabH('thin') }}>
-        <SlabBox name="thin" w={w} abs={{ top: 0, left: 0 }} />
-        <BarFill bar="thin" fill="fill8" w={w} to={k} color={k >= 1 ? C.white : C.yel} />
-        <UiEntity
-          uiTransform={{ positionType: 'absolute', position: { top: -3, left: Math.round((220 * T.LANCE_MIN_CHARGE) / T.LANCE_MAX_CHARGE) }, width: 3, height: 14 }}
-          uiBackground={{ color: C.white }}
-        />
+    <CenterRow top={420}>
+      <UiEntity uiTransform={{ width: w, height: h + 44, flexDirection: 'column', alignItems: 'center' }}>
+        {full ? <Img name="glow" w={w + 200} h={h + 90} color={withA(C.white, 0.35 + 0.3 * p)} abs={{ top: -45, left: -100 }} /> : null}
+        <UiEntity uiTransform={{ width: w, height: h }}>
+          <Img name="lance_art" w={w} h={h} color={C.rim} abs={{ top: 0, left: 0 }} fallback={C.rim} />
+          <UiEntity uiTransform={{ positionType: 'absolute', position: { top: 0, left: 0 }, width: lit, height: h, overflow: 'hidden' }}>
+            <Img name="lance_art" w={w} h={h} color={light} abs={{ top: 0, left: 0 }} />
+          </UiEntity>
+          {armed && !full ? <Img name="glow" w={90} h={60} color={withA(C.yel, 0.8)} abs={{ top: h / 2 - 30, left: lit - 45 }} /> : null}
+          <Img name="notch_down" w={NOTCH} h={NOTCH} color={notch} abs={{ top: h / 2 - 8 - NOTCH, left: Math.round(w * min - NOTCH / 2) }} fallback={notch} />
+          <Img name="notch_up" w={NOTCH} h={NOTCH} color={notch} abs={{ top: h / 2 + 8, left: Math.round(w * min - NOTCH / 2) }} fallback={notch} />
+          {full ? <Glyph id="keen" size={STAR} color={C.white} abs={{ top: h / 2 - STAR / 2, left: w - STAR / 2 - 6 }} /> : null}
+        </UiEntity>
+        <Txt v={word} size={size} w={wordW} h={44} face="archivo" color={full ? C.white : armed ? C.yel : withA(C.white, 0.7)} outline={2} shadow={3} />
       </UiEntity>
     </CenterRow>
   )

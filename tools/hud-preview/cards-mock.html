@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Level-up card variants</title>
+<style>
+  @font-face { font-family: Arch; src: url('/assets/fonts/Archivo-BlackItalic.ttf'); }
+  @font-face { font-family: Anton; src: url('/assets/fonts/Anton-Regular.ttf'); }
+  html, body { margin: 0; background: #000; }
+  .frame { position: relative; width: 1920px; height: 1080px; overflow: hidden; background: url('plates/plate-fight.jpg') center / cover; font-family: Arch, sans-serif; color: #fff; }
+  .frame::before { content: ''; position: absolute; inset: 0; background: rgba(7, 5, 15, 0.35); }
+  .lbl { position: absolute; left: 24px; top: 18px; font: 22px Inter, 'Helvetica Neue', Arial, sans-serif; background: #000c; padding: 6px 12px; border-radius: 6px; z-index: 5; }
+  .title { position: absolute; top: 160px; left: 0; right: 0; text-align: center; font: 84px Anton, sans-serif; color: #ffe14d; text-shadow: 5px 5px 0 #07050f; letter-spacing: 1px; }
+  .title small { font: 30px Arch; color: #fff; vertical-align: super; margin-left: 8px; }
+  .foot { position: absolute; left: 0; right: 0; text-align: center; font-size: 22px; text-shadow: 2px 2px 0 #07050f; }
+  .key { display: inline-block; background: #fff; color: #07050f; padding: 2px 10px; margin: 0 8px; box-shadow: 3px 3px 0 #07050f; transform: skewX(-14deg); }
+  .ic { display: block; background: url('/assets/ui/glyphs_c.png') no-repeat; }
+  svg.abs { position: absolute; left: 0; top: 0; overflow: visible; }
+  .row { position: absolute; left: 0; right: 0; display: flex; justify-content: center; gap: 34px; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <filter id="ink" x="-10%" y="-10%" width="120%" height="120%"><feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="3" seed="4"/><feDisplacementMap in="SourceGraphic" scale="9"/></filter>
+    <filter id="torn" x="-10%" y="-10%" width="120%" height="120%"><feTurbulence type="fractalNoise" baseFrequency="0.09" numOctaves="4" seed="9"/><feDisplacementMap in="SourceGraphic" scale="14"/></filter>
+    <filter id="brush" x="-10%" y="-30%" width="120%" height="160%"><feTurbulence type="fractalNoise" baseFrequency="0.012 0.25" numOctaves="3" seed="2"/><feDisplacementMap in="SourceGraphic" scale="22"/></filter>
+  </defs>
+</svg>
+<div id="root"></div>
+<script>
+const CELL = { wispedge: [1, 1], keen: [3, 1], perfectward: [1, 2] }
+const PICKS = [
+  { id: 'wispedge', name: 'Wisp Edge', desc: '+35 % wisp damage.', kind: 'WISP', have: 0, max: 3 },
+  { id: 'keen', name: 'Keen Light', desc: '+12 % critical chance (crits deal x2).', kind: 'WISP', have: 2, max: 3 },
+  { id: 'perfectward', name: 'Perfect Ground', desc: 'Ward lasts +0.15 s, parries deal +50 %.', kind: 'PLAYER', have: 0, max: 2 }
+]
+const KIND = { WISP: '#ffb02e', PLAYER: '#73f2ff' }
+const icon = (id, s) => { const [c, r] = CELL[id]; return `<i class="ic" style="width:${s}px;height:${s}px;background-size:${8 * s}px ${4 * s}px;background-position:${-c * s}px ${-r * s}px"></i>` }
+const pips = (p, on, color, ink) => Array.from({ length: p.max }, (_, i) => {
+  const fill = i < p.have ? color : i === p.have ? (on ? ink : '#fff') : 'none'
+  const st = i === p.have ? (on ? ink : '#fff') : (on ? ink : '#6d5fb0')
+  return `<svg width="26" height="26" viewBox="0 0 26 26"><path d="M13 2 24 13 13 24 2 13Z" fill="${fill}" stroke="${st}" stroke-width="3" ${i === p.have ? 'opacity="1"' : ''}/></svg>`
+}).join('')
+const fit = (n, big) => n.length > 12 ? Math.round(big * 12 / n.length) : big
+const rankLine = (p) => p.have ? `RANK ${p.have} → ${p.have + 1}` : 'NEW!'
+const blot = (w, h, fill, extra = '') => `<svg class="abs" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" ${extra}>`
+
+// ---------- A: tall ink card (Halls of Torment / Death Must Die layout, inked) ----------
+function cardA(p, on) {
+  const W = 340, H = 470
+  const body = on ? '#ffe14d' : '#170a38', ink = '#07050f', txt = on ? ink : '#fff', name = on ? ink : '#ffe14d'
+  const k = KIND[p.kind]
+  return `<div style="position:relative;width:${W}px;height:${H}px;margin-top:${on ? 0 : 36}px">
+    ${blot(W, H)}<g filter="url(#ink)">
+      <rect x="14" y="14" width="${W - 16}" height="${H - 16}" fill="${ink}"/>
+      <rect x="4" y="4" width="${W - 16}" height="${H - 16}" fill="${body}" stroke="${ink}" stroke-width="7"/>
+      ${on ? `<rect x="-6" y="-6" width="${W + 4}" height="${H + 4}" fill="none" stroke="#fff" stroke-width="4"/>` : ''}
+      <circle cx="${W / 2 - 6}" cy="128" r="96" fill="${ink}"/>
+      <circle cx="${W / 2 - 6}" cy="128" r="84" fill="${on ? '#2a1760' : '#2a1760'}" stroke="${k}" stroke-width="5"/>
+      <circle cx="${W / 2 + 80}" cy="56" r="9" fill="${ink}"/><circle cx="${W / 2 - 98}" cy="200" r="6" fill="${ink}"/><circle cx="${W / 2 + 96}" cy="190" r="4" fill="${ink}"/>
+    </g></svg>
+    <div style="position:absolute;left:${W / 2 - 6 - 70}px;top:58px">${icon(p.id, 140)}</div>
+    <div style="position:absolute;top:18px;left:18px;font-size:16px;background:${k};color:${ink};padding:2px 10px;transform:skewX(-14deg);box-shadow:3px 3px 0 ${ink}">${p.kind}</div>
+    <div style="position:absolute;top:244px;left:20px;right:32px;text-align:center;white-space:nowrap;font-size:${fit(p.name, 32)}px;color:${name};${on ? '' : 'text-shadow:3px 3px 0 #07050f'}">${p.name.toUpperCase()}</div>
+    <div style="position:absolute;top:296px;left:30px;right:42px;text-align:center;font:21px/1.3 Inter, 'Helvetica Neue', Arial, sans-serif;font-weight:600;color:${txt}">${p.desc}</div>
+    <div style="position:absolute;bottom:34px;left:0;right:12px;display:flex;justify-content:center;align-items:center;gap:6px">${pips(p, on, k, ink)}<span style="margin-left:10px;font-size:18px;color:${on ? ink : (p.have ? '#fff' : '#ffe14d')}">${rankLine(p)}</span></div>
+  </div>`
+}
+
+// ---------- B: boon rows (Hades / Vampire Survivors list, inked) ----------
+function rowB(p, on) {
+  const W = 980, H = 150, ink = '#07050f', k = KIND[p.kind]
+  return `<div style="position:relative;width:${W}px;height:${H}px;margin-left:${on ? 40 : 0}px">
+    ${blot(W, H)}
+      <g filter="url(#ink)"><path d="M70 22 L${W - 10} 14 L${W - 40} ${H - 14} L60 ${H - 8} Z" fill="${ink}" opacity="${on ? 0 : 0.78}"/></g>
+      ${on ? `<g filter="url(#brush)"><path d="M40 30 C 300 6, 700 20, ${W} 18 L ${W - 30} ${H - 18} C 700 ${H - 4}, 300 ${H - 12}, 50 ${H - 20} Z" fill="#ffe14d"/></g>` : ''}
+      <g filter="url(#ink)"><circle cx="78" cy="${H / 2}" r="74" fill="${ink}"/><circle cx="74" cy="${H / 2 - 4}" r="64" fill="#2a1760" stroke="${k}" stroke-width="5"/></g>
+    </svg>
+    <div style="position:absolute;left:${74 - 56}px;top:${H / 2 - 4 - 56}px">${icon(p.id, 112)}</div>
+    <div style="position:absolute;left:180px;top:22px;display:flex;align-items:center;gap:14px">
+      <span style="font-size:36px;color:${on ? ink : '#ffe14d'};${on ? '' : 'text-shadow:3px 3px 0 #07050f'}">${p.name.toUpperCase()}</span>
+      <span style="font-size:15px;background:${k};color:${ink};padding:2px 8px;transform:skewX(-14deg)">${p.kind}</span>
+    </div>
+    <div style="position:absolute;left:182px;top:76px;font:23px Inter, 'Helvetica Neue', Arial, sans-serif;font-weight:600;color:${on ? ink : '#fff'}">${p.desc}</div>
+    <div style="position:absolute;right:56px;top:26px;display:flex;flex-direction:column;align-items:flex-end;gap:6px">
+      <div style="display:flex;gap:4px">${pips(p, on, k, ink)}</div>
+      <span style="font-size:18px;color:${on ? ink : (p.have ? '#fff' : '#ffe14d')}">${rankLine(p)}</span>
+    </div>
+  </div>`
+}
+
+// ---------- C: slanted torn card, icon breaking out of the top (20 Minutes Till Dawn / Balatro energy) ----------
+function cardC(p, on) {
+  const W = 330, H = 400, ink = '#07050f', k = KIND[p.kind], S = Math.tan(8 * Math.PI / 180) * H
+  const body = on ? '#ffe14d' : '#170a38'
+  const poly = (d) => `${S + d},${d} ${W + d},${d} ${W - S + d},${H + d} ${d},${H + d}`
+  const T = 100 // card top inside the box (the icon breaks out above it)
+  const span = (y) => `left:${S * (1 - y / H) + 22}px;right:${30 + S * (y / H) + 22}px`
+  return `<div style="position:relative;width:${W + 30}px;height:${H + T + 20}px;margin-top:${on ? 0 : 40}px">
+    ${blot(W + 30, H + T + 20)}<g transform="translate(6 ${T})">
+      <g filter="url(#torn)"><polygon points="${poly(12)}" fill="${ink}"/><polygon points="${poly(0)}" fill="${body}" stroke="${on ? '#fff' : ink}" stroke-width="${on ? 7 : 5}"/></g>
+      <g filter="url(#brush)"><path d="M${S - 6} 118 C ${W * 0.4} 104, ${W * 0.7} 114, ${W + 8} 104 L ${W - 12} 170 C ${W * 0.6} 178, ${W * 0.3} 166, ${S - 24} 176 Z" fill="${on ? ink : k}"/></g>
+    </g></svg>
+    <div style="position:absolute;left:${(W - 190) / 2 + 20}px;top:-6px;filter:drop-shadow(6px 6px 0 ${ink})">${icon(p.id, 190)}</div>
+    <div style="position:absolute;top:${T + 120}px;${span(140)};text-align:center;white-space:nowrap;font-size:${fit(p.name, 30)}px;color:${on ? '#ffe14d' : ink}">${p.name.toUpperCase()}</div>
+    <div style="position:absolute;top:${T + 196}px;${span(230)};text-align:center;font:600 22px/1.3 Inter, Arial, sans-serif;color:${on ? ink : '#fff'}">${p.desc}</div>
+    <div style="position:absolute;top:${T + H - 70}px;${span(H - 50)};display:flex;justify-content:center;align-items:center;gap:6px">${pips(p, on, k, ink)}<span style="margin-left:8px;font-size:18px;white-space:nowrap;color:${on ? ink : (p.have ? '#fff' : '#ffe14d')}">${rankLine(p)}</span></div>
+  </div>`
+}
+
+const foot = (top) => `<div class="foot" style="top:${top}px"><span class="key">E</span>NEXT · HOLD <span class="key">E</span>TO TAKE · 19 S</div>`
+const title = `<div class="title">LEVEL 5!<small>+1</small></div>`
+const v = new URLSearchParams(location.search).get('v') || 'a'
+const frames = {
+  a: `<div class="frame"><div class="lbl">A · Tall ink cards</div>${title}<div class="row" style="top:300px">${PICKS.map((p, i) => cardA(p, i === 1)).join('')}</div>${foot(830)}</div>`,
+  b: `<div class="frame"><div class="lbl">B · Boon rows</div>${title}<div style="position:absolute;top:310px;left:0;right:0;display:flex;flex-direction:column;align-items:center;gap:18px">${PICKS.map((p, i) => rowB(p, i === 1)).join('')}</div>${foot(830)}</div>`,
+  c: `<div class="frame"><div class="lbl">C · Slanted torn cards</div>${title}<div class="row" style="top:270px">${PICKS.map((p, i) => cardC(p, i === 1)).join('')}</div>${foot(850)}</div>`
+}
+document.getElementById('root').innerHTML = v === 'all' ? Object.values(frames).join('') : frames[v]
+</script>
+</body>
+</html>
