@@ -276,7 +276,7 @@ export function damageBoss(amount: number, kind: DamageKind, at: V3, crit = fals
   else {
     sentinelHitFx(big)
     bossHitFeed(before, weak) // the HP bar chip and the WEAK SPOT pop
-    sfx(crit || big ? 'crit' : 'hit')
+    if (big) sfx('crit') // crits, parries sent back and stomps; ordinary wisp hits on the boss are silent (too frequent)
   }
   if (kind === 'parry') {
     run.stagger = Math.max(run.stagger, T.PARRY_STAGGER)

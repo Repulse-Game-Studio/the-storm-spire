@@ -7,7 +7,7 @@ The Storm Spire grew out of the jam prototypes. It combines Tallow's spell comba
 Stormglass Sentinel as the boss (and its own attacks turned against it), the Bellroot's jumpable shockwave rings,
 the Lighthouse's shelter-from-the-beam rule and a vertical level. The scene is 6×6 parcels (96 m × 96 m), with the
 tiers 12 m apart and nothing above 81 m. The art is CC0 Quaternius models over gameplay primitives (see **Art**),
-and the sounds are generated `.wav` files.
+and the sound effects are the game's own synth voices, with CC0 music during the fight (see **Sound**).
 
 **Where it runs.** Decentraland runs the full fight: the runtime is in `platforms/dcl/src/`. The three.js web build
 shows the arena so far (`shared/src/level.ts`); the fight still has to be ported. The engine-free rules and data
@@ -25,7 +25,7 @@ npm run dcl                       # Decentraland preview (opens the desktop clie
 npm run web                       # three.js build: the arena only, for now
 npm run build                     # both builds (bundle + strict type check)
 npm test                          # node --test shared/test/: layout, rules, storm rules, balance, onboarding, art
-npm run sfx                       # regenerate assets/sfx/*.wav (no downloads)
+npm run audio                     # rebuild assets/sfx and assets/music (downloads the sources once)
 npm run models                    # rebuild assets/models/*.glb (downloads the sources once)
 npm run preview:art               # write tools/.cache/preview.html (three.js stand-in, see Art)
 ```
@@ -99,6 +99,23 @@ How it fits the game:
 `npm run preview:art` writes a three.js stand-in of the scene (pads, shelters, vents, the Sentinel, every
 decoration) to check the look without the client. Open it in Chrome with `--allow-file-access-from-files`;
 `#view=0` to `#view=5` pick the camera (overview, base camp, Terrace, Gallery, Crown, the Sentinel up close).
+
+## Sound
+
+Every clip is built by `npm run audio` from `tools/audio.recipes.mjs`, which names its source (credits in
+`assets/CREDITS.md`). On 2026-11-25 recorded CC0 replacements for every effect were auditioned and tried in the
+client, then dropped in favour of the original voices played more subtly. `docs/SOUND-SOURCES.md` has the candidates
+and sources.
+
+- **Effects** (`assets/sfx/*.mp3`): all 31 are the game's own voices from `tools/make-sfx.mjs`, softened with a
+  5.5 kHz high cut and played at 0.3× their old mix (`SUBTLE` in `platforms/dcl/src/sfx.ts`).
+  Ordinary wisp hits on the boss are silent (they come every few frames); crits, parries sent back and stomps play
+  `crit`. The boss's wind-ups (`charge`, `hiss`, `brood`) sit at half their old mix, under the other effects.
+- **Music** (`assets/music/boss.ogg`): *Final Stand* (iamoneabe, CC0, OpenGameArt), a 1-minute loop. It plays only
+  during the fight: it fades in when the fight starts, from the top each time, and fades out on a win or death so
+  the stinger reads. Base camp has no music and there is no ambience bed (both cut after the first client test).
+- **Mix:** each effect's volume and overlap (voices) are in `platforms/dcl/src/sfx.ts` (`MIX`, scaled by `SUBTLE`). The music volume and fade
+  time are `AUDIO` in `shared/src/spire/tuning.ts`.
 
 ## The fight
 
@@ -576,7 +593,8 @@ while it casts, its core and eyes glow the attack's colour, and in phase 4 they 
 | +50 XP / Level up | grant XP / exactly enough for the next level (opens the talent tray) |
 | No CD | every ability is always ready |
 | Wisp on/off | **Wisp: off** stops the wisps firing (they still follow you): a run with no Sunspark damage at all |
-| Sound | mute or unmute every effect |
+| Sound | mute or unmute every effect and the music |
+| Music | mute or unmute just the music |
 | AI on/off | **AI: off** stops the eye starting attacks, so you can practise one attack at a time with the buttons above |
 | From: camera / avatar | aim the Dash from the camera's ray, or from the avatar's facing (fallback if the camera Transform is wrong) |
 | Push −/+ | scales **every** impulse (dash, knockbacks, vents, gusts), because their real units are only known in the client |
@@ -605,7 +623,7 @@ small screen.
 | `Animator` | the boss's 25 clips (crossfaded by stepping state weights in `adapter.ts`) |
 | `GltfNodeModifiers` | the boss's glow: core, eyes and plate seams recoloured per cast, phase, hit and Overload |
 | `SkyboxTime` / `EnvironmentFog` | the night sky and storm fog |
-| `AudioSource` | every sound effect (global, round-robin voices) |
+| `AudioSource` | every sound effect (global, round-robin voices), and the fight music (global, `loop`, faded by volume) |
 | `movePlayerTo` | restart, retry and wash-back teleports |
 | React-ECS UI | the HUD, banners, overlays, debug panel and end screens |
 
@@ -632,7 +650,7 @@ small screen.
 - `shared/src/spire/balance.ts`: pure balance model: the wisp formulas (used by the game), the talent offer, the fight simulation for `shared/test/balance.test.ts`.
 - `platforms/dcl/src/progression.ts`: XP, levels, talents (the offer always has a wisp talent) and every derived stat, including the wisp's.
 - `platforms/dcl/src/vfx.ts`: the boss-fight particle effects (native `ParticleSystem`, Kenney CC0 textures), built from the recipes in `shared/src/spire/fx.ts` by `platforms/dcl/src/particles.ts`. `tools/make-fx.mjs` builds the textures; `platforms/dcl-fxlab` shows every effect in both texture sets (research: `docs/research/boss-vfx.md`). `platforms/dcl/src/glow.ts`: the glow planes for the shaped visuals (bolts, beams, rings, orb, sky; textures `boltline` and `beam`), and `vfx.ts` also runs the gust streaks and the Prism Sweep's sparks.
-- `platforms/dcl/src/fx.ts`: the small pooled primitive bursts (the player's sparks, glass, motes). `platforms/dcl/src/sfx.ts`: sound playback (`tools/make-sfx.mjs` makes the wavs).
+- `platforms/dcl/src/fx.ts`: the small pooled primitive bursts (the player's sparks, glass, motes). `platforms/dcl/src/sfx.ts`: sound playback; `platforms/dcl/src/music.ts`: the fight music (`tools/make-audio.mjs` builds every clip from `tools/audio.recipes.mjs`).
 - `platforms/dcl/src/palette.ts`: the colour language (every gameplay colour, and the cast bar's colour per attack).
 - `platforms/dcl/src/state.ts`: shared run state. `platforms/dcl/src/lib.ts`: helpers (`place()`, `model()`, `look()` for pre-coloured model sets, `tuning.push`).
 - `platforms/dcl/src/ui.tsx`: HUD root. `platforms/dcl/src/hud/`: `shapes.ts` (every shape's numbers, shared with `tools/make-hud.mjs`), `theme.ts` (palette, easing), `parts.tsx` (text with hard shadow, slabs, fills, boxes, glyphs, key caps), `art.ts` (which art and fonts exist), `boss.tsx` (boss block, clock, cast slot), `player.tsx` (player block, kit), `levelup.tsx` (cards), `banner.tsx` (phase change, pops, vignette), `screens.tsx` (lobby, end screen), `debug.tsx`. The glyph atlas map is `shared/src/spire/uiatlas.ts`.
@@ -713,6 +731,8 @@ Most of this hasn't been run in a client yet. Run it with the Explorer MCP or `n
 - **Twin Wisp**: does a second, smaller wisp on the left shoulder read well and stay out of the camera's way?
 - **The wisp and cover**: it floats 0.9 m to your right, so it can peek past a wall you're hiding behind and keep shooting, or be blocked while you aren't.
 - **Weak-spot readability**: core crits only count while the eye casts or charges an attack, or is overloaded. Can you tell when the core is live (it glows the attack's colour while casting; in the Overload the seams and eyes go dim but the core keeps glowing)?
-- **New sound clips** (thunder, shatter, clap, skyfall, gust, vent, crackle) are untuned by ear.
+- **The sound mix** (2026-11-25): the synth effects now play at 0.3× (`SUBTLE` in `sfx.ts`) with a soft high cut,
+  under *Final Stand* at 0.3. Are the effects still readable as telegraphs, or too quiet now (start with the bolt
+  `charge` and the clap `hiss` wind-ups)? Does `music/boss.ogg` load and loop without a gap?
 - **The taller debug panel** on your screen size.
 - **Player height**: the chest-to-feet offset starts at a 0.88 m guess and is measured in play (see the first item). The Feet offset buttons switch to manual if the measurement is ever wrong.
