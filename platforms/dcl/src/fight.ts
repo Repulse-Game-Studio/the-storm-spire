@@ -6,13 +6,14 @@ import { Animator, engine, Entity, InputModifier } from '@dcl/sdk/ecs'
 import { Color4 } from '@dcl/sdk/math'
 import { movePlayerTo, triggerEmote } from '~system/RestrictedActions'
 import { aliveShards, clearShardlings, resetAdds, updateAdds } from './adds'
+import { Clip, cinemaActive, playCinematic, stopCinematic } from './cinema'
 import { advanceTo, armWashGrace, climb, climbHooks, nearestEntry, readyForAttacks, resetClimb, setTierImmediate, updateClimb } from './climb'
 import { resetCompanion, updateCompanion } from './companion'
 import { resetGuide, updateGuide } from './guide'
 import { glassBurst, resetFx } from './fx'
 import { deathFx, overloadFx, resetVfx } from './vfx'
 import { CENTER, SPAWN, TERRACE_START, TIER_NAMES, TIER_Y } from '@shared/spire/layout'
-import { clearRunes, onGateEnter, resetLevel, spawnRunes, updateFeetCalibration, updateRunes } from './level'
+import { clearRunes, onGateEnter, padUnderPlayer, resetLevel, spawnRunes, updateFeetCalibration, updateRunes } from './level'
 import { after, clearTimers, playerChest, playerFeet, shuffle, v3, V3 } from './lib'
 import { applyLocomotion, closePicker, computeMaxHp, dmgMul, grantXp, parryMul, prismMul, resetProgression } from './progression'
 import { fallDamage, heal, playerHooks, resetPlayer, updatePlayer } from './player'
@@ -59,6 +60,9 @@ let bag: StormAttack[][] = []
 let nextStage = -1 // phase that begins when the current Overload ends
 let lastTick = 0
 let lastMove: StormAttack[] = []
+let introSeen = false // the intro video plays the first time you step through the gate this session
+let lobbyT = 0 // seconds in the lobby since the last (re)start: the teleport back to the camp is async
+const LOBBY_SETTLE = 1.5
 
 export const fightDebug = {
   nextIn: () => nextIn,
@@ -87,11 +91,20 @@ export function startFight() {
   setStage(0)
 }
 
+/** Stepping through the gate (or onto the arena any other way): the intro video the first time this session, then the fight. */
+function enterGate() {
+  if (run.flow !== 'lobby' || cinemaActive()) return
+  if (introSeen) return startFight()
+  introSeen = true
+  playCinematic('intro', startFight)
+}
+
 function teleport(p: { x: number; y: number; z: number }) {
   void movePlayerTo({ newRelativePosition: v3(p.x, p.y + 0.5, p.z), cameraTarget: v3(CENTER.x, p.y + 4, CENTER.z) })
 }
 
 export function restart() {
+  stopCinematic()
   clearTimers()
   stopAllSfx()
   resetStorm()
@@ -147,6 +160,7 @@ export function restart() {
   resetHud()
   seenWarnings.clear() // FIRST TIME lines again
   lastTick = 0
+  lobbyT = 0
   teleport(SPAWN) // the arrival card and the objective line tell you what to do
 }
 
@@ -179,19 +193,28 @@ function die(reason: string) {
   recordGrade(false)
 }
 
+/** The Titan falls: the kill in game (white flash, death clip), then the outro video, then the win banner and end screen. */
 function win() {
   run.flow = 'won'
   run.bossHp = 0
   endRun() // resetStorm: no telegraph, force or eye hold survives the win
+  run.endDelay = Infinity // the end screen waits for the outro (celebrate sets the usual delay)
   run.bestWinLeft = Math.max(run.bestWinLeft, run.timeLeft)
-  sfx('win')
   const h = eyePos()
   shatterSentinel()
   sfx('shatter')
   deathFx(h, TIER_Y[climb.fightTier])
+  recordGrade(true)
+  after(T.CINEMA.outroDelay, () => playCinematic('outro', celebrate))
+}
+
+/** Back from the outro: the fanfare, the win banner, a fist pump, then the end screen. */
+function celebrate() {
+  if (run.flow !== 'won') return
+  run.endDelay = T.END_SCREEN_DELAY
+  sfx('win')
   banner(BANNERS.win, BANNERS.winSub, Color4.create(0.6, 0.95, 1, 1), 3, BANNERS.winKicker)
   void triggerEmote({ predefinedEmote: 'fistpump' }).catch(() => undefined)
-  recordGrade(true)
 }
 
 // ---------------- Phases ----------------
@@ -416,6 +439,12 @@ function update(dt: number) {
   updateCompanion(dt, fdt) // the wisps: follow on real time, fire on fight time
   updateGuide(dt) // world guidance: gate beam and markers, updraft pillars, stomp and shelter markers
 
+  // Climbing onto the arena from the side counts as the gate: standing on any tier's pad starts it.
+  if (run.flow === 'lobby') {
+    lobbyT += dt
+    if (lobbyT > LOBBY_SETTLE && (padUnderPlayer()?.tier ?? -1) >= 0) enterGate()
+  }
+
   if (run.flow !== 'fight') return
 
   run.timeLeft -= fdt
@@ -448,7 +477,7 @@ export function setupFight() {
   playerHooks.restart = restart
   stormHooks.parry = (at) => sendBack(T.PARRY_DAMAGE * parryMul(), at)
   climbHooks.washBack = washBack
-  onGateEnter(() => startFight())
+  onGateEnter(enterGate)
   run.maxHp = computeMaxHp()
   run.hp = run.maxHp
   applyLocomotion()
@@ -525,6 +554,11 @@ export function debugLevel() {
 
 export function debugKill() {
   if (ensureFight()) die('Debug kill.')
+}
+
+/** Play a cinematic on its own (the game carries on underneath as it was). */
+export function debugCinematic(clip: Clip) {
+  playCinematic(clip, () => undefined)
 }
 
 export function toggleGod() {

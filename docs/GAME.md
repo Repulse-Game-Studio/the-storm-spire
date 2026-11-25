@@ -5,9 +5,10 @@ client. The repo's layout and rules are in [AGENTS.md](../AGENTS.md).
 
 The Storm Spire grew out of the jam prototypes. It combines Tallow's spell combat and in-run RPG progression, the
 Stormglass Sentinel as the boss (and its own attacks turned against it), the Bellroot's jumpable shockwave rings,
-the Lighthouse's shelter-from-the-beam rule and a vertical level. The scene is 6×6 parcels (96 m × 96 m), with the
-tiers 12 m apart and nothing above 81 m. The art is CC0 Quaternius models over gameplay primitives (see **Art**),
-and the sound effects are the game's own synth voices, with CC0 music during the fight (see **Sound**).
+the Lighthouse's shelter-from-the-beam rule and a vertical level. The scene is 6×7 parcels (96 m × 112 m): the 6×6
+arena plus a base-camp row to the south, walled in by a cliff rim, with the tiers 12 m apart and nothing above 81 m. The
+art is CC0 Quaternius models over gameplay primitives (see **Art**), and the sound effects are the game's own synth
+voices, with CC0 music during the fight (see **Sound**).
 
 **Where it runs.** Decentraland runs the full fight: the runtime is in `platforms/dcl/src/`. The three.js web build
 shows the arena so far (`shared/src/level.ts`); the fight still has to be ported. The engine-free rules and data
@@ -660,6 +661,17 @@ small screen.
 
 ## What to check in the client
 
+- **The walk-up and the rim** (not seen in the client yet): you spawn in the new base-camp row (z -16..0) and walk a
+  columned path to the trail. Does the cliff rim hide the client's grass and trees from the camp and from the top tiers,
+  and do the invisible edge walls stop you leaving? Climbing or gliding onto any Terrace pad (not only through the
+  gate) should start the fight (and the intro, the first time).
+- **The cinematics** (not seen in the client yet; `platforms/dcl/src/cinema.ts`): step through the gate for the intro,
+  beat the Titan for the outro (or use **Intro** / **Outro** in the debug panel). Does the video fill the screen the
+  right way up and not mirrored (if not: the plane's UVs in `cinema.ts`), does it start within a second, is its sound
+  there, does **E** skip it, and does the cut back land on your own camera with movement unlocked?
+  **Not on this Linux machine:** the Explorer's video player only decodes in D3D11 hardware, which Proton doesn't
+  provide (`[UUAV] … no D3D11 hardware decoder; hardware decoding is mandatory`), so every video errors and the game
+  skips the cinematic. Check them on a Windows or Mac client.
 - **The base-camp trail** (the updraft vent there is gone): can you hop up the four 0.8 m steps to the Terrace with a
   walking jump as well as a running one, and does nothing launch you any more?
 - **The wisp's new look** (not seen in the client yet): the path-change swell and colour at level 2 (use **Give**

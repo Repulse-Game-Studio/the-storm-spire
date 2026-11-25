@@ -5,7 +5,7 @@
 //  - Decoration never collides and never changes gameplay. Colliders stay the primitives in level.ts.
 //  - Nothing sits on a vent's lift column, a rune spot or an entry pad, and nothing hangs into a lower tier's play space
 //    by more than HANG (rocks under a tier stay inside that tier's footprint).
-//  - Everything stays inside the scene (0..SCENE_SIZE) and under MAX_Y.
+//  - Everything stays inside the scene (x 0..SCENE_SIZE, z SCENE_MIN_Z..SCENE_SIZE) and under MAX_Y.
 //  - Colours are muted night stone (tools/models.recipes.mjs); only the gate torches and the base-camp fire are lit.
 //
 // Yaw uses the layout convention (local +X = world (cos yaw, sin yaw)); level.ts converts it for the SDK.
@@ -27,7 +27,7 @@ export const HANG = [0, 2.2, 2, 2]
  * `cloudLimit` is how far from CENTER a cloud may reach and still stay inside the scene while it turns.
  */
 export function buildDecor(L: typeof Layout): { decor: Deco[]; clouds: Deco[]; cloudLimit: number } {
-  const { CENTER, ENTRIES, GATE, PADS, RUNE_SPOTS, SCENE_SIZE, SHELTERS, SPAWN, TIER_Y, VENTS } = L
+  const { CAMP_PATH, CENTER, ENTRIES, GATE, PADS, RIM_WALL_H, RUNE_SPOTS, SCENE_MIN_Z, SCENE_SIZE, SHELTERS, SPAWN, TIER_Y, VENTS } = L
   const rad = (d: number) => (d * Math.PI) / 180
   const pol = (r: number, deg: number) => ({ x: CENTER.x + r * Math.cos(rad(deg)), z: CENTER.z + r * Math.sin(rad(deg)) })
 
@@ -209,18 +209,41 @@ export function buildDecor(L: typeof Layout): { decor: Deco[]; clouds: Deco[]; c
   put('statue_fox', SPAWN.x + 6.5, 0, SPAWN.z - 0.5, 2.2, 2.2, 2.2, 160)
   for (const [dx, dz, s] of [[-9, -1, 2.6], [8.5, 3, 2], [-7.5, 5, 1.6], [10, -2.5, 3]] as const) put('boulder', SPAWN.x + dx, 0, SPAWN.z + dz, s, s * 0.9, s, jitter(0, 360))
 
-  // ---------------- Crags and peaks around the scene edge ----------------
+  // The path from the camp to the trail: broken columns either side, a few rocks between them.
+  for (let z = CAMP_PATH.z0 + 1.5, i = 0; z < CAMP_PATH.z1 - 0.5; z += 3, i++) {
+    for (const side of [-1, 1]) {
+      const h = (i + (side > 0 ? 1 : 0)) % 3 === 2 ? jitter(1.2, 1.8) : jitter(2.6, 3.4) // every third one broken off
+      put(side > 0 ? 'column' : 'column_b', CAMP_PATH.x + side * (CAMP_PATH.w / 2 + 1), 0, z, h, h, h, jitter(0, 360))
+    }
+    if (i % 2 === 1) put('boulder', CAMP_PATH.x + (i % 4 === 1 ? -1 : 1) * (CAMP_PATH.w / 2 + 3.2), 0, z + 1.5, 1.6, 1.4, 1.6, jitter(0, 360))
+  }
+
+  // ---------------- The cliff rim around the scene edge ----------------
+  // A ring of crags along all four edges, in front of the RIM_WALL_H cliff wall (level.ts): together they wall the
+  // scene in, so nothing of the client's terrain and trees outside shows from the camp or the tiers. The crags break up
+  // the wall's flat face (most reach most of its height, some stand above it). Each footprint stays inside the scene.
 
   role = 'crag'
-  const SOUTH = 270 // the base camp: keep its view of the gate clear
-  for (let deg = 0; deg < 360; deg += 24) {
-    if (Math.abs(deg - SOUTH) < 32) continue
-    const tall = (deg / 24) % 2 === 0
-    const w = tall ? jitter(4.5, 6) : jitter(6, 8)
-    const r = 41.5 + jitter(-0.5, 0.5)
-    const p = pol(r, deg + jitter(-5, 5))
-    if (tall) put('crag_spire', p.x, 0, p.z, w, w * jitter(1.6, 2.2), w, jitter(0, 360))
-    else put('crag_pile', p.x, 0, p.z, w, w * jitter(0.9, 1.3), w, jitter(0, 360))
+  const RIM_STEP = 7
+  // The south row is only 16 m deep and holds the camp: its crags are slim spires, so they stay behind the plaza.
+  const rim = (x: number, z: number, i: number, slim = false) => {
+    const tall = slim || i % 3 === 0
+    const w = slim ? jitter(3.8, 4.6) : tall ? jitter(7, 8.5) : jitter(8.5, 10)
+    const h = RIM_WALL_H * (tall ? jitter(0.95, 1.15) : jitter(0.7, 0.95))
+    const inset = w * 0.72 // the crag's half-diagonal: its footprint stays inside the edge
+    const cx = Math.min(SCENE_SIZE - inset, Math.max(inset, x))
+    const cz = Math.min(SCENE_SIZE - inset, Math.max(SCENE_MIN_Z + inset, z))
+    if (tall) put('crag_spire', cx, 0, cz, w, h / 1.4, w, jitter(0, 360))
+    else put('crag_pile', cx, 0, cz, w, h / 0.96, w, jitter(0, 360))
+  }
+  let n = 0
+  for (let x = 0; x <= SCENE_SIZE; x += RIM_STEP) {
+    rim(x, SCENE_MIN_Z, n++, true) // south, behind the camp
+    rim(x, SCENE_SIZE, n++) // north
+  }
+  for (let z = SCENE_MIN_Z + RIM_STEP; z < SCENE_SIZE; z += RIM_STEP) {
+    rim(0, z, n++) // west
+    rim(SCENE_SIZE, z, n++) // east
   }
   // Distant peaks in the four corners (the scene's square leaves room there).
   for (const deg of [45, 135, 225, 315]) {

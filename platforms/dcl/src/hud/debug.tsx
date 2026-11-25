@@ -8,6 +8,7 @@ import { padUnderPlayer } from '../level'
 import {
   debugAttack,
   debugBossHit,
+  debugCinematic,
   debugClapPattern,
   debugGustNow,
   debugKill,
@@ -102,6 +103,8 @@ export function Debug() {
         <Btn value="Restart" onClick={restart} />
         <Btn value={`To ${fmt(T.DEBUG_SKIP_TO)}`} onClick={skipTimer} />
         <Btn value="Die" width={40} onClick={debugKill} />
+        <Btn value="Intro" width={50} onClick={() => debugCinematic('intro')} />
+        <Btn value="Outro" width={50} onClick={() => debugCinematic('outro')} />
       </UiEntity>
       <UiEntity uiTransform={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center' }}>
         <Label value="Phase" fontSize={12} uiTransform={{ width: 42, height: 24 }} />

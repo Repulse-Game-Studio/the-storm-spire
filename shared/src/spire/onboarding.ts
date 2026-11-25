@@ -150,6 +150,9 @@ export const BANNERS = {
   winSub: 'THE STORM BREAKS APART OVER THE PEAK'
 }
 
+/** The hint in the corner while a cinematic plays. */
+export const CINEMA_SKIP = 'E  SKIP'
+
 // ---------------- End screen ----------------
 
 export const END = {

@@ -20,6 +20,9 @@ POSITION="${DCL_POSITION:-0,0}"
 # The client's built-in MCP automation server (screenshots, walking, clicks,
 # scene logs) for AI agents: http://127.0.0.1:${MCP_PORT}/unity-explorer-mcp
 MCP_PORT="${DCL_MCP_PORT:-8123}"
+# The client's own terrain (grass and trees) around the scene's parcels. Off by default: the Storm Spire is walled in by
+# its cliff rim, and the terrain shows over it. DCL_LANDSCAPE=true brings it back.
+LANDSCAPE="${DCL_LANDSCAPE:-false}"
 
 if ! curl -sf "http://127.0.0.1:${PORT}/about" >/dev/null; then
   echo "Preview server isn't running on port ${PORT}. Start it first: npm run dcl -- --no-client --port ${PORT}" >&2
@@ -45,6 +48,6 @@ export WINEESYNC=1 WINEFSYNC=1
 cd "$DCL_GAME_DIR"
 setsid nohup python3 "$DCL_PROTON" waitforexitandrun ./Decentraland.exe \
   --skip-version-check --realm "http://127.0.0.1:${PORT}" --position "$POSITION" --local-scene true --dclenv org \
-  --mcp --mcp-port "$MCP_PORT" \
+  --mcp --mcp-port "$MCP_PORT" --landscape-terrain-enabled "$LANDSCAPE" \
   >/dev/null 2>&1 </dev/null &
 echo "Launched Decentraland client -> http://127.0.0.1:${PORT} at ${POSITION} (MCP on :${MCP_PORT})"

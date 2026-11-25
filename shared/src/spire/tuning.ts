@@ -464,6 +464,17 @@ export const T = {
   FADE_SECONDS: 0.9,
   END_SCREEN_DELAY: 1.8,
 
+  // ---- Cinematics (platforms/dcl/src/cinema.ts; the videos are Assets.videos) ----
+  CINEMA: {
+    seconds: { intro: 5, outro: 5 }, // each clip's length: the cut back happens then
+    fadeIn: 0.35, // the screen goes black this fast before the cut to the video
+    outroDelay: 1.4, // seconds of the in-game kill (white flash, the death clip starting) before the outro cuts in
+    loadTimeout: 4, // a clip that hasn't started playing by then is skipped (straight on with the game)
+    volume: 1,
+    fov: 60, // the cinema camera's vertical field of view (the screen is sized to fill it)
+    overscan: 1.06 // the screen is drawn this much bigger than the view, so no edge shows on any aspect ratio
+  },
+
   // ---- Onboarding / HUD timing (strings live in onboarding.ts) ----
   TITLE_CARD_SECONDS: 6, // the lobby title (fades; dismissed early when you walk up the trail)
   TITLE_DISMISS_Z: 2.5, // … i.e. once your feet are this far north of the spawn point
