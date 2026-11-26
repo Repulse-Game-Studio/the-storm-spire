@@ -1,6 +1,6 @@
 // The level-up pick: centred, three inked cards that rise in. The fight is paused until you choose: tap E moves the
 // highlight, hold E takes the highlighted card. With the mouse freed, a click highlights a card and a click on the
-// highlighted card takes it. Each card: a tag (its kind: wisp path, path card, evolution, risky; else WISP/PLAYER),
+// highlighted card takes it. Each card: a tag (its kind: wisp path, Lance form, path card, evolution, risky; else WISP/PLAYER),
 // the icon big in an ink medallion ringed in the wisp/player colour, the name, the description, rank pips and NEW! or
 // the rank this pick reaches. The selected card is yellow with a white rim, near-black text, and sits higher.
 import ReactEcs, { UiEntity } from '@dcl/sdk/react-ecs'
@@ -25,7 +25,7 @@ const TEXT_W = BODY_W - 40
 const descSize = (desc: string) => (desc.length > 85 ? 19 : 21)
 const PIP = 24
 /** The tag chip's colour for the special cards (white for an evolution: yellow would vanish on the selected card). */
-const TAG_COL = { aspect: C.amber, path: C.amber, evolution: C.white, risky: C.magenta } as Record<string, typeof C.yel>
+const TAG_COL = { aspect: C.amber, form: C.cyan, path: C.amber, evolution: C.white, risky: C.magenta } as Record<string, typeof C.yel>
 
 function Card(props: { key?: string; i: number }) {
   const id = run.picks[props.i]
@@ -118,7 +118,8 @@ export function LevelUp() {
   // A banner (phase change, Overload) owns the middle of the screen for a moment; the cards wait under it (the fight
   // is already paused).
   if (screen.bannerT > 0 && screen.banner) return null
-  const title = run.picks.every((id) => T.TALENTS[id].tag === 'aspect') ? TRAY.aspectTitle : TRAY.title
+  const tags = run.picks.map((id) => T.TALENTS[id].tag)
+  const title = tags.every((t) => t === 'aspect') ? TRAY.aspectTitle : tags.every((t) => t === 'form') ? TRAY.formTitle : TRAY.title
   const tw = Math.ceil(textW(title, 64, 'archivo') + 30)
   const enter = easeOut(hud.trayT / H.cardRise)
   return (

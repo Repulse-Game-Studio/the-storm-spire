@@ -32,6 +32,7 @@ import {
   cdTotal,
   dmgMul,
   grantXp,
+  lance,
   nextPick,
   pickTalent,
   rollCrit,
@@ -146,8 +147,10 @@ const BOLT_POOL = 40 // Swarm (up to 5 motes) + Forkspark (2) from up to 3 wisps
 
 let wardFx: Entity
 let lanceOrb: Entity // the charge glowing in front of you
-let lanceBeam: Entity // the beam, a glow ribbon (glow.ts) …
-const beam = { from: v3(0, 0, 0), to: v3(0, 0, 0), w: 0, t: 0 } // … where it runs, and the seconds it has left
+// The beam and Fork Lance's forks: glow ribbons (glow.ts), where each runs, and the seconds it has left. [0] = the beam.
+type LanceBeam = { e: Entity; from: V3; to: V3; w: number; t: number }
+const beams: LanceBeam[] = []
+const BEAM_POOL = 1 + T.FORK_COUNT + T.TALENTS.branching.max
 
 // Slipstream: the gale trail a dash leaves (points sampled while it runs; wisp bolts that pass close are boosted).
 const slip = { pts: [] as V3[], fx: [] as Entity[], left: 0, sampling: 0, sampleT: 0 }
@@ -180,7 +183,7 @@ export function setupPlayer() {
   }
   wardFx = sphere(v3(0, -20, 0), v3(0, 0, 0), COL.ward, { glow: true, intensity: 1 })
   lanceOrb = glowPlane('glow', COL.lance, { glow: 4, billboard: 'all' })
-  lanceBeam = glowPlane('beam', COL.lance, { glow: 4 })
+  for (let i = 0; i < BEAM_POOL; i++) beams.push({ e: glowPlane('beam', COL.lance, { glow: 4 }), from: v3(0, 0, 0), to: v3(0, 0, 0), w: 0, t: 0 })
   for (let i = 0; i < T.SLIP_POINTS; i++) slip.fx.push(sphere(v3(0, -20, 0), v3(0, 0, 0), COL.slip, { glow: true, intensity: 1.5 }))
   stormHooks.ground = groundStrike
 
@@ -194,8 +197,10 @@ export function resetPlayer() {
   for (const b of bolts) hideBolt(b)
   hide(wardFx)
   hide(lanceOrb)
-  hide(lanceBeam)
-  beam.t = 0
+  for (const b of beams) {
+    hide(b.e)
+    b.t = 0
+  }
   air.peak = 0
   air.grounded = true
   slip.pts = []
@@ -593,7 +598,20 @@ function cancelLance() {
   hide(lanceOrb)
 }
 
-/** Release the Lance: a straight beam that pierces Shardlings and stops at cover, the eye or a pad's slab. */
+/** Show beam `i` (0 = the Lance, then the forks) from `from` to `to`, `w` wide. */
+function showBeam(i: number, from: V3, to: V3, w: number) {
+  const b = beams[i]
+  if (!b) return
+  Object.assign(b, { from, to, w, t: T.LANCE_BEAM_SECONDS })
+  tint(b.e, COL.lance, 1, 4)
+  ribbon(b.e, from, to, w)
+}
+
+/**
+ * Release the Lance: a straight beam that pierces Shardlings and stops at cover (Overcharge: not at cover), the eye
+ * or a pad's slab. Its form changes it: Stormpiercer hits harder and wider, Fork Lance sends forks to the Shardlings
+ * near you (else the eye), Quickdraw charges fast and Rekindle gives cooldown back on an eye hit.
+ */
 function releaseLance() {
   const held = run.lanceCharge
   cancelLance()
@@ -602,7 +620,9 @@ function releaseLance() {
     return
   }
   const k = clamp((held - T.LANCE_MIN_CHARGE) / (T.LANCE_MAX_CHARGE - T.LANCE_MIN_CHARGE), 0, 1)
-  const dmg = (T.LANCE_DAMAGE[0] + (T.LANCE_DAMAGE[1] - T.LANCE_DAMAGE[0]) * k) * dmgMul()
+  const dmg = (T.LANCE_DAMAGE[0] + (T.LANCE_DAMAGE[1] - T.LANCE_DAMAGE[0]) * k) * dmgMul() * lance.dmgMul()
+  const widthMul = lance.widthMul()
+  const pierce = lance.piercesCover()
   const aim = getAim()
   const target = lanceTarget(aim)
   let dir = aim.dir
@@ -610,18 +630,20 @@ function releaseLance() {
   // March along the ray: pierce Shardlings, stop at a shelter, the eye, or inside a pad's slab.
   let end = v3(aim.origin.x + dir.x * T.LANCE_RANGE, aim.origin.y + dir.y * T.LANCE_RANGE, aim.origin.z + dir.z * T.LANCE_RANGE)
   const hitShards = new Set<Shardling>()
+  let hitEye = false
   let prev = v3(aim.origin.x, aim.origin.y, aim.origin.z)
   for (let s = 0; s <= T.LANCE_RANGE; s += 0.5) {
     const p = v3(aim.origin.x + dir.x * s, aim.origin.y + dir.y * s, aim.origin.z + dir.z * s)
-    if (segmentBlocked(prev, p, BLOCKERS)) {
+    if (!pierce && segmentBlocked(prev, p, BLOCKERS)) {
       end = p
       break
     }
-    for (const w of aliveShards()) if (hittable(w) && !hitShards.has(w) && dist3(p, shardCenter(w)) <= T.LANCE_WIDTH) hitShards.add(w)
+    for (const w of aliveShards()) if (hittable(w) && !hitShards.has(w) && dist3(p, shardCenter(w)) <= T.LANCE_WIDTH * widthMul) hitShards.add(w)
     const hit = sentinelHit(prev, p)
     prev = p
     if (hit !== 'none') {
       end = p
+      hitEye = true
       const weak = hit === 'core'
       const crit = weak || rollCrit()
       if (crit) run.stats.crits++
@@ -630,34 +652,70 @@ function releaseLance() {
       playerHooks.damageBoss(dmg * (crit ? T.CRIT_MUL : 1), 'lance', p, crit, weak)
       break
     }
-    if (solidAt(p)) {
+    if (!pierce && solidAt(p)) {
       end = p
       break
     }
   }
+  const shardMul = lance.shardMul()
   for (const w of hitShards) {
     const crit = rollCrit()
-    damageShard(w, dmg * 0.6 * (crit ? T.CRIT_MUL : 1), crit)
+    damageShard(w, dmg * shardMul * (crit ? T.CRIT_MUL : 1), crit)
   }
   const [w0, w1] = T.LANCE_BEAM_WIDTH
-  Object.assign(beam, { from: aim.origin, to: end, w: w0 + (w1 - w0) * k, t: T.LANCE_BEAM_SECONDS })
-  tint(lanceBeam, COL.lance, 1, 4)
-  ribbon(lanceBeam, beam.from, beam.to, beam.w)
+  const width = (w0 + (w1 - w0) * k) * widthMul
+  showBeam(0, aim.origin, end, width)
   emberBurst(end, 8, 2.5)
+  fireForks(aim.origin, dmg, width, hitShards)
   sfx('lance')
   run.stats.lances++
   spend('lance')
+  // Rekindle: an eye hit gives part of the cooldown back.
+  const refund = lance.refund()
+  if (hitEye && refund > 0) run.cooldowns.lance *= 1 - refund
 }
 
-/** The beam fades out (and keeps facing the camera); the charge orb sits in front of you, growing and pulsing. */
+/**
+ * Fork Lance: each fork leaps from you to a Shardling within FORK_RANGE (nearest first, the ones the beam missed
+ * before the ones it hit), else to the eye. A fork to the eye stops at cover (Overcharge's piercing is Stormpiercer's).
+ */
+function fireForks(from: V3, dmg: number, width: number, pierced: Set<Shardling>) {
+  const n = lance.forks()
+  if (n <= 0) return
+  const f = playerFeet()
+  const near = aliveShards()
+    .filter((w) => hittable(w) && dist2d(f, v3(w.x, w.y, w.z)) <= T.FORK_RANGE)
+    .sort((a, b) => Number(pierced.has(a)) - Number(pierced.has(b)) || dist2d(f, v3(a.x, a.y, a.z)) - dist2d(f, v3(b.x, b.y, b.z)))
+  const each = dmg * lance.forkDmg()
+  for (let i = 0; i < n; i++) {
+    const w = near[i]
+    const crit = rollCrit()
+    if (w) {
+      const at = shardCenter(w)
+      damageShard(w, each * (crit ? T.CRIT_MUL : 1), crit)
+      showBeam(1 + i, from, at, width * 0.5)
+      continue
+    }
+    if (eye.dead) break
+    const C = eyePos()
+    const at = bossAimPoint({ origin: from, dir: norm(C.x - from.x, C.y - from.y, C.z - from.z) })
+    if (segmentBlocked(from, at, BLOCKERS)) continue
+    if (crit) run.stats.crits++
+    playerHooks.damageBoss(each * (crit ? T.CRIT_MUL : 1), 'lance', at, crit, false)
+    showBeam(1 + i, from, at, width * 0.5)
+  }
+}
+
+/** The beams fade out (and keep facing the camera); the charge orb sits in front of you, growing and pulsing. */
 function updateLanceFx(dt: number) {
-  if (beam.t > 0) {
-    beam.t = Math.max(0, beam.t - dt)
-    const f = beam.t / T.LANCE_BEAM_SECONDS
-    if (f <= 0) hide(lanceBeam)
+  for (const b of beams) {
+    if (b.t <= 0) continue
+    b.t = Math.max(0, b.t - dt)
+    const f = b.t / T.LANCE_BEAM_SECONDS
+    if (f <= 0) hide(b.e)
     else {
-      ribbon(lanceBeam, beam.from, beam.to, beam.w * (0.4 + 0.6 * f))
-      tint(lanceBeam, COL.lance, f, 4 * f)
+      ribbon(b.e, b.from, b.to, b.w * (0.4 + 0.6 * f))
+      tint(b.e, COL.lance, f, 4 * f)
     }
   }
   if (run.lanceCharge < 0) return
@@ -881,7 +939,7 @@ export function updatePlayer(dt: number, fdt: number) {
     else if (run.lanceCharge < 0) cooling('lance')
   }
   if (run.lanceCharge >= 0) {
-    run.lanceCharge += fdt
+    run.lanceCharge += fdt * lance.chargeRate() // Quickdraw and Swift Beacon charge it faster
     const released = inputSystem.isTriggered(InputAction.IA_ACTION_4, PointerEventType.PET_UP) || !inputSystem.isPressed(InputAction.IA_ACTION_4)
     if (released || run.lanceCharge >= T.LANCE_AUTO_RELEASE) releaseLance()
   }

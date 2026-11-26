@@ -46,9 +46,9 @@ import {
   warning
 } from './state'
 import { sfx, stopAllSfx } from './sfx'
-import { attackBusy, attackNames, beginCast, debugCast, debugClap, debugGust, finalSkyfall, resetStorm, stormHooks, updateStorm } from './storm'
+import { attackBusy, attackNames, beginCast, clapOut, debugCast, debugClap, debugGust, finalSkyfall, resetStorm, stormHooks, updateStorm } from './storm'
 import { openingBag } from '@shared/spire/stormrules'
-import { BANNERS } from '@shared/spire/onboarding'
+import { BANNERS, OVERLOAD_IMMUNE } from '@shared/spire/onboarding'
 import { scoreRows, scoreTotal } from '@shared/spire/score'
 import { ClapPattern, StormAttack, T } from '@shared/spire/tuning'
 
@@ -252,6 +252,7 @@ function floorHp() {
 function startOverload(toStage: number) {
   nextStage = toStage
   run.overload = T.OVERLOAD_SECONDS
+  immuneSaid = false
   run.bossMinHp = Math.max(1, threshold(toStage + 1) + 1) // no skipping the next phase during this break
   resetStorm() // also clears the HUD warning
   clearShardlings() // they don't follow you up: no stale adds on the old tier taking pool slots or aim assist
@@ -283,8 +284,19 @@ export type DamageKind = 'wisp' | 'lance' | 'burn' | 'prism' | 'chain' | 'parry'
 /** Small follow-on hits: the HP bar chip only (no flash, no sound: they come with a wisp hit, or every tick). */
 const QUIET: DamageKind[] = ['burn', 'prism', 'chain']
 
+/** Shown once per Overload when a hit that isn't a stomp lands (the boss is immune to it). */
+let immuneSaid = false
+
 export function damageBoss(amount: number, kind: DamageKind, at: V3, crit = false, weak = false) {
   if (run.flow !== 'fight') return
+  // Between phases (the Overload) only stomps hurt it, at OVERLOAD_DAMAGE_MUL. The debug button still works.
+  if (run.overload > 0 && kind !== 'stomp' && kind !== 'debug') {
+    if (!immuneSaid && !QUIET.includes(kind)) {
+      immuneSaid = true
+      say(OVERLOAD_IMMUNE, 2)
+    }
+    return
+  }
   let dmg = amount
   if (run.overload > 0) dmg *= T.OVERLOAD_DAMAGE_MUL
   dmg = Math.max(1, Math.round(dmg))
@@ -332,7 +344,12 @@ function updateScheduler(dt: number) {
   nextIn -= dt
   if (nextIn > 0 || grace > 0) return
   if (!bag.length) bag = shuffle(phaseDef().bag)
-  const move = bag.shift()!
+  let move = bag.shift()!
+  // The last clap's rings are still out: that move waits at the back of the bag (beginCast drops a clap it can't start).
+  if (move.includes('clap') && clapOut() && bag.length) {
+    bag.push(move)
+    move = bag.shift()!
+  }
   lastMove = move
   beginCast(move) // the cast bar fills, then the move fires; the gap counts once it has fully resolved
   nextIn = phaseDef().gap

@@ -127,7 +127,7 @@ storm giant of slate plates with a glowing crystal core, its lower body a whirli
 starts weak, and **levels and wisp talents are what make it strong**. Your job is to survive, keep the wisp in
 sight of the eye, **read its cast bar and dodge**, parry its Storm Orb with the ward, Gale Dash out of trouble and
 stomp the runes. You have three abilities from the start (Grounding Ward, Gale Dash and Beacon Lance), level up inside
-the run and pick talents. It has **5600 HP**, you have **100 HP** to start, and there's a **5:00
+the run and pick talents. It has **5000 HP**, you have **100 HP** to start, and there's a **5:00
 clock**. At 0:00 the storm breaks: an unblockable Skyfall that kills you.
 
 ### Controls
@@ -184,7 +184,8 @@ the upgrades, and every colour stays light, warm or pearly so it can't be read a
   - **Twin Wisp**: a second, smaller wisp on your left shoulder, firing on its own timer at 50 % damage.
   - **Soul Siphon** heals.
 - **The path**: at level 2 you choose an aspect (**Sunfire** burn, **Prism** shards or a **Swarm** of motes), and
-  only its own path card follows. **Evolutions** (Chain Spark, Constellation) unlock from maxed talents, and two
+  only its own path card follows. At level 3 you choose the **Beacon Lance's form** (Stormpiercer, Fork Lance or
+  Quickdraw) the same way. **Evolutions** (Chain Spark, Constellation) unlock from maxed talents, and two
   **risky** cards (Glass Wisp, Stormbound) trade HP or safety for damage (see **Talents**).
 - Every level-up offer includes **at least one wisp talent** while any is still open.
 
@@ -205,7 +206,7 @@ deal no Sunspark damage). The end screen counts its shots and hits (**Wisp hits*
   also warned in the world (a marker, and its core and eyes glow the attack's colour while it winds up) and with a sound. The eye stays over the arena centre the whole fight: it only
   moves up, when a new phase starts, and turns to face you.
 - **Your wisp hits it.** Damage gives XP (0.085 per point), and **XP gives levels**. At each phase break the eye
-  **Overloads**: it stalls for 6.5 s, dims, takes ×1.5 damage, and **3 storm runes** light up on
+  **Overloads**: it stalls for 6.5 s, dims, is **immune to everything but stomps** (they deal ×1.5; the wisp holds fire, a Lance or parry does nothing and a line says so once), and **3 storm runes** light up on
   your tier. **Jump and land on a rune** (from at least 0.9 m up) to stomp it: 20 dmg and +25 XP.
 - **The fight climbs.** When the Overload ends, the eye rises 12 m to hover over the next tier (2.5 s)
   and the **updraft vents to that tier switch on** (sound, glow, HUD line). You have to be up there
@@ -280,7 +281,7 @@ core is a weak spot.
 |---|---|---|---|
 | Lightning | 2.3 | the disc: 1.8 s, down to 1.1 s late in the fight | Step off the red disc |
 | Storm Orb | 2.0 | 0.9 s wind-up, then it flies | Run sideways (with the Ward: Press F as it hits, or run sideways) |
-| Thunderclap | 2.2 | 1.5 s pillar | Jump the cyan ring / Jump both rings / Jump every ring / DOUBLE jump the violet ring |
+| Thunderclap | 2.2 | 1.5 s pillar | Jump the cyan ring twice / Jump both rings twice / Jump every ring twice / Double jump violet twice |
 | Prism Sweep | 2.4 | 1.7 s ghost beam | Jump the beam, or take cover |
 | Shardlings | 1.8 | none: they rise as it fills | Keep moving |
 | Skyfall | 2.3 | 1.8 s for the first circle, the rest strike over the next 1.1 s | Step out of every red circle |
@@ -299,8 +300,8 @@ See **Colours** below for the world colours.
 | Attack | From | Telegraph (marker · sound) | Answer | Damage |
 |---|---|---|---|---|
 | **Forked bolts** | P1 (the most common move: 2 or more in every bag) | A red disc fills for 1.8 s down to 1.1 s (shorter as the fight goes on) and turns white-hot at the end, with a red aim beam from the eye · charge crackle | Change direction or jump (feet 1 m up). The aimed disc leads your velocity. Side forks from P2 (5 m spread), a trailing bolt in P4 | 18 + knockback |
-| **Storm Orb** | P1 | A magenta orb gathers on the eye for 0.9 s, then a pulsing magenta ring under you · whoosh | **Parry with F** as it reaches you (within 2.4 m), or **run sideways** (it homes at 12°/s: a small step isn't enough) | 22 + knockback |
-| **Thunderclap** | P1 | A pillar of light marks where the rings start (the eye stays put), 1.5 s: **cyan = jump, violet = double jump** · rumble | **Jump each ring** as it expands over the tier (8 m/s, feet 0.8 m up; the tall ring needs 1.7 m, so a double jump). Double rings follow 1 s apart, a cascade is 3 rings 0.6 s apart. 2 runes appear afterwards | 22 + knockback |
+| **Storm Orb** | P1 | A magenta orb gathers on the eye for 0.9 s, then a pulsing magenta ring under you · whoosh | **Parry with F** as it reaches you (within 2.4 m), or **run sideways** (it homes at 12°/s: a small step isn't enough). With 2 orbs they launch **one after the other** (0.8 s apart, the second gathering 1.2 m to the side), each aiming at you when it leaves, so moving between them makes them come from different angles. Where an orb lands it **blasts**: a magenta shock ring grows on the floor to 3.2 m, and you take **12** (smaller knockback) if you're inside it | 22 + knockback (a burst within 1.6 m of you counts as a hit); 12 splash |
+| **Thunderclap** | P1 | A pillar of light marks where the rings start (the eye stays put), 1.5 s: **cyan = jump, violet = double jump** · rumble | **Jump each ring twice**: it expands over the tier (11 m/s, feet 0.8 m up; the tall ring needs 1.7 m, so a double jump), rests 0.35 s at its widest, then **comes back** to where it started at 11 m/s and has to be jumped again. The boss doesn't wait for the rings: once every ring is out it casts its next move (a clap move waits at the back of the bag until the rings are back). Double rings follow 1 s apart, a cascade is 3 rings 0.6 s apart. 2 runes appear afterwards | 22 + knockback |
 | **Prism Sweep** | P2 | An orange ghost beam on the start angle with a blinking direction arrow, 1.7 s · beep, then a hum. The beam flashes white before it reverses | **Jump it** (feet 0.9 m up), or be **out of the eye's sight** behind a shelter. It starts about 1.3 s of travel behind you. Reversals are announced and brake first | 25 + knockback |
 | **Shardlings** | P2 | Little stone Titans rise out of the floor (0.7 s) · chimes | Your wisp shoots the ones within 10 m of you first; Thunderstep burns them. 12 / 15 / 16 HP in phases 2 / 3 / 4. They chase you, then **light a 1 s fuse** within 1.9 m and burst. Feet 1.6 m above them are out of reach. At most 8 alive | 15 + knockback |
 | **Gust** | P2 | Wind streaks and a bearing, 2.2 s · whoosh · `GUST from the NE in 2` | Brace or move inward. It pushes you for 3 s and can shove you off a bridge | force 14 |
@@ -389,6 +390,17 @@ the eye), Chain Spark's arcs, Swarm's motes, the third wisp, Glass Wisp and Stor
 ability and climbing upgrades aren't in the model. `balance.test.ts` checks that the three aspects kill the eye within
 15 s of each other (now about 4:00 / 3:56 / 4:00 for Sunfire / Prism / Swarm).
 
+**Only stomps hurt it in an Overload (2026-11-26).** The wisp, the Lance and parries no longer count between phases
+(stomps keep ×1.5). That took about 20 s of ×1.5 damage out of a run, so the eye went from 5500 to **5000 HP**: a
+typical kill is ~4:18 and phase 1 ends at ~0:55.
+
+**Lance forms at level 3 (2026-11-26).** The second level-up is now the Lance's form instead of a wisp card, so the
+wisp is a little behind from 1:00 on. The model counts the forms, their cards and the plain Lance upgrades (forks
+reach the eye 60 % of the time, `FORK_EYE_SHARE`; Rekindle's refund × the uptime), and the eye went from 5600 to
+**5500 HP**: a typical kill is ~4:12, and the three forms kill within a few seconds of each other (~4:12 / 4:12 / 4:15
+for Stormpiercer / Fork Lance / Quickdraw; `balance.test.ts` checks 10 s). Each form is worth about 1.6× the bare
+Lance's damage per second.
+
 **The Beacon Lance is back (2026-11-25).** On key 2 (Gale Dash keeps 1), from the start like the other two. The model
 fires it on cooldown at 75 % charge (× the 70 % uptime), and the eye is back at 5600 HP: a typical kill is ~3:58
 (5200 would be ~3:46). The no-wisp-talent run deals about 60 % (the test floor stays at 50 %).
@@ -416,12 +428,13 @@ later phases, and dodge XP (8, was 12) and damage XP (0.085, was 0.15) are scale
 **The offer** (`talentOffer` in `shared/src/spire/balance.ts`):
 - **The first level-up (level 2) is the wisp's path:** the three **aspects**, Sunfire, Prism and Swarm, under the
   title "Choose your wisp". You take one, and the other two are gone for the run.
-- After that, a card is offered only once its **needs** are met: an aspect's **path card** needs that aspect, an
+- **The second level-up (level 3) is the Lance's form:** **Stormpiercer**, **Fork Lance** and **Quickdraw**, under the
+  title "Choose your Lance". You take one, and the other two are gone for the run. (This offer has no wisp card.)
+- After that, a card is offered only once its **needs** are met: an aspect's or a form's **path card** needs it, an
   **evolution** needs its two talents maxed. An evolution that's ready is always **card 1** until you take it.
-- Every offer still has at least one wisp card while any is open, and a wisp card goes first (the default highlight
-  and what the timeout takes).
-- Aspects, path cards, evolutions and risky cards say so in a small line at the top of the card (WISP PATH, PATH CARD,
-  EVOLUTION, RISKY).
+- Every later offer has at least one wisp card while any is open, and a wisp card goes first (the default highlight).
+- Aspects, forms, path cards, evolutions and risky cards say so in a small line at the top of the card (WISP PATH,
+  LANCE FORM in cyan, PATH CARD, EVOLUTION, RISKY).
 
 **The path** (one aspect per run, and its own card):
 
@@ -433,6 +446,20 @@ later phases, and dodge XP (8, was 12) and damage XP (0.085, was 0.15) are scale
 | Refraction | Prism | 2 | +1 shard per hit |
 | Swarm | – | 1 | The wisp fires **3 motes** of 42 % (fanned ±11°, homing back in) instead of one bolt. Each rolls its own crit |
 | Hive | Swarm | 2 | +1 mote per volley |
+
+**The Lance's form** (one per run, and its own card; formulas `lance*` in `balance.ts`):
+
+| Talent | Needs | Max | Effect per rank |
+|---|---|---|---|
+| Stormpiercer | – | 1 | Lance **+60 % damage**, the beam 1.5× wider (hit and glow), and Shardlings on the line take **full** damage (else 60 %) |
+| Overcharge | Stormpiercer | 2 | +30 % Lance damage, and the beam **passes through cover** and the pads' slabs |
+| Fork Lance | – | 1 | On release, **2 forks** leap from you, each for 50 % of the Lance: to the nearest Shardlings within 12 m (ones the beam missed first), else to the eye (a fork to the eye stops at cover) |
+| Branching | Fork Lance | 2 | +1 fork, and every fork deals +15 % |
+| Quickdraw | – | 1 | The Lance **charges twice as fast** and its cooldown is 45 % shorter, but it deals 20 % less |
+| Rekindle | Quickdraw | 2 | A Lance that hits the eye gets 25 % of its cooldown back |
+
+**Plain Lance upgrades** (in the pool after the form pick): **Focused Beam** (max 3, +20 % Lance damage) and **Swift
+Beacon** (max 2, −15 % Lance cooldown and it charges 15 % faster).
 
 **Evolutions** (offered as card 1 once both talents are maxed):
 
@@ -671,6 +698,12 @@ small screen.
   screen fills with light, an orange glow grows in front of you, release fires a beam ribbon that fades in 0.3 s. Does
   the beam read against the sky and the eye, and does key 2 (`IA_ACTION_4`) reach the scene in the client? Opening the
   talent tray mid-charge drops the charge with no cooldown spent.
+- **The Lance forms** (new 2026-11-26, not seen in the client yet): the level-3 tray ("Choose your Lance", cyan LANCE
+  FORM chips) and the new row of icons. Stormpiercer's wider beam, Fork Lance's thinner forks leaping to Shardlings or
+  the eye (do they read as forks, not stray beams?), Quickdraw's fast charge on the meter, Rekindle's shorter
+  cooldown after an eye hit, Overcharge firing through a shelter.
+- **The returning Thunderclap** (new 2026-11-26): every ring rests a moment at its widest and comes back to its
+  pillar's spot. Is the way back readable (a second JUMPED!), and does a cascade's crossing rings feel fair?
 - **The walk-up and the rim** (not seen in the client yet): you spawn in the new base-camp row (z -16..0) and walk a
   columned path to the trail. Does the cliff rim hide the client's grass and trees from the camp and from the top tiers,
   and do the invisible edge walls stop you leaving? Climbing or gliding onto any Terrace pad (not only through the

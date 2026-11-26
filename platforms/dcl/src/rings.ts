@@ -1,6 +1,6 @@
 // Thunderclap (Bellroot ring shockwaves on Tallow's slam rings): a pillar of light marks a spot on the fight tier
-// (the eye stays at the centre), then rings of light expand across the tier from that spot. Cyan = jump it, violet (tall) = double
-// jump it. Patterns: single, double (two rings CLAP_GAP apart), cascade (CLAP_CASCADE spots 0.6 s apart),
+// (the eye stays at the centre), then rings of light expand across the tier from that spot, rest at their widest and
+// come back to it: every ring crosses you twice, out and back. Cyan = jump it, violet (tall) = double jump it. Patterns: single, double (two rings CLAP_GAP apart), cascade (CLAP_CASCADE spots 0.6 s apart),
 // tall. Hits only count on the fight tier (padUnderPlayer()?.tier === fightTier). After a clap, runes appear.
 // The rings and pillars are glow planes with the beam texture (glow.ts): each ring segment is a ribbon along the
 // ring that turns to face the camera, so it reads as a wall of light from the side and a band from above.
@@ -15,7 +15,7 @@ import { popSkill, run } from './state'
 import { sfx } from './sfx'
 import { HUE } from './palette'
 import { fightTier, phase, stormHooks, teleT } from './stormkit'
-import { clapCentre } from '@shared/spire/stormrules'
+import { clapCentre, clapRing } from '@shared/spire/stormrules'
 import { ClapPattern, T } from '@shared/spire/tuning'
 
 // Cyan = jump, violet = double jump (palette.ts).
@@ -30,6 +30,8 @@ type Ring = {
   active: boolean
   fired: boolean
   r: number
+  age: number // seconds since it fired (stormrules.clapRing turns it into a radius and a leg)
+  back: boolean // on its way back (a fresh crossing: `passed` was cleared at the turn)
   maxR: number
   delay: number
   passed: boolean
@@ -46,12 +48,15 @@ export function setupRings() {
   for (let i = 0; i < POOL; i++) {
     const segs: Entity[] = []
     for (let k = 0; k < T.RING_SEGMENTS; k++) segs.push(glowPlane('beam', COL.low, { glow: 2.5 }))
-    rings.push({ segs, tall: false, active: false, fired: false, r: 0, maxR: 0, delay: 0, passed: false, cx: 0, cz: 0, clear: T.CLAP_CLEAR, pillar: 0 })
+    rings.push({ segs, tall: false, active: false, fired: false, r: 0, age: 0, back: false, maxR: 0, delay: 0, passed: false, cx: 0, cz: 0, clear: T.CLAP_CLEAR, pillar: 0 })
     pillars.push(glowPlane('beam', COL.low, { alpha: PILLAR_ALPHA, glow: 2, billboard: 'y' }))
   }
 }
 
+/** Rings are out (or about to be): no second clap until they're back. */
 export const ringsBusy = () => clap.state !== 'off'
+/** The clap is still telegraphing or has rings left to fire. Once every ring is out the boss moves on (they come back on their own). */
+export const ringsPending = () => clap.state === 'warn' || (clap.state === 'on' && rings.some((r) => !r.fired))
 export const clapName = () => (clap.state === 'off' ? '' : `clap${clap.tall ? '(tall)' : ''}:${clap.state}`)
 
 function hideRing(r: Ring) {
@@ -113,6 +118,8 @@ export function startClap(pattern?: ClapPattern) {
     r.pillar = s.pillar
     r.passed = false
     r.r = T.CLAP_START_R
+    r.age = 0
+    r.back = false
     r.maxR = Math.min(T.CLAP_MAX_R, Math.hypot(s.x - CENTER.x, s.z - CENTER.z) + tierOuterR(tier))
     if (r.tall !== tall) {
       r.tall = tall
@@ -146,6 +153,8 @@ function fire(r: Ring) {
   r.fired = true
   r.active = true
   r.r = T.CLAP_START_R
+  r.age = 0
+  r.back = false
   hide(pillars[r.pillar])
   // A shared pillar (double) is shown again until its last ring fires.
   if (rings.some((o) => !o.fired && o.pillar === r.pillar)) {
@@ -185,10 +194,16 @@ export function updateRings(dt: number, clock: number) {
     }
     if (!r.active) continue
     const r0 = r.r
-    r.r += T.CLAP_SPEED * dt
-    if (r.r >= r.maxR) {
+    r.age += dt
+    const s = clapRing(r.age, T.CLAP_START_R, r.maxR, T.CLAP_SPEED, T.CLAP_HOLD, T.CLAP_RETURN_SPEED)
+    r.r = s.r
+    if (s.leg === 'done') {
       hideRing(r)
       continue
+    }
+    if (s.leg === 'back' && !r.back) {
+      r.back = true
+      r.passed = false // the way back is a second crossing: jump it again
     }
     any = true
     placeRing(r)

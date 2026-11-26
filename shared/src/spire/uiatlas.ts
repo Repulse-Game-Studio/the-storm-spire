@@ -1,8 +1,8 @@
 // The HUD glyph atlas (assets/ui/glyphs.png, drawn by tools/make-hud.mjs): one-colour white silhouettes, tinted in
-// the client. 8 x 5 cells of 128 px. Keys are the code ids (AbilityId, TalentId), so a lookup needs no name table.
+// the client. 8 x 6 cells of 128 px. Keys are the code ids (AbilityId, TalentId), so a lookup needs no name table.
 // Pure data: shared so the web HUD can use the same atlas later.
 
-export const ATLAS = { cols: 8, rows: 5, cell: 128, w: 1024, h: 640 }
+export const ATLAS = { cols: 8, rows: 6, cell: 128, w: 1024, h: 768 }
 
 /** [column, row] from the top-left. */
 export const ICON_CELL: Record<string, [number, number]> = {
@@ -45,7 +45,16 @@ export const ICON_CELL: Record<string, [number, number]> = {
   updraftrider: [3, 4],
   grounded: [4, 4],
   glasswisp: [5, 4],
-  stormbound: [6, 4]
+  stormbound: [6, 4],
+  // Row 5: the Beacon Lance's forms, their cards and the plain Lance upgrades
+  stormpiercer: [0, 5],
+  overcharge: [1, 5],
+  forklance: [2, 5],
+  branching: [3, 5],
+  quickdraw: [4, 5],
+  rekindle: [5, 5],
+  lancefocus: [6, 5],
+  lancehaste: [7, 5]
 }
 
 /**

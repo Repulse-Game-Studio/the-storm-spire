@@ -7,7 +7,7 @@
 //
 //  bolts    red discs fill under your path, red aim beam from the eye → step off the disc, or jump
 //  orb      a magenta homing orb from the eye                  → parry with F as it reaches you, or sidestep
-//  clap     a pillar of light, rings expand across the tier   → jump the cyan ring, double jump the violet one
+//  clap     a pillar of light, rings expand and come back    → jump the cyan ring twice, double jump the violet one twice
 //  sweep    an orange prism beam sweeps the tier, can reverse  → jump it, or be out of the eye's sight
 //  shards   blue Shardlings climb onto the tier                → keep moving; the wisp burns them
 //  skyfall  the sky goes white                                 → be out of the eye's sight
@@ -20,7 +20,7 @@ import { resetSkyfall, setupSkyfall, skyfallBusy, skyfallCharge, startSkyfall, u
 import { readyForAttacks } from './climb'
 import { forceGust, gustName, resetGusts, setupGusts, updateGusts } from './gusts'
 import { orbBusy, resetOrb, setupOrb, startOrb, updateOrb } from './orb'
-import { clapName, resetRings, ringsBusy, setupRings, startClap, updateRings } from './rings'
+import { clapName, resetRings, ringsBusy, ringsPending, setupRings, startClap, updateRings } from './rings'
 import { playerChest, v3 } from './lib'
 import { grantXp, stormboundGain } from './progression'
 import { castLine, FIRST_TIME } from '@shared/spire/onboarding'
@@ -63,8 +63,8 @@ function teleFor(kind: StormAttack): number {
  */
 export function beginCast(move: StormAttack[], clapPattern?: ClapPattern): boolean {
   if (casting()) return false
-  // Combo rule: Skyfall never runs at the same time as bolts.
-  const kinds = move.filter((k) => !(k === 'bolts' && skyfallBusy()) && !(k === 'skyfall' && boltsBusy()))
+  // Combo rule: Skyfall never runs at the same time as bolts. And no clap while the last one's rings are still out.
+  const kinds = move.filter((k) => !(k === 'bolts' && skyfallBusy()) && !(k === 'skyfall' && boltsBusy()) && !(k === 'clap' && ringsBusy()))
   if (!kinds.length) return false
   const P = phase()
   const clap = clapPattern ?? P.claps[Math.floor(Math.random() * P.claps.length)] ?? 'single'
@@ -123,7 +123,7 @@ function fire(kind: StormAttack, tele: number) {
 /** Is any attack of the current cast still telegraphing or running? */
 function castAttacksBusy(): boolean {
   return cast.kinds.some((k) =>
-    k === 'bolts' ? boltsBusy() : k === 'orb' ? orbBusy() : k === 'clap' ? ringsBusy() : k === 'sweep' ? sweepBusy() : k === 'skyfall' ? skyfallBusy() : false
+    k === 'bolts' ? boltsBusy() : k === 'orb' ? orbBusy() : k === 'clap' ? ringsPending() : k === 'sweep' ? sweepBusy() : k === 'skyfall' ? skyfallBusy() : false
   )
 }
 
@@ -179,10 +179,16 @@ function startShards() {
   sfx('brood') // the cast bar carries the HUD line
 }
 
-/** True while a cast or any attack is telegraphing or resolving (the scheduler waits for this). Gusts don't count. */
+/**
+ * True while a cast or any attack is telegraphing or resolving (the scheduler waits for this). Gusts don't count, and
+ * neither do Thunderclap rings once they're all out: the boss casts on while they travel out and back.
+ */
 export function attackBusy(): boolean {
-  return casting() || boltsBusy() || orbBusy() || ringsBusy() || sweepBusy() || skyfallBusy()
+  return casting() || boltsBusy() || orbBusy() || ringsPending() || sweepBusy() || skyfallBusy()
 }
+
+/** A clap's rings are still out (the scheduler puts a clap move back in the bag for now). */
+export const clapOut = ringsBusy
 
 /** Names of attacks in progress (debug readout). */
 export function attackNames(): string {

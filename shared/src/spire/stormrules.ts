@@ -46,6 +46,41 @@ export function clapCentre(feet: { x: number; z: number }, center: { x: number; 
   return { x: feet.x + (dx / d) * dist, z: feet.z + (dz / d) * dist }
 }
 
+/**
+ * What a bursting Storm Orb does to you: 'full' (it hit you, or burst within `full` m of your chest), 'splash' (within
+ * `blast` m of your feet, flat, and within `height` up or down: not through the pad above you), else 'none'.
+ */
+export function orbBlast(
+  burst: { x: number; y: number; z: number },
+  chest: { x: number; y: number; z: number },
+  feet: { x: number; y: number; z: number },
+  direct: boolean,
+  full: number,
+  blast: number,
+  height: number
+): 'full' | 'splash' | 'none' {
+  if (direct || Math.hypot(burst.x - chest.x, burst.y - chest.y, burst.z - chest.z) <= full) return 'full'
+  if (Math.hypot(burst.x - feet.x, burst.z - feet.z) <= blast && Math.abs(burst.y - feet.y) < height) return 'splash'
+  return 'none'
+}
+
+export type RingLeg = 'out' | 'hold' | 'back' | 'done'
+
+/**
+ * A Thunderclap ring `age` seconds after it fired: it expands from startR to maxR at `outSpeed`, holds there for
+ * `hold` seconds, then comes back to startR at `backSpeed` (so every ring crosses you twice). Returns its radius and leg.
+ */
+export function clapRing(age: number, startR: number, maxR: number, outSpeed: number, hold: number, backSpeed: number): { r: number; leg: RingLeg } {
+  const span = Math.max(0, maxR - startR)
+  const tOut = outSpeed > 0 ? span / outSpeed : 0
+  if (age < tOut) return { r: startR + outSpeed * age, leg: 'out' }
+  if (age < tOut + hold) return { r: maxR, leg: 'hold' }
+  const tBack = backSpeed > 0 ? span / backSpeed : 0
+  const b = age - tOut - hold
+  if (b < tBack) return { r: maxR - backSpeed * b, leg: 'back' }
+  return { r: startR, leg: 'done' }
+}
+
 /** Wrap degrees into (-180, 180]. */
 export function wrapDeg(d: number): number {
   let a = d % 360

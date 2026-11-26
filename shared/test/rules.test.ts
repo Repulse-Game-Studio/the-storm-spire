@@ -84,6 +84,10 @@ test('ringPass', () => {
   assert.equal(R.ringPass(4.9, 5.1, 0, 0, { ...g, y: 1 }, 0, 0.5, 0.8), 'clear')
   assert.equal(R.ringPass(2, 3, 0, 0, g, 0, 0.5, 0.8), 'none')
   assert.equal(R.ringPass(6, 7, 0, 0, g, 0, 0.5, 0.8), 'none')
+  // A ring on its way back (radius shrinking) crosses you too.
+  assert.equal(R.ringPass(5.1, 4.9, 0, 0, g, 0, 0.5, 0.8), 'hit')
+  assert.equal(R.ringPass(5.1, 4.9, 0, 0, { ...g, y: 1 }, 0, 0.5, 0.8), 'clear')
+  assert.equal(R.ringPass(7, 6, 0, 0, g, 0, 0.5, 0.8), 'none')
 })
 
 test('tierCharge', () => {

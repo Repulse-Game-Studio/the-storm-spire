@@ -55,7 +55,7 @@ export type WarnKind = 'gust' | 'overload' | 'charging' | 'cast' | 'skyfall'
  * the tracker during the first cast / the first Skyfall of a run (the cast bar itself names the answer). */
 export const FIRST_TIME: Record<WarnKind, string> = {
   gust: 'Wind shoves you sideways. Step inward',
-  overload: 'The eye is stunned. Stomp the glowing runes',
+  overload: 'Only stomps hurt it now. Stomp the runes',
   charging: 'This floor will burn. Ride an updraft up',
   cast: 'Read the attack, then dodge',
   skyfall: 'Step out of your red circle'
@@ -84,10 +84,10 @@ export function castLine(kind: CastKind, c: CastCtx): CastLine {
     return { name, key: 'F', todo: 'PARRY OR SIDESTEP' }
   }
   if (kind === 'clap') {
-    if (c.clap === 'tall') return { name: 'TALL THUNDERCLAP', todo: 'DOUBLE JUMP THE VIOLET RING' }
-    if (c.clap === 'double') return { name: 'DOUBLE THUNDERCLAP', todo: 'JUMP BOTH RINGS' }
-    if (c.clap === 'cascade') return { name: 'THUNDER CASCADE', todo: 'JUMP EVERY RING' }
-    return { name: 'THUNDERCLAP', todo: 'JUMP THE CYAN RING' }
+    if (c.clap === 'tall') return { name: 'TALL THUNDERCLAP', todo: 'DOUBLE JUMP VIOLET TWICE' }
+    if (c.clap === 'double') return { name: 'DOUBLE THUNDERCLAP', todo: 'JUMP BOTH RINGS TWICE' }
+    if (c.clap === 'cascade') return { name: 'THUNDER CASCADE', todo: 'JUMP EVERY RING TWICE' }
+    return { name: 'THUNDERCLAP', todo: 'JUMP THE CYAN RING TWICE' }
   }
   if (kind === 'sweep') return { name: c.twinSweep ? 'TWIN PRISM SWEEP' : 'PRISM SWEEP', todo: 'JUMP THE BEAM OR HIDE' }
   if (kind === 'shards') return { name: 'SHARDLINGS', todo: 'KEEP MOVING' }
@@ -101,6 +101,9 @@ export const POTION = {
 }
 
 // ---------------- Feedback words ----------------
+
+/** A hit that isn't a stomp during an Overload (the boss is immune to it), once per Overload. */
+export const OVERLOAD_IMMUNE = 'Immune while stunned: only stomps hurt it'
 
 /** The skill pop over the avatar. */
 export const POP = { dodged: 'DODGED', jumped: 'JUMPED', parry: 'PARRY', stomp: 'STOMP', sheltered: 'SHELTERED' }
@@ -140,6 +143,8 @@ export const TRAY = {
   title: 'LEVEL UP!',
   /** The first level-up: the three aspects. */
   aspectTitle: 'CHOOSE YOUR WISP!',
+  /** The second level-up: the Beacon Lance's three forms. */
+  formTitle: 'CHOOSE YOUR LANCE!',
   next: 'NEXT \u00b7 HOLD',
   take: 'TO TAKE',
   /** Under the keys: the fight waits for you, and the mouse works too (a stray click never takes a card). */
@@ -147,8 +152,8 @@ export const TRAY = {
   /** The rank line under a card's pips: a talent you don't have yet, or the rank this pick takes it to. */
   isNew: 'NEW!',
   rank: (n: number) => `RANK ${n}`,
-  /** The tag in a card's corner: the card's kind (aspect, path card, evolution, risky), else WISP or PLAYER. */
-  tag: { aspect: 'WISP PATH', path: 'PATH CARD', evolution: 'EVOLUTION', risky: 'RISKY' } as Record<string, string>,
+  /** The tag in a card's corner: the card's kind (aspect, Lance form, path card, evolution, risky), else WISP or PLAYER. */
+  tag: { aspect: 'WISP PATH', form: 'LANCE FORM', path: 'PATH CARD', evolution: 'EVOLUTION', risky: 'RISKY' } as Record<string, string>,
   wisp: 'WISP',
   player: 'PLAYER'
 }
@@ -160,7 +165,7 @@ export const BANNERS = {
   /** One short line per phase under its name (the slab is one line). */
   phaseSub: ['READ THE CAST, THEN DODGE', 'SWEEPS AND SHARDLINGS JOIN THE FIGHT', 'SKYFALL: STEP OUT OF THE RED CIRCLES', 'EVERYTHING AT ONCE. FINISH IT!'],
   overload: 'OVERLOAD',
-  overloadSub: (mul: number) => `STOMP THE RUNES: IT TAKES x${mul} DAMAGE`,
+  overloadSub: (mul: number) => `ONLY STOMPS HURT IT: x${mul} DAMAGE`,
   climbKicker: 'THE STORM CLIMBS',
   climbSub: (tier: string) => `RIDE THE UPDRAFTS TO THE ${String(tier).toUpperCase()}`,
   climb: (tier: string) => `The storm climbs: ride the updrafts to the ${tier}`,
@@ -201,11 +206,11 @@ export const END = {
     wonLine: (left: string) => `CLEARED WITH ${left} ON THE CLOCK`
   },
   tips: {
-    time: 'The storm breaks at 0:00. Your wisp is your damage: take wisp talents and keep it in sight of the eye.',
+    time: 'The storm breaks at 0:00. Your wisp is your damage: take wisp talents and keep it in sight of the Sentinel.',
     wash: 'Ride the updrafts, not the edges. A fall washes you back and costs HP.',
-    parry: 'Press F just as a Storm Orb reaches you. A parry sends it back into the eye.',
+    parry: 'Press F just as a Storm Orb reaches you. A parry sends it back into the Sentinel.',
     skyfall: 'Skyfall drops lightning on red circles, one under your feet. Step out of it and stand between them.',
-    sweep: "Jump the prism sweep as the beam reaches you, or get out of the eye's sight.",
+    sweep: "Jump the prism sweep as the beam reaches you, or get out of the Sentinel's sight.",
     potion: 'Every tier has one green potion (a green light marks it). Walk over it to heal 35 %.',
     move: 'Keep moving. Jump the rings, stay off charged stone, stomp the runes in an Overload.'
   }

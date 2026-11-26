@@ -105,19 +105,25 @@ test('the offer: the aspects first, then only the chosen one\'s path card; an ev
   const D = T.TALENTS
   const aspects = ['sunfire', 'prism', 'swarm']
   assert.deepEqual(B.talentOffer({}, D, seeded(1)), aspects)
+  // The second level-up: the Lance's three forms.
+  assert.deepEqual(B.talentOffer({ prism: 1 }, D, seeded(1)), ['stormpiercer', 'forklance', 'quickdraw'])
   for (let s = 1; s <= 200; s++) {
     const rnd = seeded(s)
-    const o = B.talentOffer({ prism: 1 }, D, rnd)
+    const o = B.talentOffer({ prism: 1, forklance: 1 }, D, rnd)
     assert.equal(o.length, 3)
     assert.ok(!o.some((id) => D[id].tag === 'aspect'), 'no second aspect')
+    assert.ok(!o.some((id) => D[id].tag === 'form'), 'no second form')
     assert.ok(!o.includes('kindle') && !o.includes('hive'), 'no other path card')
+    assert.ok(!o.includes('overcharge') && !o.includes('rekindle'), 'no other form\'s card')
     assert.ok(o.some((id) => D[id].wisp), 'a wisp card')
     assert.ok(!o.includes('chainspark') && !o.includes('constellation'), 'no evolution before its talents are maxed')
-    const e = B.talentOffer({ swarm: 1, splitspark: 2, keen: 3 }, D, rnd)
+    const e = B.talentOffer({ swarm: 1, quickdraw: 1, splitspark: 2, keen: 3 }, D, rnd)
     assert.equal(e[0], 'chainspark')
     assert.equal(new Set(e).size, 3)
   }
   assert.ok(B.openTalents({ prism: 1 }, D).includes('refract'))
+  assert.ok(B.openTalents({ prism: 1, stormpiercer: 1 }, D).includes('overcharge'))
+  assert.ok(!B.openTalents({ prism: 1, stormpiercer: 1 }, D).includes('branching'))
   assert.ok(!B.openTalents({}, D).includes('refract'))
   assert.ok(!B.openTalents({ sunfire: 1, chainspark: 1, splitspark: 2, keen: 3 }, D).includes('chainspark'), 'taken')
 })
@@ -130,6 +136,41 @@ test('the three aspects are balanced: a typical run kills the eye at about the s
     return avg(k)
   })
   assert.ok(Math.max(...means) - Math.min(...means) <= 15, `mean kills ${means.map((m) => m.toFixed(0)).join(' / ')}`)
+})
+
+test('the Lance: forms and upgrades change it as their cards say, and the three forms are about even', () => {
+  const near = (a: number, b: number) => Math.abs(a - b) < 1e-9
+  assert.equal(B.lanceDamageMul({}, T), 1)
+  assert.ok(near(B.lanceDamageMul({ stormpiercer: 1, overcharge: 2 }, T), 1 + T.STORMPIERCER_DMG + 2 * T.OVERCHARGE_DMG))
+  assert.equal(B.lanceDamageMul({ overcharge: 2 }, T), 1, 'Overcharge does nothing without Stormpiercer')
+  assert.ok(near(B.lanceDamageMul({ quickdraw: 1, lancefocus: 1 }, T), (1 + T.FOCUS_DMG) * (1 - T.QUICKDRAW_DMG)))
+  assert.ok(near(B.lanceCdMul({ quickdraw: 1, lancehaste: 2 }, T), (1 - T.QUICKDRAW_CD) * (1 - 2 * T.SWIFT_CD)))
+  assert.equal(B.lanceChargeRate({ quickdraw: 1 }, T), T.QUICKDRAW_CHARGE)
+  assert.equal(B.lanceForks({ forklance: 1, branching: 2 }, T), T.FORK_COUNT + 2)
+  assert.equal(B.lanceForks({ branching: 2 }, T), 0)
+  assert.equal(B.lanceShardMul({}, T), T.LANCE_SHARD_DMG)
+  assert.equal(B.lanceShardMul({ stormpiercer: 1 }, T), 1)
+  assert.ok(B.lancePiercesCover({ stormpiercer: 1, overcharge: 1 }) && !B.lancePiercesCover({ overcharge: 1 }))
+  assert.equal(B.lanceRefund({ rekindle: 2 }, T), 0, 'Rekindle needs Quickdraw')
+  const dps = (r: B.Ranks) => B.lanceDps(r, T, T.ABILITIES.lance.cd, 0.75, T.FORK_EYE_SHARE)
+  const base = dps({})
+  const forms = [dps({ stormpiercer: 1 }), dps({ forklance: 1 }), dps({ quickdraw: 1 })]
+  for (const f of forms) assert.ok(f > base * 1.4 && f < base * 1.8, `a form gives ${(f / base).toFixed(2)}x`)
+  assert.ok(Math.max(...forms) / Math.min(...forms) < 1.15, `forms ${forms.map((f) => f.toFixed(2)).join(' / ')} dps`)
+  // Each path card adds more on top of its form.
+  assert.ok(dps({ stormpiercer: 1, overcharge: 1 }) > forms[0])
+  assert.ok(dps({ forklance: 1, branching: 1 }) > forms[1])
+  assert.ok(dps({ quickdraw: 1, rekindle: 1 }) > forms[2])
+})
+
+test('the three Lance forms are balanced in a typical run', () => {
+  const means = ['stormpiercer', 'forklance', 'quickdraw'].map((f) => {
+    const pick: B.RunPlan['pick'] = (offer, r, level) => (offer.includes(f as TalentId) ? (f as TalentId) : bestWisp(offer, r, level))
+    const rs = runs(pick)
+    assert.ok(rs.every((r) => r.picks.includes(f as TalentId)), `${f} was offered and taken`)
+    return avg(rs.map((r) => r.killAt ?? T.FIGHT_SECONDS))
+  })
+  assert.ok(Math.max(...means) - Math.min(...means) <= 10, `mean kills ${means.map((m) => m.toFixed(0)).join(' / ')}`)
 })
 
 test('the picker always offers a wisp talent while one is open', () => {
