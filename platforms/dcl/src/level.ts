@@ -258,9 +258,11 @@ function setupRunes() {
   }
 }
 
-/** Show up to `n` runes on `tier` (from RUNE_SPOTS) for `seconds`. */
+/** Show up to `n` runes on `tier` (from RUNE_SPOTS, the free ones nearest you) for `seconds`. */
 export function spawnRunes(tier: number, n: number, seconds: number) {
-  const free = shuffle(RUNE_SPOTS.filter((s) => s.tier === tier && !runes.some((r) => r.active && Math.hypot(r.x - s.x, r.z - s.z) < 1)))
+  const f = playerFeet()
+  const far = (s: { x: number; z: number }) => Math.hypot(s.x - f.x, s.z - f.z)
+  const free = shuffle(RUNE_SPOTS.filter((s) => s.tier === tier && !runes.some((r) => r.active && Math.hypot(r.x - s.x, r.z - s.z) < 1))).sort((a, b) => far(a) - far(b))
   const y = TIER_Y[tier]
   const D = T.RUNE_RADIUS * 2
   let made = 0

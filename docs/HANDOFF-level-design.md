@@ -1,7 +1,7 @@
 # Storm Spire level-design review (2026-11-25)
 
-Status: **review done, nothing implemented yet.** These are open findings and proposals; none has been chosen or
-built. The review was a read-only code review (nobody played the game for it), so anything about feel is inferred.
+Status: **proposals 1, 4, 5, 6 and 7 are built** (trail wash-back, per-phase openings and a later first gust,
+nearest runes, the three text lines, Shardlings within 14 m). Proposals 2, 3, 8 and 9 are still open. The review was a read-only code review (nobody played the game for it), so anything about feel is inferred.
 File and line references were correct on commit `cbfab6d` and have drifted since: search for the named symbol.
 
 ## Verdict

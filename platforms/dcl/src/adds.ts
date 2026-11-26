@@ -133,14 +133,28 @@ function syncGlow(s: Shardling) {
   })
 }
 
-/** `n` Shardlings rise at random points on the fight tier's pads. */
+/** `n` Shardlings rise at random points on the fight tier's pads, SHARD_SPAWN_CLEAR … SHARD_SPAWN_FAR from you. */
 export function spawnShardlings(n: number, hp: number, speed: number) {
   const f = playerFeet()
   let made = 0
   for (let i = 0; i < n; i++) {
     let p = randomPointOnTier(PADS, climb.fightTier, Math.random)
-    for (let k = 0; k < SPAWN_TRIES && Math.hypot(p.x - f.x, p.z - f.z) < T.SHARD_SPAWN_CLEAR; k++) p = randomPointOnTier(PADS, climb.fightTier, Math.random)
-    if (spawnShard(p.x, p.y, p.z, hp, speed)) made++
+    let best = p
+    let bestD = Infinity
+    for (let k = 0; k <= SPAWN_TRIES; k++) {
+      if (k > 0) p = randomPointOnTier(PADS, climb.fightTier, Math.random)
+      const d = Math.hypot(p.x - f.x, p.z - f.z)
+      if (d < T.SHARD_SPAWN_CLEAR) continue
+      if (d <= T.SHARD_SPAWN_FAR) {
+        best = p
+        break
+      }
+      if (d < bestD) {
+        best = p
+        bestD = d
+      }
+    }
+    if (spawnShard(best.x, best.y, best.z, hp, speed)) made++
   }
   if (made > 0) sfx('chime')
 }

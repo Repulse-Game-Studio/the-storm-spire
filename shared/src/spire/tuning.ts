@@ -98,7 +98,8 @@ export const T = {
   FIGHT_SECONDS: 300, // 5:00. At 0:00 the storm breaks: an unblockable Skyfall kills you.
   DEBUG_SKIP_TO: 30,
   FIRST_ATTACK_DELAY: 3, // a beat to look around before the first move
-  OPENING_MOVES: [['bolts'], ['orb']] as StormAttack[][], // phase 1 always opens with these (dodge the disc, then the orb), the rest shuffled
+  // Each phase opens with its new moves, one at a time (phase 1: dodge the disc, then the orb), the rest shuffled.
+  OPENING_MOVES: [[['bolts'], ['orb']], [['sweep'], ['shards']], [['skyfall'], ['clap']], []] as StormAttack[][][],
   LAST_TICKS: 10, // a tick sound every second for the last 10 s
 
   // ---- The Sentinel ----
@@ -277,7 +278,8 @@ export const T = {
   SHARD_HIT_RADIUS: 0.85, // projectile radius against a Shardling
   SHARD_XP: 14,
   SHARD_EMERGE: 0.7, // seconds to rise out of the stone
-  SHARD_SPAWN_CLEAR: 4, // they don't rise closer than this to you (a few re-rolls)
+  SHARD_SPAWN_CLEAR: 4, // they don't rise closer than this to you …
+  SHARD_SPAWN_FAR: 14, // … or farther than this, when a few re-rolls find such a spot (else the nearest one past CLEAR)
   SHARD_STEP_EPS: 0.5, // a step may change the surface height by at most this, so they can't leave the pads
 
   // ---- Potions: one green potion lies at a random spot on each tier, placed at fight start (Retry re-rolls

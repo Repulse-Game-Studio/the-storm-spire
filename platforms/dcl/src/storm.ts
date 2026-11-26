@@ -11,7 +11,7 @@
 //  sweep    an orange prism beam sweeps the tier, can reverse  → jump it, or be out of the eye's sight
 //  shards   blue Shardlings climb onto the tier                → keep moving; the wisp burns them
 //  skyfall  red circles rain across the tier, then lightning   → step out of every circle
-//  gusts    (timer, every phase.gustEvery s) wind from a bearing → brace or move inward (no cast: a status line)
+//  gusts    (timer, every phase.gustEvery s) wind from a bearing → walk into the wind (no cast: a status line)
 //
 // Combo rule: Skyfall never runs at the same time as bolts (the bags never pair them; beginCast and fire() refuse too).
 import { boltChargeLen, setupBolts, boltsBusy, resetBolts, startBolts, updateBolts } from './bolts'
