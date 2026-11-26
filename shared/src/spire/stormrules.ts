@@ -46,6 +46,24 @@ export function clapCentre(feet: { x: number; z: number }, center: { x: number; 
   return { x: feet.x + (dx / d) * dist, z: feet.z + (dz / d) * dist }
 }
 
+/**
+ * What a bursting Storm Orb does to you: 'full' (it hit you, or burst within `full` m of your chest), 'splash' (within
+ * `blast` m of your feet, flat, and within `height` up or down: not through the pad above you), else 'none'.
+ */
+export function orbBlast(
+  burst: { x: number; y: number; z: number },
+  chest: { x: number; y: number; z: number },
+  feet: { x: number; y: number; z: number },
+  direct: boolean,
+  full: number,
+  blast: number,
+  height: number
+): 'full' | 'splash' | 'none' {
+  if (direct || Math.hypot(burst.x - chest.x, burst.y - chest.y, burst.z - chest.z) <= full) return 'full'
+  if (Math.hypot(burst.x - feet.x, burst.z - feet.z) <= blast && Math.abs(burst.y - feet.y) < height) return 'splash'
+  return 'none'
+}
+
 export type RingLeg = 'out' | 'hold' | 'back' | 'done'
 
 /**

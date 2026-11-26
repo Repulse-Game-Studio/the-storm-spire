@@ -6,7 +6,7 @@
 // target ring is the ring texture laid flat.
 import { engine, Entity, Transform } from '@dcl/sdk/ecs'
 import { orbTrailFor, popFx, setOrbTrail } from './vfx'
-import { clamp, dist2d, dist3, hide, norm, place, playerChest, playerFeet, v3, V3 } from './lib'
+import { clamp, dist3, hide, norm, place, playerChest, playerFeet, v3, V3 } from './lib'
 import { flat, glowPlane, tint } from './glow'
 import { surfaceAt } from './level'
 import { eye, eyePos } from './sentinel'
@@ -14,6 +14,7 @@ import { popSkill, run } from './state'
 import { sfx } from './sfx'
 import { HUE } from './palette'
 import { hold, phase, stormHooks, teleT } from './stormkit'
+import { orbBlast } from '@shared/spire/stormrules'
 import { T } from '@shared/spire/tuning'
 
 // Magenta = the Storm Orb (palette.ts); parried, it turns gold (yours).
@@ -38,6 +39,8 @@ type Orb = {
 }
 const orbs: Orb[] = []
 let targetRing: Entity
+// The landing blast: a magenta shock ring on the floor per orb, growing to ORB_BLAST_RADIUS, then fading.
+const blasts: { e: Entity; at: V3; t: number }[] = []
 
 export function setupOrb() {
   for (let i = 0; i < 4; i++) {
@@ -61,6 +64,7 @@ export function setupOrb() {
     })
   }
   targetRing = glowPlane('ring', COL.target, { alpha: 0.8, glow: 1.5 })
+  for (let i = 0; i < 4; i++) blasts.push({ e: glowPlane('ring', COL.orb, { alpha: 0.9, glow: 2.5 }), at: v3(0, 0, 0), t: 0 })
 }
 
 export const orbBusy = () => orbs.some((o) => o.state !== 'off')
@@ -73,6 +77,10 @@ export function resetOrb() {
     setOrbTrail(o.trail, false)
   }
   if (targetRing) hide(targetRing)
+  for (const b of blasts) {
+    b.t = 0
+    hide(b.e)
+  }
   hold('orb', false)
 }
 
@@ -185,6 +193,7 @@ export function updateOrb(dt: number, clock: number) {
       }
     }
   }
+  updateBlasts(dt)
   if (!charging()) hold('orb', false)
   // Pulsing target ring under you while an orb is coming.
   if (targeted) {
@@ -201,11 +210,35 @@ function burst(o: Orb, direct: boolean) {
   setOrbTrail(o.trail, false)
   popFx(o.pos, HUE.orb)
   sfx('pop')
-  const f = playerFeet()
-  const chest = playerChest()
-  const floorSplash = dist2d(o.pos, f) <= T.ORB_SPLASH_RADIUS * 0.7 && Math.abs(o.pos.y - f.y) < T.ORB_SPLASH_HEIGHT // not through a pad above you
-  if (direct || dist3(o.pos, chest) <= T.ORB_SPLASH_RADIUS || floorSplash)
-    stormHooks.hurt(T.ORB_DAMAGE, o.pos, T.ORB_KNOCK, 'A storm orb blew you off your feet.')
+  startBlast(o.pos)
+  const hit = orbBlast(o.pos, playerChest(), playerFeet(), direct, T.ORB_SPLASH_RADIUS, T.ORB_BLAST_RADIUS, T.ORB_SPLASH_HEIGHT)
+  if (hit === 'full') stormHooks.hurt(T.ORB_DAMAGE, o.pos, T.ORB_KNOCK, 'A storm orb blew you off your feet.')
+  else if (hit === 'splash') stormHooks.hurt(T.ORB_SPLASH_DAMAGE, o.pos, T.ORB_SPLASH_KNOCK, "A storm orb's blast caught you.")
+}
+
+/** The shock ring where an orb burst, on the floor under it. */
+function startBlast(at: V3) {
+  const b = blasts.find((x) => x.t <= 0) ?? blasts[0]
+  b.at = v3(at.x, surfaceAt(at.x, at.z, at.y + 0.5) + 0.06, at.z)
+  b.t = T.ORB_BLAST_SECONDS * 2 // grows for the first half, fades over the second
+}
+
+function updateBlasts(dt: number) {
+  for (const b of blasts) {
+    if (b.t <= 0) continue
+    b.t = Math.max(0, b.t - dt)
+    if (b.t <= 0) {
+      hide(b.e)
+      continue
+    }
+    const age = T.ORB_BLAST_SECONDS * 2 - b.t
+    const grow = Math.min(1, age / T.ORB_BLAST_SECONDS)
+    const fade = Math.min(1, b.t / T.ORB_BLAST_SECONDS)
+    // The ring texture's bright band sits near its edge, so its diameter is about twice the blast radius.
+    const s = 2 * T.ORB_BLAST_RADIUS * (0.3 + 0.7 * grow) * 1.1
+    flat(b.e, b.at, 0, s, s)
+    tint(b.e, COL.orb, 0.9 * fade, 2.5 * fade)
+  }
 }
 
 /** Rotate unit vector `a` towards unit vector `b` by at most `maxRad`. */

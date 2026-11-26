@@ -189,8 +189,12 @@ export const T = {
   ORB_STAGGER: 0.8, // a throw's next orb launches this long after the one before (each aims on its own)
   ORB_SIDE: 1.2, // … and gathers this far to the side of the first
   ORB_HIT_RADIUS: 1.1,
-  ORB_SPLASH_RADIUS: 1.6,
-  ORB_SPLASH_HEIGHT: 1.5, // a floor splash only hurts within this height (not through the pad above you)
+  ORB_SPLASH_RADIUS: 1.6, // a burst this close to your chest hurts like a direct hit …
+  ORB_BLAST_RADIUS: 3.2, // … and one this close (flat distance to your feet) splashes you for ORB_SPLASH_DAMAGE
+  ORB_SPLASH_HEIGHT: 1.5, // a splash only hurts within this height (not through the pad above you)
+  ORB_SPLASH_DAMAGE: 12,
+  ORB_SPLASH_KNOCK: 5,
+  ORB_BLAST_SECONDS: 0.4, // the magenta shock ring on the floor grows to ORB_BLAST_RADIUS this fast, then fades
   ORB_DAMAGE: 22,
   ORB_KNOCK: 8,
   ORB_MAX_TRAVEL: 65,
