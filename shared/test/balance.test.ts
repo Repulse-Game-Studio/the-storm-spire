@@ -1,4 +1,4 @@
-// Balance curve for change set 3 (wisp-only damage). src/balance.ts is a coarse model, not the game; these tests
+// Balance curve (the wisp is the main damage). src/balance.ts is a coarse model, not the game; these tests
 // keep the tuning in the intended shape while numbers change. Run alone with: node --test test/balance.test.ts
 //
 // "Typical run" assumptions (RunPlan below):
@@ -220,7 +220,7 @@ test('a run that never takes a wisp talent can NOT kill it before 5:00 (it lands
   assert.ok(bare.every((r) => r.killAt === null), 'a no-wisp-talent run killed the eye')
   assert.ok(bare.every((r) => r.picks.every((id) => !isWisp(id))))
   const dealt = avg(bare.map((r) => 1 - r.bossHp / T.BOSS_HP))
-  // 50 %, not 60 %: with no Dawnbreak, the non-wisp damage is the Lance, parries and stomps (about 60 % in the model).
+  // The non-wisp damage is the Lance, parries and stomps (about 60 % in the model).
   assert.ok(dealt >= 0.5 && dealt <= 0.8, `no-wisp-talent runs dealt ${(dealt * 100).toFixed(0)} %`)
 })
 

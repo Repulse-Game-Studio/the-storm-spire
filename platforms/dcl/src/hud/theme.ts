@@ -39,11 +39,6 @@ export const wave = () => 0.5 + 0.5 * Math.sin(anim.t * Math.PI * 4)
 export const clamp01 = (v: number) => Math.max(0, Math.min(1, v))
 /** Ease-out cubic. */
 export const easeOut = (k: number) => 1 - Math.pow(1 - clamp01(k), 3)
-/** Ease-in-out cubic (the seam wipe). */
-export const easeInOut = (k: number) => {
-  const x = clamp01(k)
-  return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2
-}
 /** The mock's overshoot ease for slide-ins: cubic-bezier(.2,.9,.3,1.2), close enough. */
 export const easeBack = (k: number) => {
   const x = clamp01(k)

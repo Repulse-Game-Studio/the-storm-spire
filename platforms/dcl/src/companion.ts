@@ -55,11 +55,7 @@ type Wisp = {
   shown: boolean
 }
 const wisps: Wisp[] = []
-let blocked = 0 // fight seconds the main wisp has had nothing in the clear to shoot
 let rideCd = 0 // Updraft Rider: seconds until the next free volley may fire
-
-/** For the "Out of sight?" hint (onboarding): how long the main wisp has been waiting with no target in the clear. */
-export const wispBlockedFor = () => blocked
 
 /** Debug readout: what each wisp last aimed at ('eye', 'shard', 'none', or '-' when not firing). */
 export const companionTarget = () => (run.wisp ? wisps.filter((w) => w.shown).map((w) => w.target).join('/') : 'off')
@@ -158,7 +154,6 @@ function rideVolley() {
 
 /** Restart / retry: snap to your shoulders, timers clear, no pop, no target. */
 export function resetCompanion() {
-  blocked = 0
   rideCd = 0
   wisps.forEach((w, i) => {
     w.pos = anchor(w.off)
@@ -255,7 +250,6 @@ export function updateCompanion(dt: number, fdt: number) {
     render(w, at)
     if (w.cd > 0) w.cd = Math.max(0, w.cd - fdt)
     tryFire(w, at)
-    if (i === 0) blocked = w.target === 'none' ? blocked + fdt : 0
   })
 }
 

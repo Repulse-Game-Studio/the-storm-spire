@@ -102,7 +102,7 @@ export const T = {
   LAST_TICKS: 10, // a tick sound every second for the last 10 s
 
   // ---- The Sentinel ----
-  BOSS_HP: 5000, // with WISP_DAMAGE, the Lance and the phase thresholds: phase 1 ends ~0:55, a typical run kills it ~4:18 (shared/test/balance.test.ts). 5500 before Overloads took only stomp damage, 5600 before level 3 became the Lance-form pick
+  BOSS_HP: 5000, // with WISP_DAMAGE, the Lance and the phase thresholds: phase 1 ends ~0:55, a typical run kills it ~4:18 (shared/test/balance.test.ts)
   BOSS_FLASH_SECONDS: 0.09,
 
   // ---- Phases (by Sentinel HP). The phase index never goes back down. ----
@@ -139,11 +139,11 @@ export const T = {
   PHASE_GRACE: 2.5, // no new attacks this long after you arrive on a new phase's tier (banner time)
 
   // ---- Cast bar: every move is announced first. The HUD shows its name, what to do and a bar that fills; each
-  // attack's own telegraph (disc, pillar, ghost beam, white sky) starts so that it fires the moment the bar is full.
+  // attack's own telegraph (disc, pillar, ghost beam, red circles) starts so that it fires the moment the bar is full.
   // Seconds at phase 1, × the phase's chargeMul, never shorter than the attack's own telegraph. A move with two
   // attacks casts as long as the longer one, and both fire together.
   CAST_SECONDS: { bolts: 2.3, orb: 2.0, clap: 2.2, sweep: 2.4, shards: 1.8, skyfall: 2.3 } as Record<StormAttack, number>,
-  DODGE_XP: 8, // a move you come through without being hit (Shardlings and gusts don't count); 8 since moves come ~1.5× as often
+  DODGE_XP: 8, // a move you come through without being hit (Shardlings and gusts don't count)
   CAST_LIVE_MIN: 0.6, // after it fires, the bar stays up ("NOW") at least this long, and while the attack is still running
   PHASE_BANNER_SECONDS: 2.3, // the phase change: ~0.7 s entrance, then the name holds ~1.5 s
   TELEGRAPH_MIN: 0.8, // no telegraph is ever shorter than this, whatever chargeMul says
@@ -161,7 +161,7 @@ export const T = {
   OVERLOAD_RUNES: 3, // storm runes that light up for stomping
   OVERLOAD_XP: 50,
 
-  // ---- Attack: bolts (ported from Stormglass) ----
+  // ---- Attack: bolts ----
   CHARGE_START: 1.8, // the red disc fills this long at 5:00 …
   CHARGE_END: 1.1, // … down to this at 0:00 (× the phase's chargeMul)
   CHARGE_MIN: 0.9,
@@ -177,8 +177,8 @@ export const T = {
   TELEGRAPH_FLASH: 0.4,
   BOLT_DAMAGE: 18,
   BOLT_KNOCK: 6, // knockback impulse of a bolt strike (× Push via hurtPlayer)
-  VELOCITY_WINDOW: 0.3, // Stormglass: seconds of feet history for the bolt lead estimate
-  BOLT_JAG: 1.2, // Stormglass: metres a bolt's joints wander
+  VELOCITY_WINDOW: 0.3, // seconds of feet history for the bolt lead estimate
+  BOLT_JAG: 1.2, // metres a bolt's joints wander
   BOLT_SHOW_SECONDS: 0.3,
 
   // ---- Attack: Storm Orb ----
@@ -211,7 +211,7 @@ export const T = {
 
   // ---- Attack: Thunderclap (shockwave rings) ----
   CLAP_WARN: 1.5,
-  CLAP_SPEED: 11, // m/s outwards (was 8)
+  CLAP_SPEED: 11, // m/s outwards
   CLAP_MAX_R: 33,
   CLAP_HOLD: 0.35, // a ring rests this long at its widest …
   CLAP_RETURN_SPEED: 11, // … then comes back to where it started: jump it again
@@ -241,8 +241,8 @@ export const T = {
   SWEEP_LEAD_DEG: [70, 150] as [number, number], // … clamped to this many degrees
   SWEEP_RANGE_SLACK: 0.3, // radial slack on the beam's reach (m)
   SWEEP_TIER_EPS: 0.3, // the surface under you must be within this of the fight tier
-  SWEEP_REVERSE_WARN: 0.9, // Lighthouse: brake to a stop before reversing
-  SWEEP_REVERSE_RAMP: 0.6, // Lighthouse: back to full speed after
+  SWEEP_REVERSE_WARN: 0.9, // the beam brakes to a stop this long before reversing
+  SWEEP_REVERSE_RAMP: 0.6, // … and is back to full speed this long after
   SWEEP_REVERSE_EVERY: [1.6, 3.2] as [number, number], // random seconds between reversals
 
   // ---- Attack: Skyfall (a lightning storm) ----
@@ -258,7 +258,7 @@ export const T = {
   SKYFALL_KNOCK: 6,
   SKYFALL_SKY_Y: 70, // the white sky plate of the 0:00 finale (below the 81 m ceiling)
 
-  // ---- Gust (ported from Stormglass) ----
+  // ---- Gust ----
   GUST_WARN: 2.2,
   GUST_SECONDS: 3,
   GUST_FORCE: 14,
@@ -295,7 +295,7 @@ export const T = {
   WASH_Y: 1, // falling below this above a lower tier triggers a wash-back
   WASH_DAMAGE: 15,
   WASH_COOLDOWN: 3, // seconds between wash-backs (the teleport is async)
-  // Tier vents: Stormglass had 12 / 30 for 8 m lifts; tiers are now 12 m apart (14 m columns), so ×1.5 as a first guess.
+  // Tier vents: sized for 12 m between tiers (14 m columns); client units, to tune in the client.
   VENT_IMPULSE: 18, // scaled by Push
   VENT_FORCE: 45, // scaled by Push
 
@@ -319,10 +319,10 @@ export const T = {
   HURT_FLASH_SECONDS: 0.4,
 
   // ---- XP curve: XP needed to go from level i+1 to i+2. Max level = length + 1. ----
-  // Levels 2-4 as before; 5+ stretched (change set 3) so the wisp's late snowball doesn't max you out by 3:00.
+  // Levels 5+ are stretched so the wisp's late snowball doesn't max you out by 3:00.
   // Checked by test/balance.test.ts: level 2 by ~0:40, 4 by ~1:20, 6 by ~3:30 in a typical run.
   XP_TO_NEXT: [60, 90, 120, 290, 350, 420, 500],
-  XP_PER_DAMAGE: 0.085, // XP per damage dealt to the Sentinel (scaled down with the bigger BOSS_HP so levels keep their pace)
+  XP_PER_DAMAGE: 0.085, // XP per damage dealt to the Sentinel
   PICK_HOLD_SECONDS: 0.4, // hold E this long to take the highlighted card (a tap moves the highlight)
 
   // ---- Abilities (all from the start) ----
@@ -365,7 +365,7 @@ export const T = {
   // It fires on its own every WISP_INTERVAL during the fight (debug "Wisp: off" stops it). The generic per-level
   // spell damage (DMG_PER_LEVEL) does NOT apply to it: it grows only by WISP_DMG_PER_LEVEL / WISP_INTERVAL_PER_LEVEL
   // and its talents. Formulas: src/balance.ts (wispDamage, wispInterval, wispDps).
-  WISP_DAMAGE: 7, // per main bolt at level 1 (was 4: phase 1 dragged)
+  WISP_DAMAGE: 7, // per main bolt at level 1
   WISP_INTERVAL: 1.0, // seconds between shots at level 1
   WISP_MIN_INTERVAL: 0.25,
   WISP_DMG_PER_LEVEL: 0.1, // +10 % damage per level above 1

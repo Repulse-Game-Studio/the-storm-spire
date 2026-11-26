@@ -6,7 +6,6 @@
 const pp = (id, uuid, title) => ({ page: `https://poly.pizza/m/${id}`, glb: `https://static.poly.pizza/${uuid}.glb`, title })
 
 export const SOURCES = {
-  crystal: pp('nBlnK8G6xw', '3b886302-8856-461c-9472-dc34459a21de', 'Crystal'),
   mineral: pp('STixpWYaTd', '0440888a-3aa3-4d44-94cd-be2beec1ee7d', 'Mineral'),
   rockA: pp('4vHWF8XUBn', '1bb4bee6-0673-483d-bcdd-74dc64f1f3c8', 'Rock'),
   rockB: pp('6cytS1cPiL', '8352f36b-fe87-43d6-ac84-8b1b06ef902f', 'Rock'),
@@ -27,13 +26,6 @@ export const SOURCES = {
   potion: pp('WJxYta4Z96', '7cee3dd7-29f1-4ec7-b57b-cecc748860f7', 'Potion Bottle')
 }
 
-/** A glowing crystal material: `c` is the colour, the emissive is a share of it. */
-const glass = (c, glow = 0.35, strength = 1.3) => ({ color: [...c, 1], emissive: c.map((v) => v * glow), strength, metallic: 0.1, roughness: 0.25 })
-
-// The hit flash (white).
-const HIT = [1, 1, 1]
-const SHARD = [0.25, 0.45, 1] // palette.ts HUE.shard
-const FUSE = [1, 0.12, 0.08] // palette.ts HUE.lightning: the fuse is lit
 // Night stone, matching the pads (level.ts COLORS.stone / stoneDark).
 const STONE = { color: [0.27, 0.32, 0.4, 1], roughness: 0.9 }
 const STONE_DARK = { color: [0.17, 0.2, 0.26, 1], roughness: 0.95 }

@@ -1,6 +1,6 @@
 // The eye's sweep (the attack the shelter rule applies to: "if the eye can't see you, its beam can't hit you"),
 // and the 0:00 finale:
-//  Prism Sweep (Tallow's flame sweep + Lighthouse's readable reversal): a ghost beam on the start angle with a
+//  Prism Sweep: a ghost beam on the start angle with a
 //    direction arrow, then a beam sweeps around the arena centre at ankle height across the fight tier, from the
 //    tier's inner edge to its outer edge. Before a reversal it turns red, ticks and brakes to a stop, then runs back.
 //    Jump it, or be out of the eye's sight.
@@ -168,7 +168,7 @@ function updateSweep(dt: number) {
     return
   }
 
-  // Readable reversal (Lighthouse): red + tick + brake to a stop, flip, ramp back up.
+  // Readable reversal: red + tick + brake to a stop, flip, ramp back up.
   sweep.nextReverse -= dt
   sweep.sinceReverse += dt
   if (sweep.nextReverse <= T.SWEEP_REVERSE_WARN && !sweep.warned) {

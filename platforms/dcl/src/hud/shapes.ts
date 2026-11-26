@@ -77,14 +77,6 @@ export function slabGeom(s: Slab) {
   return { slant, shadow, rimW, L, R, boxH, texW, texH, slices: { left: L / texW, right: R / texW, top: 0, bottom: 0 } }
 }
 
-/** Element width for a slab whose body is `bodyW` px wide (unslanted width). */
-export const slabW = (s: Slab, bodyW: number) => Math.round(bodyW + s.h * SLANT + (s.shadow ? SHADOW : 0))
-
-/**
- * The inked level-up card (variant A): a rough-edged body with a hard offset shadow, drawn at its full size
- * (w x h, art inset `inset` px so the rough edge and the highlight rim fit) and stretched from a `tex` square.
- * The icon sits in an ink medallion (`medal` px, ring tinted by talent kind) centred `medalY` px down the box.
- */
 /**
  * The brush-stroke bars (HP, XP, the boss): each is drawn over its slab's leaning box (`slab`, `body` px before the lean)
  * as two layers, `brush_<bar>` (ink shadow and dark face, under the fill) and `brush_<bar>_edge` (rough ink edges,
@@ -110,6 +102,11 @@ export const INKTILE = { sq: 96, inset: 6, shadow: 8, tex: 128 }
 export const INKCLOCK = { w: 176, h: 86, inset: 6, shadow: 8, tex: [256, 128] as [number, number] }
 /** The phase under the clock: a brush stroke (white, tinted; its ink shadow stays dark) `w` x `h` in a `tex` box. */
 export const STROKE = { w: 200, h: 36, pad: 10, shadow: 5, tex: [256, 64] as [number, number] }
+/**
+ * The inked level-up card: a rough-edged body with a hard offset shadow, drawn at its full size (w x h, art inset
+ * `inset` px so the rough edge and the highlight rim fit) and stretched from a `tex` square. The icon sits in an ink
+ * medallion (`medal` px, ring tinted by talent kind) centred `medalY` px down the box.
+ */
 export const INKCARD = { w: 364, h: 496, inset: 8, tex: 512, medal: 200, medalY: 136, medalTex: 256 }
 /** The phase-boundary bolt: the hand-inked bolt in assets/ui-src (`src`), `h` px tall, drawn centred in a square
  * `box` (room for its edges) on a `tex` px texture, turned `tilt` degrees to lean with the HUD. The spent one is the

@@ -1,7 +1,7 @@
-// Storm Orb (ported from Tallow's glob): the eye's glow gathers into an orb, which homes
-// on your chest with a limited turn rate. A pulsing ring under you marks the target. Press F (Grounding Ward;
-// `run.wardLeft > 0`, driven by player.ts exactly as for Tallow's glob) as it reaches you to send it back
-// into the eye (stormHooks.parry), or sidestep. The eye holds still for the wind-up.
+// Storm Orb: the boss's glow gathers into an orb, which homes on your chest with a limited turn rate. A pulsing
+// ring under you marks the target. Press F (Grounding Ward; `run.wardLeft > 0`, driven by player.ts) as it reaches
+// you to send it back into the boss (stormHooks.parry), or sidestep. The boss holds still for the wind-up. An orb
+// that bursts on the floor splashes (stormrules.orbBlast).
 // Looks: each orb is a glow sprite (glow.ts) on a carrier entity that also holds its comet trail (vfx.ts); the
 // target ring is the ring texture laid flat.
 import { engine, Entity, Transform } from '@dcl/sdk/ecs'

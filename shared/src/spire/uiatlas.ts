@@ -11,7 +11,7 @@ export const ICON_CELL: Record<string, [number, number]> = {
   ward: [1, 0],
   lance: [2, 0],
   dash: [3, 0],
-  sunflare: [4, 0], // unused (Dawnbreak was removed)
+  sunflare: [4, 0], // unused: the cell stays so the atlas layout doesn't shift
   tonic: [5, 0],
   // Rows 1 and 2: talents
   wisphaste: [0, 1],

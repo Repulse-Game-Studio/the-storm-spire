@@ -42,7 +42,6 @@ export const FX_TEXTURES = {
   beam: { size: 512, blend: 'add' } // a soft band with a crackling core, top to bottom: beams and the clap rings
 } as const satisfies Record<string, { size: number; blend: FxBlend; sheet?: FxSheet }>
 export type FxTex = keyof typeof FX_TEXTURES
-export const FX_TEX_NAMES = Object.keys(FX_TEXTURES) as FxTex[]
 
 /** Colour names. Each platform maps them onto its palette (Decentraland: platforms/dcl/src/palette.ts HUE). */
 export type FxHue = 'lightning' | 'sweep' | 'you' | 'clap' | 'tall' | 'orb' | 'shard' | 'heal' | 'white' | 'storm' | 'smoke'

@@ -94,25 +94,6 @@ export function model(name: string, pos: V3, scale: V3, opts: { parent?: Entity;
   return e
 }
 
-/**
- * A model that can switch colour: one child GLB per key (`${prefix}_${key}`), all loaded up front, only the shown
- * one at scale 1. Swapping is instant (no reload). Move and scale the `root`.
- */
-export type Look = { root: Entity; parts: Record<string, Entity>; shown: string }
-export function look(prefix: string, keys: string[], pos: V3, scale: V3, opts: { parent?: Entity; rotation?: Quaternion } = {}): Look {
-  const root = engine.addEntity()
-  place(root, pos, scale, opts.parent, opts.rotation)
-  const parts: Record<string, Entity> = {}
-  keys.forEach((k, i) => (parts[k] = model(k === '' ? prefix : `${prefix}_${k}`, ZERO(), i === 0 ? v3(1, 1, 1) : ZERO(), { parent: root })))
-  return { root, parts, shown: keys[0] }
-}
-export function showLook(l: Look, key: string) {
-  if (l.shown === key || !l.parts[key]) return
-  Transform.getMutable(l.parts[l.shown]).scale = ZERO()
-  Transform.getMutable(l.parts[key]).scale = v3(1, 1, 1)
-  l.shown = key
-}
-
 type Pbr = Parameters<typeof Material.setPbrMaterial>[1]
 
 /** PBR material with no undefined fields; translucent colours get alpha blending. */
