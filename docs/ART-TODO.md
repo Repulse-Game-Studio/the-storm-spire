@@ -7,7 +7,9 @@ Pads, vents, runes and strike discs recolour in play, so a model for them needs 
 
 ## Player and wisp (seen the most, do first)
 
-- [ ] **Wisp companion**: two glowing spheres (`platforms/dcl/src/companion.ts:77`)
+- [x] **Wisp companion**: one Blender model per path (Sun Sprite, Astrolabe Lantern, Lantern Moth; `docs/concepts/wisp/`)
+  with `idle` and `fire` clips. The gold orb before level 2 stays a sphere. Check in the client: the facing, the fire
+  clip's timing against the bolt, and the size at the shoulder
 - [ ] **Grounding Ward (F)**: one tinted sphere (`player.ts:186`)
 - [ ] **Gale Dash (1)**: an 8-cube ember burst at the feet, no wind or streak (`player.ts:749`)
 - [ ] **Slipstream trail**: a row of glowing spheres (`player.ts:189`)

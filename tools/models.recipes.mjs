@@ -47,6 +47,11 @@ export const RECIPES = {
   // The updraft vent: our own model (docs/concepts/props/vent/build_vent.py), unit radius, copied unchanged. The game
   // tints its `glow` node mint while the vent is on.
   vent: { copy: 'docs/concepts/props/vent/vent.glb' },
+  // The wisp's three path models (docs/concepts/wisp/): the gold orb turns into one when the aspect is picked at level 2.
+  // Each bakes its path's colours and has `idle` and `fire` clips. tools/check-wisps.mjs checks them.
+  wisp_sunfire: { copy: 'docs/concepts/wisp/c-sun-sprite/model/sun_sprite.glb' },
+  wisp_prism: { copy: 'docs/concepts/wisp/b-astrolabe-lantern/model/wisp_b.glb' },
+  wisp_swarm: { copy: 'docs/concepts/wisp/a-lantern-moth/model/lantern_moth.glb' },
 
   // ---- Arena (decoration only; muted so it never competes with the gameplay colours) ----
   // Rock undersides for the floating tiers: flipped upside down, 1 m wide, pivot at the top centre (hangs down).

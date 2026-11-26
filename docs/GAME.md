@@ -165,10 +165,13 @@ and fires the moment one is in the clear.
 **How the wisp looks** (`shared/src/spire/wisplook.ts`, drawn in `companion.ts` and `player.ts`). The look shows
 the upgrades, and every colour stays light, warm or pearly so it can't be read as an attack (red and orange mean
 "dodge"):
-- **The path sets the colour.** Gold until level 2, then, with a swell, a burst of sparkles and the level-up chime:
-  **Sunfire** a white-hot little sun (pale gold core, bright gold halo), **Prism** pearly and slowly drifting through
-  soft rainbow tints, **Swarm** honey-lime with four tiny motes buzzing around it. The HUD badge's flame takes the
-  same colour.
+- **The path sets the form and the colour.** A gold orb until level 2, then, with a swell, a burst of sparkles and
+  the level-up chime, the orb turns into the path's own model (`docs/concepts/wisp/`): **Sunfire** the **Sun
+  Sprite**, a white-hot little flame spirit with big eyes, ember hands and a crown of rays; **Prism** the **Astrolabe
+  Lantern**, a pearly core in silver gimbal rings, its halo slowly drifting through soft rainbow tints; **Swarm** the
+  **Lantern Moth**, a honey-lime moth of light with four tiny motes buzzing around it. Each plays an idle loop
+  (flicker, ring spin, flutter) and a fire clip on every shot (hands thrust, rings snap into line, wings flare), and
+  turns to face what it just shot at, then back to your facing. The HUD badge's flame takes the path's colour.
 - **It shoots what its path is:** gold and Sunfire fire **fireballs with a comet tail**, Prism **thin spinning
   crystal shards that glint**, Swarm **little motes that wobble** on their way (the wobble is only drawn: hits use the
   true flight line). Overcharged (Lightning Rod) and Slipstream-boosted bolts are drawn bigger, a boosted tail longer.

@@ -12,17 +12,23 @@
 // The look (shared/src/spire/wisplook.ts) follows the talents: the PATH chosen at level 2 sets the colours (gold →
 // white-hot Sunfire, pearly drifting Prism, honey-lime Swarm with buzzing motes) with a swell and a flash when it
 // changes; every couple of wisp-talent ranks it grows, glows brighter and gains an orbiting spark (up to 3), and each
-// evolution adds a ring.
-import { engine, Entity, Transform } from '@dcl/sdk/ecs'
+// evolution adds a ring. From level 2 each path has its own model (WISP_MODELS: the Sun Sprite, the Astrolabe
+// Lantern, the Lantern Moth) in place of the gold core sphere: one pooled GLB per path per wisp, so the change never
+// waits on a load. The models play `idle` and, on each shot, `fire`; the game moves, bobs, scales and turns them.
+import { Animator, engine, Entity, GltfContainer, Transform } from '@dcl/sdk/ecs'
 import { Quaternion, Vector3 } from '@dcl/sdk/math'
 import { aliveShards, shardCenter } from './adds'
 import { BLOCKERS, PADS } from '@shared/spire/layout'
 import { SLAB, ventHooks } from './level'
-import { dist3, hide, lerp, norm, paint, playerChest, playerFeet, rgb, sphere, v3, V3 } from './lib'
+import { dist3, hide, lerp, norm, paint, playerChest, playerFeet, rgb, sphere, v3, V3, wrapDeg, yaw, yawTo } from './lib'
 import { glowPlane, tint } from './glow'
 import { glintBurst, rise } from './fx'
 import { sfx } from './sfx'
-import { cycleTint, Rgb, WISP_COLOURS, WISP_LOOK as WL, wispEvolutions, wispPath, WispPath, wispTier } from '@shared/spire/wisplook'
+import type { EntityId } from '@shared'
+import { Assets } from '@shared'
+import { cycleTint, ModelPath, Rgb, WISP_CLIPS, WISP_COLOURS, WISP_FADE, WISP_LOOK as WL, WISP_MODELS, wispEvolutions, wispPath, WispPath, wispTier } from '@shared/spire/wisplook'
+import { dclPlatform } from './adapter'
+import { ASSET_ROOT } from './paths'
 import { fireFan, fireSunspark, playerHooks, SparkTarget } from './player'
 import { wispDmg, wispGap } from './progression'
 import { lineClear, pickWispTarget, wispAnchor, WispOffset } from '@shared/spire/rules'
@@ -36,6 +42,9 @@ const HALO_D = 0.6
 const TWIN_SCALE = 0.8 // the twin is a little smaller
 const POP_SECONDS = 0.15 // the halo swells when it fires
 const POP_SCALE = 1.7
+const AIM_HOLD = 1.2 // seconds a wisp keeps facing what it last shot at, then turns back to your facing
+const TURN_RATE = 10 // how fast it turns towards that (1/s, eased)
+const MODEL_PATHS = Object.keys(WISP_MODELS) as ModelPath[]
 
 type Wisp = {
   core: Entity
@@ -43,6 +52,12 @@ type Wisp = {
   orbit: Entity[] // power sparks circling it (one per tier)
   rings: Entity[] // one per evolution
   buzz: Entity[] // Swarm's motes
+  models: Record<ModelPath, Entity> // one pooled GLB per path; only the current path's shows
+  showing: ModelPath | null // which model is out (its idle clip is running)
+  fireT: number // seconds left in its fire clip (then back to idle)
+  aim: V3 | null // what it last fired at …
+  aimT: number // … for this many more seconds
+  heading: number // the yaw it faces (degrees, 0 = +Z)
   paintKey: string // what its spheres were last painted with
   off: WispOffset
   dmgMul: number
@@ -79,6 +94,12 @@ function makeWisp(off: WispOffset, dmgMul: number, size: number): Wisp {
     orbit: Array.from({ length: WL.TIER_MAX }, spark),
     rings: [0, 1].map(() => glowPlane('ring', hue(base.halo), { glow: 3, alpha: 0.8, billboard: 'all' })),
     buzz: Array.from({ length: 4 }, () => glowPlane('glow', hue(base.bolt), { glow: 3, billboard: 'all' })),
+    models: Object.fromEntries(MODEL_PATHS.map((p) => [p, makeModel(WISP_MODELS[p].model)])) as Record<ModelPath, Entity>,
+    showing: null,
+    fireT: 0,
+    aim: null,
+    aimT: 0,
+    heading: 0,
     paintKey: '',
     off,
     dmgMul,
@@ -91,6 +112,18 @@ function makeWisp(off: WispOffset, dmgMul: number, size: number): Wisp {
     shown: true
   }
 }
+
+function makeModel(name: string): Entity {
+  const e = engine.addEntity()
+  Transform.create(e)
+  hide(e)
+  GltfContainer.create(e, { src: ASSET_ROOT + Assets.model(name), visibleMeshesCollisionMask: 0, invisibleMeshesCollisionMask: 0 })
+  Animator.create(e, { states: [] }) // nothing plays until it's shown
+  return e
+}
+
+const playClip = (e: Entity, clip: keyof typeof WISP_CLIPS, fade = WISP_FADE) =>
+  dclPlatform.playAnimation(e as unknown as EntityId, clip, { loop: WISP_CLIPS[clip].loop, fadeSeconds: fade })
 
 export function setupCompanion() {
   wisps.push(makeWisp(T.COMPANION_OFFSET, 1, 1))
@@ -115,7 +148,10 @@ export function wispHues(): { core: Rgb; halo: Rgb; bolt: Rgb } {
 }
 
 function hideWisp(w: Wisp) {
-  for (const e of [w.core, w.halo, ...w.orbit, ...w.rings, ...w.buzz]) hide(e)
+  for (const e of [w.core, w.halo, ...w.orbit, ...w.rings, ...w.buzz, ...Object.values(w.models)]) hide(e)
+  if (w.showing) dclPlatform.stopAnimation(w.models[w.showing] as unknown as EntityId)
+  w.showing = null
+  w.fireT = 0
 }
 
 /** Re-read the talents: a new path recolours the wisps (with a swell and a flash in the fight), a tier or evolution resizes them. */
@@ -150,6 +186,7 @@ function rideVolley() {
   const dir = norm(p.x - w.pos.x, p.y - w.pos.y, p.z - w.pos.z)
   fireFan(w.pos, { kind: 'boss', point: p }, dir, T.UPDRAFT_VOLLEY, T.UPDRAFT_SPREAD_DEG, wispDmg())
   w.pop = POP_SECONDS
+  aimAt(w, p)
 }
 
 /** Restart / retry: snap to your shoulders, timers clear, no pop, no target. */
@@ -161,6 +198,8 @@ export function resetCompanion() {
     w.cd = i * 0.35 // and the others fire between the main wisp's shots
     w.pop = 0
     w.target = '-'
+    w.aim = null
+    w.aimT = 0
     w.shown = i === 0
     hideWisp(w)
     if (w.shown) render(w, w.pos)
@@ -180,25 +219,54 @@ function render(w: Wisp, at: V3) {
   const cols = wispHues()
   const glow = 1 + WL.TIER_GLOW * look.tier
   // Repaint only when the look changed (Prism's drift steps a few times a second).
-  const key = `${cols.core.map((x) => x.toFixed(3))}|${cols.halo.map((x) => x.toFixed(3))}|${look.tier}`
+  const key = `${look.path}|${cols.core.map((x) => x.toFixed(3))}|${cols.halo.map((x) => x.toFixed(3))}|${look.tier}`
   if (key !== w.paintKey) {
     w.paintKey = key
     paint(w.core, hue(cols.core), true, 4 * glow)
-    paint(w.halo, hue(cols.halo, 0.22 + 0.04 * look.tier), true, 1.2 * glow)
+    const haloA = look.path === 'base' ? 0.22 : WISP_MODELS[look.path].haloAlpha
+    paint(w.halo, hue(cols.halo, haloA + 0.04 * look.tier), true, 1.2 * glow)
     for (const e of [...w.orbit, ...w.buzz]) tint(e, hue(C.bolt))
     for (const e of w.rings) tint(e, hue(cols.halo))
   }
   const swell = look.change > 0 ? 1 + 0.8 * Math.sin((look.change / WL.CHANGE_SECONDS) * Math.PI) : 1
   const size = w.size * (1 + WL.TIER_SIZE * look.tier) * swell
   const k = 1 + (POP_SCALE - 1) * (w.pop / POP_SECONDS)
-  const c = Transform.getMutable(w.core)
-  c.position = v3(at.x, at.y, at.z)
-  const cd = CORE_D * size
-  c.scale = v3(cd, cd, cd)
-  const h = Transform.getMutable(w.halo)
-  h.position = v3(at.x, at.y, at.z)
-  const hd = HALO_D * size * k
-  h.scale = v3(hd, hd, hd)
+  const mp = look.path === 'base' ? null : look.path
+  if (mp) {
+    // The path's model in place of the core sphere.
+    if (w.showing !== mp) {
+      if (w.showing) {
+        dclPlatform.stopAnimation(w.models[w.showing] as unknown as EntityId)
+        hide(w.models[w.showing])
+      }
+      hide(w.core)
+      w.showing = mp
+      w.fireT = 0
+      playClip(w.models[mp], 'idle', 0)
+    }
+    const m = Transform.getMutable(w.models[mp])
+    m.position = v3(at.x, at.y, at.z)
+    const ms = size * WISP_MODELS[mp].scale
+    m.scale = v3(ms, ms, ms)
+    m.rotation = yaw(w.heading)
+  } else {
+    if (w.showing) {
+      dclPlatform.stopAnimation(w.models[w.showing] as unknown as EntityId)
+      hide(w.models[w.showing])
+      w.showing = null
+    }
+    const c = Transform.getMutable(w.core)
+    c.position = v3(at.x, at.y, at.z)
+    const cd = CORE_D * size
+    c.scale = v3(cd, cd, cd)
+  }
+  if (mp && WISP_MODELS[mp].haloAlpha <= 0) hide(w.halo)
+  else {
+    const h = Transform.getMutable(w.halo)
+    h.position = v3(at.x, at.y, at.z)
+    const hd = HALO_D * size * k * (mp ? WISP_MODELS[mp].halo : 1)
+    h.scale = v3(hd, hd, hd)
+  }
   // Power: orbiting sparks, one per tier, evenly spaced on a slightly tilted circle.
   const t = look.clock + w.t
   w.orbit.forEach((e, i) => {
@@ -247,10 +315,28 @@ export function updateCompanion(dt: number, fdt: number) {
     const bob = Math.sin(w.t * T.COMPANION_BOB.hz * Math.PI * 2) * T.COMPANION_BOB.amp
     const at = v3(w.pos.x, w.pos.y + bob, w.pos.z)
     if (w.pop > 0) w.pop = Math.max(0, w.pop - dt)
+    turn(w, at, dt)
     render(w, at)
+    if (w.fireT > 0) {
+      w.fireT = Math.max(0, w.fireT - dt)
+      if (w.fireT === 0 && w.showing) playClip(w.models[w.showing], 'idle')
+    }
     if (w.cd > 0) w.cd = Math.max(0, w.cd - fdt)
     tryFire(w, at)
   })
+}
+
+/** Face what it just shot at (for AIM_HOLD seconds), otherwise the way you face; eased. */
+function turn(w: Wisp, at: V3, dt: number) {
+  if (w.aimT > 0) w.aimT = Math.max(0, w.aimT - dt)
+  let want: number
+  if (w.aim && w.aimT > 0) want = yawTo(at, w.aim)
+  else {
+    const pt = Transform.getOrNull(engine.PlayerEntity)
+    const f = Vector3.rotate(v3(0, 0, 1), pt ? pt.rotation : Quaternion.Identity())
+    want = (Math.atan2(f.x, f.z) * 180) / Math.PI
+  }
+  w.heading = wrapDeg(w.heading + wrapDeg(want - w.heading) * (1 - Math.exp(-dt * TURN_RATE)))
 }
 
 function tryFire(w: Wisp, at: V3) {
@@ -277,4 +363,14 @@ function tryFire(w: Wisp, at: V3) {
   fireSunspark(at, target, norm(p.x - at.x, p.y - at.y, p.z - at.z), wispDmg() * w.dmgMul)
   w.cd = wispGap()
   w.pop = POP_SECONDS
+  aimAt(w, p)
+}
+
+/** It fired at `p`: turn towards it and play the fire clip (the model's, if a path has one). */
+function aimAt(w: Wisp, p: V3) {
+  w.aim = p
+  w.aimT = AIM_HOLD
+  if (!w.showing) return
+  playClip(w.models[w.showing], 'fire')
+  w.fireT = WISP_CLIPS.fire.seconds
 }
