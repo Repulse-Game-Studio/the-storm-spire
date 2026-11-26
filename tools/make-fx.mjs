@@ -279,6 +279,80 @@ const GEN = {
     }
     return fl
   },
+  stroke: (n) =>
+    // A crisp solid band across the width (constant down the height, so segments laid end to end join up), with a
+    // faintly darker rim for the cel look.
+    field(n, (u) => {
+      const a = Math.abs(u)
+      return [1 - smooth(0.62, 0.7, a), a > 0.52 ? 0.85 : 1]
+    }),
+  windlines: (n) => {
+    // Thin streaks, fat in the middle and pointed at both ends, leaning LEAN across their length. Drawn with
+    // wrap-around in both directions, so the texture tiles seamlessly when it scrolls up a cylinder.
+    const r = rng(700)
+    const I = new Float32Array(n * n), L = new Float32Array(n * n).fill(1)
+    // few, fat and leaning hard, so at 20 m they read as swirl rather than rain
+    const LEAN = 0.4
+    const streaks = Array.from({ length: 6 }, () => ({ x: r(), y: r(), len: 0.3 + 0.4 * r(), w: 0.012 + 0.018 * r(), a: 0.6 + 0.4 * r() }))
+    for (let py = 0; py < n; py++)
+      for (let px = 0; px < n; px++) {
+        const u = px / n, v = py / n
+        let best = 0
+        for (const s of streaks) {
+          // position along the streak (0..1) and distance across it, both wrapped
+          let t = (((v - s.y) % 1) + 1) % 1
+          if (t > s.len) continue
+          const f = t / s.len
+          let dx = u - (s.x + LEAN * t)
+          dx -= Math.round(dx)
+          const w = s.w * Math.sin(Math.PI * f) ** 0.6
+          const cover = 1 - smooth(w * 0.6, w, Math.abs(dx))
+          best = Math.max(best, cover * s.a * Math.min(1, f * 6, (1 - f) * 2))
+        }
+        I[py * n + px] = best
+      }
+    return { w: n, h: n, I, L }
+  },
+  grit: (n, tex) => {
+    // One angular rock chip (a jagged polygon with flat-shaded facets), drawn in four turns so the sheet playing
+    // reads as tumbling. Lit from the top left.
+    const r = rng(600)
+    const K = 6
+    const verts = Array.from({ length: K }, (_, i) => {
+      const a = ((i + (r() - 0.5) * 0.5) / K) * Math.PI * 2
+      const d = 0.4 + 0.5 * r()
+      return [Math.cos(a) * d, Math.sin(a) * d]
+    })
+    const shade = verts.map(() => r())
+    const nz = noise2(61)
+    return sheet(n, tex.sheet, (idx, cw) => {
+      const c = Math.cos((idx * Math.PI) / 2 + 0.3), s = Math.sin((idx * Math.PI) / 2 + 0.3)
+      const P = verts.map(([x, y]) => [x * c - y * s, x * s + y * c])
+      return finish(
+        field(cw, (u, v) => {
+          // inside the polygon: the sector the point is in, and whether it's inside that triangle's outer edge
+          const ang = Math.atan2(v, u)
+          for (let i = 0; i < K; i++) {
+            const [ax, ay] = P[i], [bx, by] = P[(i + 1) % K]
+            const ea = Math.atan2(ay, ax), eb = Math.atan2(by, bx)
+            const span = (((eb - ea) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI)
+            const off = (((ang - ea) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI)
+            if (off > span) continue
+            // signed distance to edge a-b (positive = inside, towards the centre)
+            const ex = bx - ax, ey = by - ay, len = Math.hypot(ex, ey)
+            const d = ((u - ax) * ey - (v - ay) * ex) / len
+            const inside = -d
+            const cover = smooth(-0.02, 0.02, inside)
+            const facing = clamp01(0.5 + 0.5 * (-(ax + bx) - (ay + by)) * 0.6)
+            const lit = 0.45 + 0.35 * facing + 0.15 * shade[(i + idx) % K] + 0.1 * (nz(u * 5, v * 5) - 0.5)
+            return [cover, clamp01(lit)]
+          }
+          return 0
+        }),
+        'alpha'
+      )
+    })
+  },
   beam: (n) => {
     // A soft band across the width (constant down the height) with a thin jagged core wandering along it.
     const r = rng(400)
@@ -417,7 +491,14 @@ for (const set of FX_SETS) {
     if (set === 'gen') {
       const out = GEN[name](tex.size, tex)
       img = out.data ? out : finish(out, tex.blend)
-    } else if (set === 'kenney') img = await buildKenney(name, tex)
+    } else if (set === 'kenney') {
+      // Kenney has nothing like these two: the set uses the generated ones.
+      if (KENNEY[name]) img = await buildKenney(name, tex)
+      else {
+        const out = GEN[name](tex.size, tex)
+        img = out.data ? out : finish(out, tex.blend)
+      }
+    }
     else throw new Error(`No builder for set ${set}`)
     if (img.w !== tex.size || img.h !== tex.size) img = resize(img, tex.size, tex.size)
     writePng(join(OUT, set, `${name}.png`), img)

@@ -4,7 +4,8 @@ import ReactEcs, { Button, Label, UiEntity } from '@dcl/sdk/react-ecs'
 import { Color4 } from '@dcl/sdk/math'
 import { climb } from '../climb'
 import { TIER_NAMES } from '@shared/spire/layout'
-import { padUnderPlayer } from '../level'
+import { anyVentOn, padUnderPlayer, setAllVents } from '../level'
+import { setWindStyle, toggleSleeveMaterial, WIND_STYLES, windState } from '../updraft'
 import {
   debugAttack,
   debugBossHit,
@@ -18,6 +19,7 @@ import {
   debugStage,
   debugXp,
   fightDebug,
+  toggleCalm,
   restart,
   skipTimer,
   startFight,
@@ -32,6 +34,7 @@ import { sfxState } from '../sfx'
 import { musicState } from '../music'
 import { eyeSeesPlayer } from '../stormkit'
 import { T, TalentId } from '@shared/spire/tuning'
+import { FX } from '@shared/spire/fx'
 import { DEBUG_HUD, fmt } from './theme'
 
 let showDebug = false
@@ -141,6 +144,14 @@ export function Debug() {
         />
       </UiEntity>
       <UiEntity uiTransform={{ flexDirection: 'row', flexWrap: 'wrap' }}>
+        <Btn value={run.calm ? 'Calm: ON' : 'Calm: off'} width={74} primary={run.calm} onClick={toggleCalm} />
+        <Btn value={anyVentOn() ? 'Vents: on' : 'Vents: off'} width={78} primary={anyVentOn()} onClick={() => setAllVents(!anyVentOn())} />
+        <Btn
+          value={`Wind: ${windState.style}`}
+          width={132}
+          onClick={() => setWindStyle(WIND_STYLES[(WIND_STYLES.indexOf(windState.style) + 1) % WIND_STYLES.length])}
+        />
+        <Btn value={`Sleeve: ${windState.material}`} width={96} onClick={toggleSleeveMaterial} />
         <Btn value={run.bossIdle ? 'AI: off' : 'AI: on'} width={58} primary={run.bossIdle} onClick={() => (run.bossIdle = !run.bossIdle)} />
         <Btn
           value={`From: ${run.aimSource}`}
@@ -148,6 +159,12 @@ export function Debug() {
           onClick={() => (run.aimSource = run.aimSource === 'camera' ? 'avatar' : 'camera')}
         />
       </UiEntity>
+      <Label
+        value={`Vent smoke: opacity ${FX.ventDust.alpha} · ${FX.ventDust.rate}/s · ${FX.ventDust.tex}`}
+        fontSize={12}
+        textAlign="middle-left"
+        uiTransform={{ height: 20 }}
+      />
       <Knob label={`Push x${tuning.push.toFixed(2)}`} dec={() => (tuning.push = Math.max(0.1, tuning.push / 1.5))} inc={() => (tuning.push *= 1.5)} />
       <Knob
         label={`Feet offset ${tuning.feet.toFixed(2)} ${tuning.feetManual ? '(manual)' : tuning.feetMeasured ? '(measured)' : '(guess)'}`}

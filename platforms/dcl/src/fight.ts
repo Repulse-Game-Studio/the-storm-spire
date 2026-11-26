@@ -7,6 +7,7 @@ import { Color4 } from '@dcl/sdk/math'
 import { movePlayerTo, triggerEmote } from '~system/RestrictedActions'
 import { aliveShards, clearShardlings, resetAdds, updateAdds } from './adds'
 import { Clip, cinemaActive, playCinematic, stopCinematic } from './cinema'
+import { resetGusts } from './gusts'
 import { advanceTo, armWashGrace, climb, climbHooks, nearestEntry, readyForAttacks, resetClimb, setTierImmediate, updateClimb } from './climb'
 import { resetCompanion, updateCompanion } from './companion'
 import { resetGuide, updateGuide } from './guide'
@@ -345,7 +346,7 @@ function updateScheduler(dt: number) {
   // Nothing starts until you reach the fight tier (or the arrival limit runs out); grace starts on arrival.
   if (!readyForAttacks()) return
   if (grace > 0) grace -= dt
-  if (run.overload > 0 || attackBusy() || run.bossIdle) return
+  if (run.overload > 0 || attackBusy() || run.bossIdle || run.calm) return
   nextIn -= dt
   if (nextIn > 0 || grace > 0) return
   if (!bag.length) bag = shuffle(phaseDef().bag)
@@ -462,7 +463,7 @@ function update(dt: number) {
 
   if (run.flow !== 'fight') return
 
-  run.timeLeft -= fdt
+  if (!run.calm) run.timeLeft -= fdt
   run.stats.elapsed += fdt
   if (run.timeLeft <= T.LAST_TICKS && run.timeLeft > 0 && Math.ceil(run.timeLeft) !== lastTick) {
     lastTick = Math.ceil(run.timeLeft)
@@ -574,6 +575,16 @@ export function debugKill() {
 /** Play a cinematic on its own (the game carries on underneath as it was). */
 export function debugCinematic(clip: Clip) {
   playCinematic(clip, () => undefined)
+}
+
+/** Debug: the effects preview. No attacks, gusts or damage and a frozen clock; the buttons still fire anything. */
+export function toggleCalm() {
+  run.calm = !run.calm
+  if (!run.calm) return
+  // Clear what's already in the air: the attack, its adds and any gust.
+  resetStorm()
+  clearShardlings()
+  resetGusts()
 }
 
 export function toggleGod() {

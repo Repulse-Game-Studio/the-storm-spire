@@ -26,7 +26,6 @@ const COLORS: Record<string, HexColor> = {
   stone: '#45526a',
   stoneDark: '#2b3342',
   trim: '#5a7399',
-  ventOff: '#334252',
 }
 const CLOUD_SPIN = 1.2 // deg/s, the same as the Decentraland build
 
@@ -54,14 +53,10 @@ export function buildLevel(p: Platform) {
       else slab(p, b, COLORS.stoneDark, { visible: false })
     }
   }
-  for (const v of VENTS) {
-    p.spawnPrimitive(
-      'cylinder',
-      { position: vec3(v.x, v.y + 0.05, v.z), scale: vec3(v.r * 2, 0.1, v.r * 2) },
-      { color: COLORS.ventOff },
-      { collider: false }
-    )
-  }
+  // The vent model is unit radius; same turn per vent as the Decentraland build (platforms/dcl/src/level.ts).
+  VENTS.forEach((v, i) => {
+    p.spawnModel(Assets.model('vent'), { position: vec3(v.x, v.y, v.z), rotation: yawQ((i * 47) % 360), scale: vec3(v.r, v.r, v.r) }, { collider: false })
+  })
 
   const { decor, clouds } = buildDecor(Layout)
   for (const d of decor) {

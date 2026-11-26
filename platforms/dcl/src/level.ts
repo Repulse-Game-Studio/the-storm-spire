@@ -5,11 +5,11 @@
 // shelter or the gate, the primitive underneath is an invisible collider, so cover and collisions are unchanged.
 // Box yaw convention (layout.ts): local +X = world (cos yaw, sin yaw). SDK Quaternion.fromEulerDegrees(0, a, 0)
 // maps local +X to (cos a, -sin a), so the SDK angle is -yaw (see `rot`).
-import { engine, EnvironmentFog, Entity, Physics, SkyboxTime, Transform } from '@dcl/sdk/ecs'
+import { engine, EnvironmentFog, Entity, GltfNodeModifiers, Physics, SkyboxTime, Transform } from '@dcl/sdk/ecs'
 import * as Layout from '@shared/spire/layout'
 import { buildDecor } from '@shared/spire/decor'
 import { padBoxes, shelterParts, SLAB } from '@shared/spire/arena'
-import { Quaternion } from '@dcl/sdk/math'
+import { Color3, Color4, Quaternion } from '@dcl/sdk/math'
 import { glassBurst, shardBurst } from './fx'
 import {
   BLOCKERS, CENTER, GATE, PADS, RIM_WALL_H, RUNE_SPOTS, SCENE_MIN_Z, SCENE_SIZE, SHELTERS, TIER_Y, VENTS
@@ -20,6 +20,7 @@ import * as R from '@shared/spire/rules'
 import type { TierCharge } from '@shared/spire/rules'
 import { alpha, HUE } from './palette'
 import { sfx } from './sfx'
+import { setWindTunnel, windTunnel } from './updraft'
 import { T } from '@shared/spire/tuning'
 
 // ---------------- Colours ----------------
@@ -34,9 +35,6 @@ const COLORS = {
   crackleB: rgb(0.45, 0.22, 0.08),
   chargedA: HUE.charged,
   chargedB: rgb(0.6, 0.08, 0.06),
-  ventOff: rgb(0.2, 0.26, 0.32),
-  ventOn: HUE.updraft,
-  air: alpha(HUE.updraft, 0.22),
   rune: HUE.you,
   runeCore: rgb(1, 1, 0.85),
   beacon: alpha(HUE.you, 0.3),
@@ -163,15 +161,17 @@ export function updateFeetCalibration(dt: number) {
 /** Set by companion.ts: you started riding a live updraft (Updraft Rider's free volley). */
 export const ventHooks = { ride: () => {} }
 
-type VentRt = { base: Entity; column: Entity; trigger: Entity; to: number; x: number; z: number; y: number; h: number; r: number; active: boolean; inside: boolean }
+type VentRt = { base: Entity; wind: number; trigger: Entity; to: number; x: number; z: number; y: number; h: number; r: number; active: boolean; inside: boolean }
 const vents: VentRt[] = []
 
 function setupVents() {
   for (const d of VENTS) {
     const h = TIER_Y[d.to] - d.y + 2
-    const base = cylinder(v3(d.x, d.y + 0.05, d.z), v3(d.r * 2, 0.1, d.r * 2), COLORS.ventOff)
-    const column = cylinder(v3(d.x, d.y + h / 2, d.z), v3(0, 0, 0), COLORS.air)
-    const vent = { base, column, trigger: base, to: d.to, x: d.x, z: d.z, y: d.y, h, r: d.r, active: false, inside: false } as VentRt
+    // The model (docs/concepts/props/vent/) is unit radius; updraft.ts draws what rises out of it while it's on.
+    const m = d.r * T.VENT_WIND.MODEL_SCALE
+    const base = model('vent', v3(d.x, d.y, d.z), v3(m, m, m), { rotation: Quaternion.fromEulerDegrees(0, (vents.length * 47) % 360, 0) })
+    const wind = windTunnel(d.x, d.y, d.z, h, d.r)
+    const vent = { base, wind, trigger: base, to: d.to, x: d.x, z: d.z, y: d.y, h, r: d.r, active: false, inside: false } as VentRt
     vent.trigger = zone(v3(d.x, d.y + h / 2, d.z), v3(d.r * 2, h, d.r * 2), {
       enter: (who) => {
         if (!isMe(who)) return
@@ -199,15 +199,30 @@ function pushVent(v: VentRt, kick: boolean) {
 function setVent(v: VentRt, on: boolean) {
   if (v.active === on) return
   v.active = on
-  if (on) {
-    paint(v.base, COLORS.ventOn, true)
-    sfx('vent')
-  } else paint(v.base, COLORS.ventOff)
-  Transform.getMutable(v.column).scale = on ? v3(v.r * 2, v.h, v.r * 2) : v3(0, 0, 0)
+  if (on) sfx('vent')
+  ventGlow(v.base, on)
+  setWindTunnel(v.wind, on)
   if (v.inside) {
     if (on) pushVent(v, true)
     else Physics.removeForceFromPlayer(v.trigger)
   }
+}
+
+/** The vent model's grate glows mint while it's on; off, it shows its baked dim teal (no modifier). */
+function ventGlow(e: Entity, on: boolean) {
+  if (!on) return GltfNodeModifiers.deleteFrom(e)
+  const c = HUE.updraft
+  GltfNodeModifiers.createOrReplace(e, {
+    modifiers: [{
+      path: 'vent/glow',
+      material: {
+        material: {
+          $case: 'pbr' as const,
+          pbr: { albedoColor: Color4.create(c.r, c.g, c.b, 1), emissiveColor: Color3.create(c.r, c.g, c.b), emissiveIntensity: T.VENT_WIND.GLOW_ON, metallic: 0, roughness: 0.4 }
+        }
+      }
+    }]
+  })
 }
 
 /** Vent positions and live state for the world guidance (guide.ts): same order as layout.VENTS. */
@@ -216,6 +231,12 @@ export function ventStates(): { tier: number; to: number; x: number; y: number; 
 }
 
 /** Every vent that lifts to `tier`. */
+/** Debug: every updraft on (or off) at once, in or out of the fight. */
+export function setAllVents(on: boolean) {
+  for (const v of vents) setVent(v, on)
+}
+export const anyVentOn = () => vents.some((v) => v.active)
+
 export function setVentsTo(tier: number, on: boolean) {
   for (const v of vents) if (v.to === tier) setVent(v, on)
 }

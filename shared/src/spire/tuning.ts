@@ -863,6 +863,77 @@ export const T = {
   ORB_GLOW_SIZE: 2.2, // × ORB_SIZE: the orb's glow sprite
   GUST_STREAK_RATE: [12, 55] as [number, number], // wind streaks per second while a gust warns / blows
   GUST_STREAK_FORCE: 40, // m/s² along the wind on each streak
+  // What rises out of a live updraft (platforms/dcl/src/updraft.ts): debris always, plus the wind sleeve and/or the
+  // painted strokes (the debug panel's Wind button cycles the presets). Sizes are × the vent's radius (1.5 m) unless
+  // they say m.
+  VENT_WIND: {
+    STYLE: 'sleeve' as 'sleeve' | 'sleeve+strokes' | 'strokes',
+    MODEL_SCALE: 1.2, // the vent model is drawn this much wider than the updraft's radius (looks only)
+    GLOW_ON: 4, // the grate's emissive strength while the vent is on
+    // debris: stones tumbling up the column, faster as they climb (plus the ventGrit / ventDust particles)
+    DEBRIS: {
+      ROCKS: 7, // rock models in flight at once
+      SECONDS: [1.3, 2] as [number, number], // one rock's trip up the column
+      SIZE: [0.2, 0.45] as [number, number], // m
+      SPIN: [90, 260] as [number, number], // tumble, deg/s
+      SPREAD: 0.7, // × radius: how far from the axis a rock starts
+      SWAY: 0.25 // m of side-to-side drift on the way up
+    },
+    // sleeve: the windlines texture scrolling up open tubes round the column, each tube FACES double-sided planes
+    // round and SECTIONS stacked up (so the ends can fade: the moving texture can't carry a fixed fade). Each plane
+    // carries its own slice of the texture coordinates, so the streaks run on unbroken across faces and sections,
+    // and Tween.setTextureMoveContinuous scrolls them. (Primitive cylinders drew their end caps as lines.)
+    SLEEVE: {
+      LAYERS: [
+        // radius at the foot / top (× radius), tiling round / up the whole column, scroll speed (tiles per second
+        // round / up), opacity
+        // (round tiling stays a whole number or the seam shows)
+        // one tube: a second, inner one turning the other way read as two separate spirals
+        { R: [1, 1.3], TILING: [2, 2.4], SPEED: [-0.22, 1.2], ALPHA: 0.7 }
+      ] as { R: [number, number]; TILING: [number, number]; SPEED: [number, number]; ALPHA: number }[],
+      FACES: 10, // planes round each tube
+      HEIGHT: 0.75, // × the column's height: it stops short of the top, so from above it doesn't pour out of the tier
+      // [share of the tube's height, opacity] foot to top: one long even body, short fades at the ends (equal
+      // sections with different opacities read as separate bands)
+      SECTIONS: [[0.06, 0.4], [0.74, 1], [0.1, 0.6], [0.1, 0.25]] as [number, number][],
+      // pbr: alpha-blended (the glow planes' material). cutout: unlit, the streaks cut out hard at CUTOUT alpha (no
+      // fades). unlit: unlit with alpha (the client drew it solid, 2026-11-26). The debug panel's Sleeve button cycles them.
+      MATERIAL: 'pbr' as 'pbr' | 'cutout' | 'unlit',
+      CUTOUT: 0.35,
+      GLOW: 1.2, // emissive strength in 'pbr'
+      FLIP: false // true scrolls the other way along the cylinder's V (if the client's cylinder UVs run top-down)
+    },
+    // strokes: hand-painted wind: white brush strokes that wrap round the column, draw on, curl at the head and whip
+    // away, some with a thin echo line above. One pool of strokes is shared by every live vent.
+    STROKES: {
+      BURST: 3, // strokes thrown up when a vent turns on (the sleeve presets); 'strokes' runs them all the time
+      PER_SECOND: 3, // new strokes per live vent
+      POOL: 24, // strokes alive at once, all vents together
+      CULL: 45, // m: vents farther than this from the camera start no new strokes
+      SEGMENTS: 10, // planes along a stroke
+      ECHO_SEGMENTS: 6, // planes along its echo line
+      ECHO_CHANCE: 0.6,
+      ECHO_LIFT: 0.3, // m the echo sits above the stroke
+      ECHO_WIDTH: 0.45, // × the stroke's width
+      LIFE: [1, 1.4] as [number, number], // s
+      RISE: [3, 4.5] as [number, number], // m/s
+      START: [0.4, 2.2] as [number, number], // m above the grate where a stroke starts
+      ARC: [140, 220] as [number, number], // degrees of the column a stroke wraps round
+      SPIN: [40, 90] as [number, number], // deg/s the whole stroke drifts round the column (either way)
+      RADIUS: [0.85, 1.2] as [number, number], // × radius
+      CLIMB: 1.8, // m a stroke climbs from tail to head
+      CURL_CHANCE: 0.6,
+      CURL: 0.25, // the last part of the stroke that curls
+      CURL_TURN: 120, // extra degrees it winds through the curl
+      CURL_TIGHTEN: 0.55, // how far the curl pulls in towards the axis
+      CURL_LIFT: 0.35, // m it lifts through the curl
+      WIDTH: 0.5, // m at its fattest
+      BACK: 0.3, // width on the far side of the column (a depth cue; thin, so it doesn't cross the front strokes)
+      ALPHA: 0.95,
+      GLOW: 1.6
+    }
+  },
+
   FADE_SECONDS: 0.9,
   END_SCREEN_DELAY: 1.8,
 

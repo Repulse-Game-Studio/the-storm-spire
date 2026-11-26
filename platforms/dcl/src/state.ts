@@ -84,6 +84,7 @@ export const run = {
   god: false,
   noCooldowns: false,
   bossIdle: false, // debug: the scheduler starts no attacks (fire them by hand)
+  calm: false, // debug: effects preview: no attacks, no gusts, no damage, the clock stands still
   wisp: true, // debug: the wisps fire (off = they only follow you; you deal no Sunspark damage)
   aimSource: T.AIM_FALLBACK as 'camera' | 'avatar',
 

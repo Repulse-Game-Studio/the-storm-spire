@@ -23,6 +23,7 @@
     "models": "node tools/make-models.mjs",
     "check:titan": "node tools/check-titan.mjs",
     "check:shardling": "node tools/check-shardling.mjs",
+    "preview:wind": "node tools/preview-wind.mjs",
     "audio": "node tools/make-audio.mjs",
     "sfx": "node tools/make-audio.mjs",
     "fx": "node tools/make-fx.mjs",

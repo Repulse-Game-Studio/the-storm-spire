@@ -39,12 +39,18 @@ export const FX_TEXTURES = {
   crackle: { size: 512, blend: 'add', sheet: { x: 2, y: 2, fps: 12 } }, // 4 small arc clusters: crackling energy
   // Textures for glow planes (platforms/dcl/src/glow.ts), not particles: stretched along their height (V).
   boltline: { size: 512, blend: 'add' }, // one lightning bolt, top to bottom: the bolts from the eye and the sky
-  beam: { size: 512, blend: 'add' } // a soft band with a crackling core, top to bottom: beams and the clap rings
+  beam: { size: 512, blend: 'add' }, // a soft band with a crackling core, top to bottom: beams and the clap rings
+  stroke: { size: 256, blend: 'alpha' }, // a crisp white brush band, top to bottom: the painted wind over an updraft
+  // Wraps both ways (for a scrolling texture): thin tapered wind streaks, leaning a little so they spiral when it
+  // scrolls up a cylinder. The updraft's wind sleeve.
+  windlines: { size: 512, blend: 'alpha' },
+  // Particles again: 4 views of one rock chip, turned, so the sheet playing reads as tumbling grit.
+  grit: { size: 256, blend: 'alpha', sheet: { x: 2, y: 2, fps: 10 } }
 } as const satisfies Record<string, { size: number; blend: FxBlend; sheet?: FxSheet }>
 export type FxTex = keyof typeof FX_TEXTURES
 
 /** Colour names. Each platform maps them onto its palette (Decentraland: platforms/dcl/src/palette.ts HUE). */
-export type FxHue = 'lightning' | 'sweep' | 'you' | 'clap' | 'tall' | 'orb' | 'shard' | 'heal' | 'white' | 'storm' | 'smoke'
+export type FxHue = 'lightning' | 'sweep' | 'you' | 'clap' | 'tall' | 'orb' | 'shard' | 'heal' | 'updraft' | 'white' | 'storm' | 'smoke'
 
 export type FxShape = { point: true } | { sphere: number } | { cone: { angle: number; radius: number } } | { box: [number, number, number] }
 
@@ -188,6 +194,17 @@ export const FX = {
   sweepSparks: {
     tex: 'spark', hue: 'sweep', hot: 0.5, rate: 45, life: 0.5, size: [0.2, 0.45], grow: [1, 0], speed: [0.3, 1.2],
     gravity: -0.2, shape: { box: [0.4, 0.4, 1] }, world: true, max: 25
+  },
+
+  // UPDRAFT (debris style, platforms/dcl/src/updraft.ts): grit chips tumbling up the column, faster as they climb,
+  // and a little stone dust. They play only while the vent is on (at most 4 at once).
+  ventGrit: {
+    tex: 'grit', hue: 'smoke', rate: 28, life: 1.1, size: [0.12, 0.26], grow: [1, 1], speed: [0.5, 1.5],
+    force: [0, 22, 0], shape: { box: [2.2, 0.3, 2.2] }, max: 31
+  },
+  ventDust: {
+    tex: 'smoke', hue: 'smoke', hot: 0.2, alpha: 0.38, rate: 7, life: 2, size: [1.2, 2.1], grow: [0.65, 1.75],
+    speed: [0.3, 0.8], force: [0, 6, 0], spin: 40, shape: { box: [2.2, 0.3, 2.2] }, max: 14
   },
 
   // GUST: wind streaks around you, pushed along the wind (the runtime sets the force from the gust's direction and
