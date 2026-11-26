@@ -49,6 +49,23 @@ test('forkPoints: perpendicular to velocity, one side or both', () => {
   for (const p of still) assert.ok(near(Math.hypot(p.x - 10, p.z - 10), 5))
 })
 
+test('clapRing: out to its widest, a rest, then back to where it started', () => {
+  const ring = (t: number) => S.clapRing(t, 0.3, 16.3, 8, 0.5, 8)
+  assert.deepEqual(ring(0), { r: 0.3, leg: 'out' })
+  assert.deepEqual(ring(1), { r: 8.3, leg: 'out' })
+  assert.deepEqual(ring(2.2), { r: 16.3, leg: 'hold' })
+  assert.deepEqual(ring(3.5), { r: 8.3, leg: 'back' })
+  assert.deepEqual(ring(4.6), { r: 0.3, leg: 'done' })
+  // Every ring crosses a point twice: once out, once back.
+  let prev = ring(0).r, crossings = 0
+  for (let t = 0.05; t < 5; t += 0.05) {
+    const r = ring(t).r
+    if ((prev - 10) * (r - 10) < 0) crossings++
+    prev = r
+  }
+  assert.equal(crossings, 2)
+})
+
 test('clapCentre: 3 m from the player towards the arena centre', () => {
   const c = S.clapCentre({ x: CENTER.x + 15, z: CENTER.z }, CENTER, 3)
   assert.ok(near(c.x, CENTER.x + 12) && near(c.z, CENTER.z))

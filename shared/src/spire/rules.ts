@@ -122,7 +122,8 @@ export function segmentBlocked(a: P, b: P, blockers: Blocker[]): boolean {
  */
 export function ringPass(prevR: number, r: number, cx: number, cz: number, feet: P, groundY: number, halfWidth: number, clearH: number): 'hit' | 'clear' | 'none' {
   const d = Math.hypot(feet.x - cx, feet.z - cz)
-  if (d < prevR - halfWidth || d > r + halfWidth) return 'none'
+  // Either way: an expanding ring (prevR < r) or one coming back (prevR > r).
+  if (d < Math.min(prevR, r) - halfWidth || d > Math.max(prevR, r) + halfWidth) return 'none'
   return feet.y - groundY < clearH ? 'hit' : 'clear'
 }
 

@@ -7,7 +7,7 @@
 //
 //  bolts    red discs fill under your path, red aim beam from the eye → step off the disc, or jump
 //  orb      a magenta homing orb from the eye                  → parry with F as it reaches you, or sidestep
-//  clap     a pillar of light, rings expand across the tier   → jump the cyan ring, double jump the violet one
+//  clap     a pillar of light, rings expand and come back    → jump the cyan ring twice, double jump the violet one twice
 //  sweep    an orange prism beam sweeps the tier, can reverse  → jump it, or be out of the eye's sight
 //  shards   blue Shardlings climb onto the tier                → keep moving; the wisp burns them
 //  skyfall  the sky goes white                                 → be out of the eye's sight

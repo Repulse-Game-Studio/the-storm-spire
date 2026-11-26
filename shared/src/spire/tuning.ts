@@ -72,9 +72,19 @@ export type TalentId =
   // risky: a big upside with a cost
   | 'glasswisp'
   | 'stormbound'
+  // the Beacon Lance: the second level-up offers the three forms (take one); each has its own card after that
+  | 'stormpiercer'
+  | 'overcharge'
+  | 'forklance'
+  | 'branching'
+  | 'quickdraw'
+  | 'rekindle'
+  // plain Lance upgrades (in the pool once a form is taken)
+  | 'lancefocus'
+  | 'lancehaste'
 
 /** What a card is, beyond a plain talent (the level-up card shows it as a small line over the name). */
-export type TalentTag = 'aspect' | 'path' | 'evolution' | 'risky'
+export type TalentTag = 'aspect' | 'form' | 'path' | 'evolution' | 'risky'
 
 /**
  * `wisp`: powers the wisp (every level-up offers at least one while any is still pickable).
@@ -92,7 +102,7 @@ export const T = {
   LAST_TICKS: 10, // a tick sound every second for the last 10 s
 
   // ---- The Sentinel ----
-  BOSS_HP: 5600, // with WISP_DAMAGE, the Lance and the phase thresholds: phase 1 ends ~1:00, a typical run kills it ~4:00 (shared/test/balance.test.ts). 5200 while the Lance was out
+  BOSS_HP: 5500, // with WISP_DAMAGE, the Lance and the phase thresholds: phase 1 ends ~1:00, a typical run kills it ~4:10 (shared/test/balance.test.ts). 5600 before level 3 became the Lance-form pick, 5200 while the Lance was out
   BOSS_FLASH_SECONDS: 0.09,
 
   // ---- Phases (by Sentinel HP). The phase index never goes back down. ----
@@ -102,7 +112,7 @@ export const T = {
       bag: [['bolts'], ['orb'], ['bolts'], ['clap'], ['bolts'], ['orb'], ['bolts', 'clap']],
       forks: 0, trailing: false, orbs: 1, claps: ['single'],
       shards: 0, shardHp: 0, shardSpeed: 0, sweepSpeed: 80, sweepBeams: 1, gustEvery: 0, chargeMul: 1,
-      blurb: 'Read the cast bar. Step off the red discs, sidestep the orb, jump the clap.'
+      blurb: 'Read the cast bar. Step off the red discs, sidestep the orb, jump the clap out and back.'
     },
     {
       name: 'Squall', hpFrom: 0.9, tier: 1, gap: 0.9,
@@ -198,6 +208,8 @@ export const T = {
   CLAP_WARN: 1.5,
   CLAP_SPEED: 8,
   CLAP_MAX_R: 33,
+  CLAP_HOLD: 0.35, // a ring rests this long at its widest …
+  CLAP_RETURN_SPEED: 8, // … then comes back to where it started: jump it again
   CLAP_START_R: 0.3, // a ring starts at this radius
   CLAP_HALF_WIDTH: 0.6,
   CLAP_CLEAR: 0.8, // feet this far above the surface = jumped it
@@ -398,7 +410,17 @@ export const T = {
     grounded: { name: 'Grounded', max: 1, desc: 'Charged stone no longer slows you and burns for half.', wisp: false },
     // Risky
     glasswisp: { name: 'Glass Wisp', max: 1, desc: '+60 % wisp damage, but -30 max HP.', wisp: true, tag: 'risky' },
-    stormbound: { name: 'Stormbound', max: 1, desc: 'Every move you dodge: +6 % wisp damage (up to 10). Every hit you take: lose 3.', wisp: true, tag: 'risky' }
+    stormbound: { name: 'Stormbound', max: 1, desc: 'Every move you dodge: +6 % wisp damage (up to 10). Every hit you take: lose 3.', wisp: true, tag: 'risky' },
+    // The Beacon Lance's form (the second level-up offers these three; you take one, and only its own card follows)
+    stormpiercer: { name: 'Stormpiercer', max: 1, desc: 'Lance: +60 % damage and a wider beam. Shardlings on the line take full damage.', wisp: false, tag: 'form' },
+    overcharge: { name: 'Overcharge', max: 2, desc: 'Stormpiercer: +30 % Lance damage, and the beam passes through cover.', wisp: false, tag: 'path', needs: { stormpiercer: 1 } },
+    forklance: { name: 'Fork Lance', max: 1, desc: 'The Lance forks: 2 more beams leap to Shardlings near you, else the eye, for 50 %.', wisp: false, tag: 'form' },
+    branching: { name: 'Branching', max: 2, desc: 'Fork Lance: +1 fork, and every fork deals +15 %.', wisp: false, tag: 'path', needs: { forklance: 1 } },
+    quickdraw: { name: 'Quickdraw', max: 1, desc: 'The Lance charges twice as fast and cools down 45 % faster, but deals 20 % less.', wisp: false, tag: 'form' },
+    rekindle: { name: 'Rekindle', max: 2, desc: 'Quickdraw: a Lance that hits the eye gets 25 % of its cooldown back.', wisp: false, tag: 'path', needs: { quickdraw: 1 } },
+    // Plain Lance upgrades
+    lancefocus: { name: 'Focused Beam', max: 3, desc: '+20 % Beacon Lance damage.', wisp: false },
+    lancehaste: { name: 'Swift Beacon', max: 2, desc: 'Beacon Lance: -15 % cooldown, and it charges 15 % faster.', wisp: false }
   } as Record<TalentId, TalentDef>,
   QUICKWICK_CD: 0.12,
   TALLOWSKIN_HP: 25,
@@ -449,6 +471,23 @@ export const T = {
   STORMBOUND_DMG: 0.06, // Stormbound: + wisp damage per stack …
   STORMBOUND_MAX: 10,
   STORMBOUND_LOSS: 3, // … stacks lost per hit taken
+  // The Beacon Lance's forms and upgrades (formulas: balance.ts lance*)
+  LANCE_SHARD_DMG: 0.6, // Shardlings on the beam take this fraction (Stormpiercer: all of it)
+  STORMPIERCER_DMG: 0.6, // Stormpiercer: + Lance damage …
+  STORMPIERCER_WIDTH: 1.5, // … × the beam's width (hit and glow)
+  OVERCHARGE_DMG: 0.3, // Overcharge: + Lance damage per rank (any rank: the beam ignores cover)
+  FORK_COUNT: 2, // Fork Lance: extra beams on release (+1 per Branching rank) …
+  FORK_DMG: 0.5, // … each dealing this fraction of the Lance (+ BRANCH_DMG per Branching rank) …
+  BRANCH_DMG: 0.15,
+  FORK_RANGE: 12, // … to a Shardling within this of you (nearest first), else the eye
+  QUICKDRAW_CHARGE: 2, // Quickdraw: charge speed ×
+  QUICKDRAW_CD: 0.45, // … − cooldown
+  QUICKDRAW_DMG: 0.2, // … − damage
+  REKINDLE_REFUND: 0.25, // Rekindle: cooldown given back per rank when the Lance hits the eye
+  FOCUS_DMG: 0.2, // Focused Beam: + Lance damage per rank
+  SWIFT_CD: 0.15, // Swift Beacon: − Lance cooldown per rank …
+  SWIFT_CHARGE: 0.15, // … + charge speed per rank
+  FORK_EYE_SHARE: 0.6, // balance model only: share of forks that reach the eye (the rest go to Shardlings)
 
   // ---- Movement (AvatarLocomotionSettings for the whole scene) ----
   LOCOMOTION: { jumpHeight: 1.8, runJumpHeight: 2.2, doubleJumpHeight: 2.0, glidingSpeed: 9, glidingFallingSpeed: 1.8 },

@@ -77,11 +77,11 @@ test('the glyph atlas has a cell for every ability and talent; pops all have tex
   assert.equal(new Set(cells).size, cells.length, 'no two ids share a cell')
   for (const [c, r] of Object.values(ICON_CELL)) assert.ok(c >= 0 && c < ATLAS.cols && r >= 0 && r < ATLAS.rows)
   for (const k of ['dodged', 'jumped', 'parry', 'stomp', 'sheltered'] as const) assert.ok(O.POP[k])
-  // UVs: bottom-left, top-left, top-right, bottom-right, inset inside the cell (the atlas is 1024 x 640).
+  // UVs: bottom-left, top-left, top-right, bottom-right, inset inside the cell (the atlas is 1024 x 768).
   const uv = cellUvs('wisp')!
   assert.deepEqual(
     uv.map((x, i) => Math.round(x * (i % 2 ? ATLAS.h : ATLAS.w))),
-    [2, 640 - 126, 2, 638, 126, 638, 126, 640 - 126]
+    [2, 768 - 126, 2, 766, 126, 766, 126, 768 - 126]
   )
   assert.equal(cellUvs('nope'), null)
 })

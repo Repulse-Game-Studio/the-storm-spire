@@ -112,6 +112,57 @@ export function waveSeconds(level: number, r: Ranks, P: WispParams, count: numbe
   return (count * shotsEach) / shotsPerSecond
 }
 
+// ---------------- The Beacon Lance (its form and upgrades; the game and the simulation use these) ----------------
+
+/** The tuning keys the Lance formulas read (a structural subset of T). */
+export type LanceParams = {
+  LANCE_SHARD_DMG: number
+  STORMPIERCER_DMG: number
+  STORMPIERCER_WIDTH: number
+  OVERCHARGE_DMG: number
+  FORK_COUNT: number
+  FORK_DMG: number
+  BRANCH_DMG: number
+  QUICKDRAW_CHARGE: number
+  QUICKDRAW_CD: number
+  QUICKDRAW_DMG: number
+  REKINDLE_REFUND: number
+  FOCUS_DMG: number
+  SWIFT_CD: number
+  SWIFT_CHARGE: number
+}
+
+/** The Lance's damage multiplier from its form and upgrades (the spell multiplier and crits come on top). */
+export const lanceDamageMul = (r: Ranks, P: LanceParams) =>
+  (1 + P.STORMPIERCER_DMG * Math.min(1, rk(r, 'stormpiercer')) + (rk(r, 'stormpiercer') > 0 ? P.OVERCHARGE_DMG * rk(r, 'overcharge') : 0) + P.FOCUS_DMG * rk(r, 'lancefocus')) *
+  (rk(r, 'quickdraw') > 0 ? 1 - P.QUICKDRAW_DMG : 1)
+/** The Lance's own cooldown multiplier (the generic one, levels and Quickflash, comes on top). */
+export const lanceCdMul = (r: Ranks, P: LanceParams) => (rk(r, 'quickdraw') > 0 ? 1 - P.QUICKDRAW_CD : 1) * Math.max(0, 1 - P.SWIFT_CD * rk(r, 'lancehaste'))
+/** How fast the Lance charges (× real time). */
+export const lanceChargeRate = (r: Ranks, P: LanceParams) => (rk(r, 'quickdraw') > 0 ? P.QUICKDRAW_CHARGE : 1) * (1 + P.SWIFT_CHARGE * rk(r, 'lancehaste'))
+/** Fork Lance: extra beams on release (0 without it), and the fraction of the Lance each deals. */
+export const lanceForks = (r: Ranks, P: LanceParams) => (rk(r, 'forklance') > 0 ? P.FORK_COUNT + rk(r, 'branching') : 0)
+export const forkDmg = (r: Ranks, P: LanceParams) => P.FORK_DMG + P.BRANCH_DMG * (rk(r, 'forklance') > 0 ? rk(r, 'branching') : 0)
+/** The fraction Shardlings on the beam take. */
+export const lanceShardMul = (r: Ranks, P: LanceParams) => (rk(r, 'stormpiercer') > 0 ? 1 : P.LANCE_SHARD_DMG)
+/** The beam's width multiplier (hit and glow). */
+export const lanceWidthMul = (r: Ranks, P: LanceParams) => (rk(r, 'stormpiercer') > 0 ? P.STORMPIERCER_WIDTH : 1)
+/** Overcharge: the beam passes through cover. */
+export const lancePiercesCover = (r: Ranks) => rk(r, 'stormpiercer') > 0 && rk(r, 'overcharge') > 0
+/** Rekindle: the fraction of the cooldown given back when the Lance hits the eye. */
+export const lanceRefund = (r: Ranks, P: LanceParams) => (rk(r, 'quickdraw') > 0 ? Math.min(0.9, P.REKINDLE_REFUND * rk(r, 'rekindle')) : 0)
+
+/**
+ * Expected Lance damage per second on the eye with a clear line, before the spell multiplier: one release at
+ * `charge` (0..1 of the charge range) every cooldown (`cd` = the base cooldown × the generic multiplier), forks
+ * reaching the eye `forkEyeShare` of the time, Rekindle shortening the next cooldown after every hit.
+ */
+export function lanceDps(r: Ranks, P: LanceParams & { LANCE_DAMAGE: [number, number] }, cd: number, charge: number, forkEyeShare: number): number {
+  const [lo, hi] = P.LANCE_DAMAGE
+  const hit = (lo + (hi - lo) * charge) * lanceDamageMul(r, P) * (1 + lanceForks(r, P) * forkDmg(r, P) * forkEyeShare)
+  return hit / (cd * lanceCdMul(r, P) * (1 - lanceRefund(r, P)))
+}
+
 // ---------------- Talent offer ----------------
 
 /**
@@ -143,21 +194,30 @@ const needsMet = (r: Ranks, defs: TalentRules, id: TalentId) => Object.entries(d
 /** The aspect taken ('' = none yet). */
 export const aspectOf = (r: Ranks, defs: TalentRules): TalentId | '' => ids(defs).find((id) => defs[id].tag === 'aspect' && rk(r, id) > 0) ?? ''
 
-/** Talents that may be offered now: not maxed, their needs met, and no aspect once one is taken (they exclude each other). */
+/** The Lance form taken ('' = none yet). */
+export const formOf = (r: Ranks, defs: TalentRules): TalentId | '' => ids(defs).find((id) => defs[id].tag === 'form' && rk(r, id) > 0) ?? ''
+
+/**
+ * Talents that may be offered now: not maxed, their needs met, no aspect once one is taken and no form once one is
+ * taken (each excludes the others of its kind).
+ */
 export function openTalents(r: Ranks, defs: TalentRules): TalentId[] {
-  const chosen = aspectOf(r, defs) !== ''
-  return ids(defs).filter((id) => rk(r, id) < defs[id].max && needsMet(r, defs, id) && !(chosen && defs[id].tag === 'aspect'))
+  const aspect = aspectOf(r, defs) !== ''
+  const form = formOf(r, defs) !== ''
+  return ids(defs).filter((id) => rk(r, id) < defs[id].max && needsMet(r, defs, id) && !(aspect && defs[id].tag === 'aspect') && !(form && defs[id].tag === 'form'))
 }
 
 /**
- * The level-up offer. Until an aspect is taken, it's the aspects (the wisp's path: the first level-up). After that, an
- * evolution whose needs are met is card 1 and the rest is offerTalents (a wisp talent first while one is open).
- * `rnd` returns [0, 1).
+ * The level-up offer. Until an aspect is taken, it's the aspects (the wisp's path: the first level-up). Then, until a
+ * form is taken, the Lance's forms (the second level-up). After that, an evolution whose needs are met is card 1 and
+ * the rest is offerTalents (a wisp talent first while one is open). `rnd` returns [0, 1).
  */
 export function talentOffer(r: Ranks, defs: TalentRules, rnd: () => number, n = 3): TalentId[] {
   const open = openTalents(r, defs)
   const aspects = open.filter((id) => defs[id].tag === 'aspect')
   if (aspects.length) return aspects.slice(0, n)
+  const forms = open.filter((id) => defs[id].tag === 'form')
+  if (forms.length) return forms.slice(0, n)
   const isWisp = (id: TalentId) => defs[id].wisp
   const evo = open.find((id) => defs[id].tag === 'evolution')
   if (!evo) return offerTalents(open, isWisp, rnd, n)
@@ -167,7 +227,7 @@ export function talentOffer(r: Ranks, defs: TalentRules, rnd: () => number, n = 
 // ---------------- Fight simulation (coarse; for the balance test) ----------------
 
 /** The tuning keys the simulation reads (a structural subset of T). */
-export type SimParams = WispParams & {
+export type SimParams = WispParams & LanceParams & {
   FIGHT_SECONDS: number
   BOSS_HP: number
   STORM_PHASES: StormPhase[]
@@ -191,6 +251,7 @@ export type SimParams = WispParams & {
   THUNDERSTEP_DMG: number
   SHARD_XP: number
   TALENTS: TalentRules
+  FORK_EYE_SHARE: number
 }
 
 /** How a simulated player plays (see test/balance.test.ts for the "typical run" numbers and why). */
@@ -325,9 +386,12 @@ export function simulateRun(P: SimParams, plan: RunPlan): SimResult {
     // The Lance on cooldown.
     lanceT -= dt
     if (lanceT <= 0) {
-      lanceT = P.ABILITIES.lance.cd * cdMul()
+      // One release; a Rekindle refund (the eye hit uptime of the time) shortens the next cooldown.
+      const refund = lanceRefund(ranks, P) * plan.uptime
+      lanceT = P.ABILITIES.lance.cd * cdMul() * lanceCdMul(ranks, P) * (1 - refund)
       const [lo, hi] = P.LANCE_DAMAGE
-      hitEye((lo + (hi - lo) * plan.lanceCharge) * dmgMul() * plan.uptime)
+      const forks = 1 + lanceForks(ranks, P) * forkDmg(ranks, P) * P.FORK_EYE_SHARE
+      hitEye((lo + (hi - lo) * plan.lanceCharge) * lanceDamageMul(ranks, P) * forks * dmgMul() * plan.uptime)
     }
     // Dodged moves (spread evenly) and parries.
     if (overload <= 0) gainXp((P.DODGE_XP * plan.dodgesPerMinute * dt) / 60)

@@ -3,7 +3,28 @@
 // derived from level + talents. The wisp's formulas live in balance.ts (shared with test/balance.test.ts).
 import { AvatarLocomotionSettings, engine, PointerLock } from '@dcl/sdk/ecs'
 import { rise } from './fx'
-import { aspectOf, critChanceOf, openTalents, sunfireBurn, sunfireStacks, talentOffer, volleyMul, wispCountOf, wispDamage, wispDps, wispInterval } from '@shared/spire/balance'
+import {
+  aspectOf,
+  critChanceOf,
+  forkDmg,
+  lanceCdMul,
+  lanceChargeRate,
+  lanceDamageMul,
+  lanceForks,
+  lancePiercesCover,
+  lanceRefund,
+  lanceShardMul,
+  lanceWidthMul,
+  openTalents,
+  sunfireBurn,
+  sunfireStacks,
+  talentOffer,
+  volleyMul,
+  wispCountOf,
+  wispDamage,
+  wispDps,
+  wispInterval
+} from '@shared/spire/balance'
 import { playerFeet, v3 } from './lib'
 import { flash, hud, maxLevel, run, say, screen, xpToNext } from './state'
 import { sfx } from './sfx'
@@ -39,7 +60,19 @@ export const burnPerStack = () => sunfireBurn(run.talents, T) * wispDmg()
 /** The aspect taken ('' = none yet: the next offer is the three aspects). */
 export const aspect = () => aspectOf(run.talents, T.TALENTS)
 
-export const cdTotal = (id: AbilityId) => T.ABILITIES[id].cd * cdMul()
+export const cdTotal = (id: AbilityId) => T.ABILITIES[id].cd * cdMul() * (id === 'lance' ? lanceCdMul(run.talents, T) : 1)
+
+// The Beacon Lance (its form and upgrades; formulas in balance.ts).
+export const lance = {
+  dmgMul: () => lanceDamageMul(run.talents, T),
+  chargeRate: () => lanceChargeRate(run.talents, T),
+  forks: () => lanceForks(run.talents, T),
+  forkDmg: () => forkDmg(run.talents, T),
+  shardMul: () => lanceShardMul(run.talents, T),
+  widthMul: () => lanceWidthMul(run.talents, T),
+  piercesCover: () => lancePiercesCover(run.talents),
+  refund: () => lanceRefund(run.talents, T)
+}
 
 // ---------------- Stormbound (risky): dodged moves feed the wisp, hits drain it ----------------
 
@@ -132,8 +165,9 @@ function openPicker() {
     run.talents.wispedge++
     return
   }
-  // The first offer is the three aspects (the wisp's path). After that an evolution that's ready is card 1, and at
-  // least one wisp talent is on every offer while any is still pickable (balance.talentOffer).
+  // The first offer is the three aspects (the wisp's path), the second the Lance's three forms. After that an
+  // evolution that's ready is card 1, and at least one wisp talent is on every offer while any is still pickable
+  // (balance.talentOffer).
   run.picks = talentOffer(run.talents, T.TALENTS, Math.random)
   run.pickHighlight = 0
   run.pickHold = -1

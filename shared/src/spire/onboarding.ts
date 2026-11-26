@@ -84,10 +84,10 @@ export function castLine(kind: CastKind, c: CastCtx): CastLine {
     return { name, key: 'F', todo: 'PARRY OR SIDESTEP' }
   }
   if (kind === 'clap') {
-    if (c.clap === 'tall') return { name: 'TALL THUNDERCLAP', todo: 'DOUBLE JUMP THE VIOLET RING' }
-    if (c.clap === 'double') return { name: 'DOUBLE THUNDERCLAP', todo: 'JUMP BOTH RINGS' }
-    if (c.clap === 'cascade') return { name: 'THUNDER CASCADE', todo: 'JUMP EVERY RING' }
-    return { name: 'THUNDERCLAP', todo: 'JUMP THE CYAN RING' }
+    if (c.clap === 'tall') return { name: 'TALL THUNDERCLAP', todo: 'DOUBLE JUMP VIOLET TWICE' }
+    if (c.clap === 'double') return { name: 'DOUBLE THUNDERCLAP', todo: 'JUMP BOTH RINGS TWICE' }
+    if (c.clap === 'cascade') return { name: 'THUNDER CASCADE', todo: 'JUMP EVERY RING TWICE' }
+    return { name: 'THUNDERCLAP', todo: 'JUMP THE CYAN RING TWICE' }
   }
   if (kind === 'sweep') return { name: c.twinSweep ? 'TWIN PRISM SWEEP' : 'PRISM SWEEP', todo: 'JUMP THE BEAM OR HIDE' }
   if (kind === 'shards') return { name: 'SHARDLINGS', todo: 'KEEP MOVING' }
@@ -140,6 +140,8 @@ export const TRAY = {
   title: 'LEVEL UP!',
   /** The first level-up: the three aspects. */
   aspectTitle: 'CHOOSE YOUR WISP!',
+  /** The second level-up: the Beacon Lance's three forms. */
+  formTitle: 'CHOOSE YOUR LANCE!',
   next: 'NEXT \u00b7 HOLD',
   take: 'TO TAKE',
   /** Under the keys: the fight waits for you, and the mouse works too (a stray click never takes a card). */
@@ -147,8 +149,8 @@ export const TRAY = {
   /** The rank line under a card's pips: a talent you don't have yet, or the rank this pick takes it to. */
   isNew: 'NEW!',
   rank: (n: number) => `RANK ${n}`,
-  /** The tag in a card's corner: the card's kind (aspect, path card, evolution, risky), else WISP or PLAYER. */
-  tag: { aspect: 'WISP PATH', path: 'PATH CARD', evolution: 'EVOLUTION', risky: 'RISKY' } as Record<string, string>,
+  /** The tag in a card's corner: the card's kind (aspect, Lance form, path card, evolution, risky), else WISP or PLAYER. */
+  tag: { aspect: 'WISP PATH', form: 'LANCE FORM', path: 'PATH CARD', evolution: 'EVOLUTION', risky: 'RISKY' } as Record<string, string>,
   wisp: 'WISP',
   player: 'PLAYER'
 }

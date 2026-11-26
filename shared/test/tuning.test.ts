@@ -4,7 +4,7 @@ import { T, type TalentId } from '../src/spire/tuning.ts'
 
 test('fight constants', () => {
   assert.equal(T.FIGHT_SECONDS, 300)
-  assert.equal(T.BOSS_HP, 5600)
+  assert.equal(T.BOSS_HP, 5500)
   assert.equal(T.PLAYER_HP, 100)
 })
 
@@ -87,17 +87,21 @@ test('wisp talents: the seven, the path, the evolutions and the risky ones, with
   assert.equal(T.WISP_INTERVAL, 1)
 })
 
-test('the path: three aspects (rank 1), each with one path card that needs it; evolutions need maxed talents', () => {
+test('the path: three aspects and three Lance forms (rank 1), each with one path card that needs it; evolutions need maxed talents', () => {
   const tagged = (tag: string) => (Object.keys(T.TALENTS) as TalentId[]).filter((id) => T.TALENTS[id].tag === tag)
   assert.deepEqual(tagged('aspect'), ['sunfire', 'prism', 'swarm'])
   for (const id of tagged('aspect')) assert.equal(T.TALENTS[id].max, 1)
+  assert.deepEqual(tagged('form'), ['stormpiercer', 'forklance', 'quickdraw'])
+  for (const id of tagged('form')) assert.equal(T.TALENTS[id].max, 1)
   const paths = tagged('path')
-  assert.equal(paths.length, 3)
+  assert.equal(paths.length, 6)
   for (const id of paths) {
     const needs = Object.keys(T.TALENTS[id].needs ?? {}) as TalentId[]
     assert.equal(needs.length, 1, id)
-    assert.equal(T.TALENTS[needs[0]].tag, 'aspect', id)
+    assert.ok(['aspect', 'form'].includes(T.TALENTS[needs[0]].tag ?? ''), id)
   }
+  // Each aspect and each form has exactly one path card.
+  for (const id of [...tagged('aspect'), ...tagged('form')]) assert.equal(paths.filter((p) => T.TALENTS[p].needs?.[id]).length, 1, id)
   for (const id of tagged('evolution')) {
     const needs = Object.entries(T.TALENTS[id].needs ?? {}) as [TalentId, number][]
     assert.equal(needs.length, 2, id)

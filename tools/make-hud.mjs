@@ -378,7 +378,16 @@ const GLYPHS = {
   glasswisp:
     `<defs><mask id="crack"><rect width="24" height="24" fill="#fff"/><path d="M13.5 4 10.5 10l3.5 2.5-3 7" fill="none" stroke="#000" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></mask></defs>` +
     F(FLAME, 'mask="url(#crack)"'),
-  stormbound: F('M7 15.5a4.3 4.3 0 0 1-.5-8.6A6 6 0 0 1 17.8 8.2a3.7 3.7 0 0 1-.3 7.3Z') + S('M8 19.5h8M10 22.5h4', 2.2)
+  stormbound: F('M7 15.5a4.3 4.3 0 0 1-.5-8.6A6 6 0 0 1 17.8 8.2a3.7 3.7 0 0 1-.3 7.3Z') + S('M8 19.5h8M10 22.5h4', 2.2),
+  // The Beacon Lance's forms, their cards and the plain Lance upgrades (all built on the lance glyph's head)
+  stormpiercer: S('M3 21 15.5 8.5', 3.6) + F('M22 2 20.6 10.6 17.9 7.9 16 9.8 14.2 8 16.1 6.1 13.4 3.4Z') + S('M4.5 13.5l3.5 1M10.5 19.5l-1-3.5', 2),
+  overcharge: S('M4 20 16 8', 2.6) + F('M20.5 3.5 21 9l-2.2-1.3L17 9.5l-1-1 1.8-1.8L16.5 4.5Z') + F('M8.6 1.5 4.6 7.6h3l-1.8 5 4.6-6.3H7.5L9.6 1.5Z'),
+  forklance: S('M2.5 21.5 10 14M10 14 21 14M10 14 17.5 3.5M10 14 18.5 21', 2.3) + [[21, 14], [17.5, 3.5], [18.5, 21]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="2.1" fill="#fff"/>`).join(''),
+  branching: S('M3 21 11 13M11 13l9-9M11 13h9M11 13v8.5M15.5 8.5h4.5M15.5 8.5V4', 2) + [[20, 4], [20, 13], [11, 21.5]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="2" fill="#fff"/>`).join(''),
+  quickdraw: S('M8 16 17.5 6.5', 2.6) + F('M21.5 2.5 22 8l-2.2-1.3L18 8.5l-1-1 1.8-1.8L17.5 3.5Z') + S('M1.5 14h5M2.5 18h5M1.5 22h7', 2.2),
+  rekindle: S('M19.5 13.5a7.5 7.5 0 1 1-2.2-6.8', 2.2) + F('m20.5 2.5.3 6.3-6.2-.8Z') + S('M8.5 15.5l6-6', 2.4),
+  lancefocus: `<circle cx="12" cy="12" r="6.5" fill="none" stroke="#fff" stroke-width="2"/>` + S('M12 1.5v4.5M12 18v4.5M1.5 12H6M18 12h4.5', 2.2) + `<circle cx="12" cy="12" r="2.3" fill="#fff"/>`,
+  lancehaste: S('M2.5 4.5l3.5 3.5-3.5 3.5M7.5 4.5 11 8l-3.5 3.5', 2.2) + S('M5 21 16.5 9.5', 2.6) + F('M20.5 5.5 21 11l-2.2-1.3L17 11.5l-1-1 1.8-1.8L16.5 6.5Z')
 }
 
 
