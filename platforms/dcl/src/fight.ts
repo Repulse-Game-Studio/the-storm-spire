@@ -49,7 +49,8 @@ import { sfx, stopAllSfx } from './sfx'
 import { attackBusy, attackNames, beginCast, debugCast, debugClap, debugGust, finalSkyfall, resetStorm, stormHooks, updateStorm } from './storm'
 import { openingBag } from '@shared/spire/stormrules'
 import { BANNERS } from '@shared/spire/onboarding'
-import { ClapPattern, GRADES, StormAttack, T } from '@shared/spire/tuning'
+import { scoreRows, scoreTotal } from '@shared/spire/score'
+import { ClapPattern, StormAttack, T } from '@shared/spire/tuning'
 
 const PHASES = T.STORM_PHASES
 
@@ -144,6 +145,7 @@ export function restart() {
     burnLeft: 0,
     iframes: 0,
     wardLeft: 0,
+    lanceCharge: -1,
     onCharged: false,
     stats: freshStats()
   })
@@ -258,7 +260,7 @@ function startOverload(toStage: number) {
   overloadFx(eyePos(), TIER_Y[climb.fightTier])
   spawnRunes(climb.fightTier, T.OVERLOAD_RUNES, T.OVERLOAD_SECONDS)
   banner(BANNERS.overload, BANNERS.overloadSub(T.OVERLOAD_DAMAGE_MUL), Color4.create(0.6, 0.95, 1, 1), 3)
-  warnFor('overload', 'OVERLOAD', 'Free hits! Stomp the glowing runes', T.OVERLOAD_SECONDS, 'gold')
+  warnFor('overload', 'OVERLOAD', 'Stomp the runes', T.OVERLOAD_SECONDS, 'gold')
   grantXp(T.OVERLOAD_XP, playerChest())
 }
 
@@ -277,7 +279,7 @@ function endOverload() {
 // ---------------- Damage to the Sentinel ----------------
 
 /** burn = Sunfire ticks, prism = Prism shards into the eye, chain = Chain Spark arcs into the eye. */
-export type DamageKind = 'wisp' | 'burn' | 'prism' | 'chain' | 'parry' | 'stomp' | 'debug'
+export type DamageKind = 'wisp' | 'lance' | 'burn' | 'prism' | 'chain' | 'parry' | 'stomp' | 'debug'
 /** Small follow-on hits: the HP bar chip only (no flash, no sound: they come with a wisp hit, or every tick). */
 const QUIET: DamageKind[] = ['burn', 'prism', 'chain']
 
@@ -294,7 +296,7 @@ export function damageBoss(amount: number, kind: DamageKind, at: V3, crit = fals
   grantXp(dealt * T.XP_PER_DAMAGE)
 
   const sentBack = kind === 'parry'
-  const big = crit || sentBack || kind === 'stomp'
+  const big = crit || sentBack || kind === 'stomp' || kind === 'lance'
   if (QUIET.includes(kind)) bossHitFeed(before, false)
   else {
     sentinelHitFx(big)
@@ -357,25 +359,16 @@ function washBack() {
   say(`Washed back to the ${TIER_NAMES[climb.fightTier]} (−${T.WASH_DAMAGE} HP)`, 2)
 }
 
-// ---------------- Grades ----------------
+// ---------------- Style score ----------------
 
-/** Score out of 100 → letter. */
-export function runScore(won: boolean) {
-  const s = run.stats
-  const dealtFrac = Math.min(1, s.damageDealt / T.BOSS_HP)
-  const base = won ? 55 + 20 * (run.timeLeft / T.FIGHT_SECONDS) : 40 * dealtFrac
-  const defence = 15 * Math.max(0, 1 - s.hitsTaken / 15)
-  // Skill: you don't aim the wisp, so it's parries and stomps, plus clean dodges at a quarter; 10 of those = the
-  // full 10 points.
-  const skill = 10 * Math.min(1, (s.parries + s.stomps + s.dodges * 0.25) / 10)
-  return Math.round(Math.min(100, base + defence + skill))
+/** The finished run's style score rows and total (shared/src/spire/score.ts). */
+export function runStyle(won: boolean) {
+  const rows = scoreRows(run.stats, won, run.timeLeft)
+  return { rows, total: scoreTotal(rows) }
 }
-export const gradeFor = (score: number) => (GRADES.find(([, min]) => score >= min) ?? GRADES[GRADES.length - 1])[0]
 
-const ORDER = ['S', 'A', 'B', 'C', 'D']
 function recordGrade(won: boolean) {
-  const g = gradeFor(runScore(won))
-  if (!run.bestGrade || ORDER.indexOf(g) < ORDER.indexOf(run.bestGrade)) run.bestGrade = g
+  run.bestScore = Math.max(run.bestScore, runStyle(won).total)
 }
 
 // ---------------- Pause (the talent tray) ----------------

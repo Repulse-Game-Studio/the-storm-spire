@@ -6,7 +6,7 @@ import { Color4 } from '@dcl/sdk/math'
 import { cellUvs } from '@shared/spire/uiatlas'
 import { FontName, fontSrc, ui } from './art'
 import metrics from './metrics.generated.json'
-import { SHADOW, SLABS, SLANT, Slab, SlabName, slabGeom } from './shapes'
+import { BRUSH, SHADOW, SLABS, STROKE, SLANT, Slab, SlabName, slabGeom } from './shapes'
 import { C, clamp01, hex } from './theme'
 
 type Kids = ReactEcs.JSX.Element | (ReactEcs.JSX.Element | null)[] | null
@@ -243,9 +243,9 @@ export function Img(props: {
   return <UiEntity uiTransform={t} uiBackground={bg} />
 }
 
-/** A one-colour glyph from the atlas (abilities, talents), tinted `color`. */
+/** An ink icon from the colour atlas (abilities, talents). `color` multiplies it: white is full colour, low alpha dims it. */
 export const Glyph = (props: { key?: string | number; id: string; size: number; color: Color4; abs?: Pos }) => (
-  <Img name="glyphs" w={props.size} h={props.size} uvs={cellUvs(props.id) ?? undefined} color={props.color} abs={props.abs} />
+  <Img name="glyphs_c" w={props.size} h={props.size} uvs={cellUvs(props.id) ?? undefined} color={props.color} abs={props.abs} />
 )
 
 /** A rank pip: a small diamond. */
@@ -277,3 +277,49 @@ export function CenterRow(props: { top?: number; bottom?: number; children?: Kid
 }
 
 export { FILL }
+
+/** The fill slab inside each brush-stroke bar (its slab's height minus both rims). */
+const BAR_FILL = { hp: 'fill22', xp: 'fill8', boss: 'fill24', cast: 'fill22' } as const
+
+/** A brush-stroke bar (BRUSH): the ink under layer, the skewed fill(s), then the rough ink edge over them, `w` px wide. */
+export function BrushBar(props: { bar: keyof typeof BAR_FILL; fills: { from?: number; to: number; color: Color4 }[]; w?: number }) {
+  const B = BRUSH[props.bar]
+  const slab = SLABS[B.slab]
+  // `w` stretches the bar (the art stretches with it); the default is the bar's own width.
+  const w = props.w ?? slabBoxW(B.slab, B.body)
+  const m = BRUSH.margin
+  const art = { w: w + m * 2 + BRUSH.shadow, h: slab.h + m * 2 + BRUSH.shadow }
+  const fill = BAR_FILL[props.bar]
+  return (
+    <UiEntity uiTransform={{ width: w, height: slab.h, flexShrink: 0 }}>
+      <Img name={`brush_${props.bar}`} w={art.w} h={art.h} abs={{ top: -m, left: -m }} fallback={C.violet} />
+      {props.fills.map((f, i) => (
+        <BarFill key={i} bar={B.slab} fill={fill} w={w} from={f.from} to={f.to} color={f.color} />
+      ))}
+      <Img name={`brush_${props.bar}_edge`} w={art.w} h={art.h} abs={{ top: -m, left: -m }} />
+    </UiEntity>
+  )
+}
+
+/**
+ * A brush stroke (STROKE art: white, tinted `tint`; its ink shadow stays dark) stretched to a `w` x `h` body, with
+ * children centred on it. Used for the phase under the clock and the cast / warning tip.
+ */
+export function StrokeBox(props: { key?: string | number; w: number; h: number; tint: Color4; abs?: Pos; opacity?: number; drop?: number; children?: Kids }) {
+  const kx = props.w / STROKE.w
+  const ky = props.h / STROKE.h
+  const art = { w: Math.round((STROKE.w + STROKE.pad * 2 + STROKE.shadow) * kx), h: Math.round((STROKE.h + STROKE.pad * 2 + STROKE.shadow) * ky) }
+  const t = props.abs
+    ? { positionType: 'absolute' as const, position: props.abs, width: props.w, height: props.h, opacity: props.opacity ?? 1 }
+    : { width: props.w, height: props.h, flexShrink: 0, opacity: props.opacity ?? 1 }
+  return (
+    <UiEntity uiTransform={t}>
+      <Img name="stroke" w={art.w} h={art.h} color={props.tint} abs={{ top: -Math.round(STROKE.pad * ky), left: -Math.round(STROKE.pad * kx) }} fallback={props.tint} />
+      {/* The stroke's painted band sits a little low (its top edge dips in, the ink shadow adds weight below): one
+          line of text drops by a tenth of the height to sit in its middle (`drop`; less for a taller, wrapped box). */}
+      <UiEntity uiTransform={{ positionType: 'absolute', position: { top: Math.round(props.h * (props.drop ?? 0.1)), left: 0 }, width: props.w, height: props.h, flexDirection: 'row', alignItems: 'center', justifyContent: 'center' }}>
+        {props.children ?? null}
+      </UiEntity>
+    </UiEntity>
+  )
+}

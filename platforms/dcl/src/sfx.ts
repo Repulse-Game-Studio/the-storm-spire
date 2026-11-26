@@ -21,6 +21,7 @@ const MIX: Record<SfxName, { volume: number; voices: number }> = {
   parry: { volume: 1, voices: 2 },
   charge: { volume: 0.3, voices: 1 }, // the boss's wind-ups (charge, hiss, brood) sit lower than the rest
   dash: { volume: 0.8, voices: 1 },
+  lance: { volume: 1, voices: 1 },
   warn: { volume: 0.7, voices: 2 },
   glob: { volume: 0.8, voices: 2 },
   sweep: { volume: 0.9, voices: 1 },

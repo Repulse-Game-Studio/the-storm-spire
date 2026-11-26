@@ -2,10 +2,11 @@
 // keep the tuning in the intended shape while numbers change. Run alone with: node --test test/balance.test.ts
 //
 // "Typical run" assumptions (RunPlan below):
-//  - the wisp has a clear line to the eye 70 % of fight time (cover, climbing, dodging);
+//  - the wisp (and the Lance) has a clear line to the eye 70 % of fight time (cover, climbing, dodging);
 //  - 25 % of the wisp's hits on the eye land on the exposed pupil (charge and Overload windows) and always crit;
 //  - 5 moves a minute dodged cleanly (DODGE_XP each; about 2 in 3 of the eye's moves) and 3 parries (1:10, 2:30,
 //    3:50; the ward is there from the start);
+//  - the Beacon Lance released at 75 % charge on cooldown from the start;
 //  - 2 rune stomps per Overload (3 Overloads → 6 stomps), and the Overload XP;
 //  - the player burns half of every Shardling wave (one wave per 35 s in phases with Shardlings), the wisp paying
 //    their HP out of its eye damage (Piercing Light refunds half of it);
@@ -43,6 +44,7 @@ const plan = (pick: B.RunPlan['pick'], seed: number): B.RunPlan => ({
   uptime: 0.7,
   weakShare: WEAK,
   parryAt: [70, 150, 230],
+  lanceCharge: 0.75,
   stompsPerOverload: 2,
   dodgesPerMinute: 8, // moves come every ~5 s; a typical player dodges about two in three
   shardKillShare: 0.5,
@@ -177,7 +179,7 @@ test('a run that never takes a wisp talent can NOT kill it before 5:00 (it lands
   assert.ok(bare.every((r) => r.killAt === null), 'a no-wisp-talent run killed the eye')
   assert.ok(bare.every((r) => r.picks.every((id) => !isWisp(id))))
   const dealt = avg(bare.map((r) => 1 - r.bossHp / T.BOSS_HP))
-  // 50 %, not 60 %: with no Lance or Dawnbreak, every non-wisp damage source is small (parries, stomps).
+  // 50 %, not 60 %: with no Dawnbreak, the non-wisp damage is the Lance, parries and stomps (about 60 % in the model).
   assert.ok(dealt >= 0.5 && dealt <= 0.8, `no-wisp-talent runs dealt ${(dealt * 100).toFixed(0)} %`)
 })
 

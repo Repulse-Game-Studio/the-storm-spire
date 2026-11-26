@@ -11,6 +11,7 @@ export function freshStats() {
     damageDealt: 0,
     wispShots: 0, // Sunspark bolts the wisps fired
     wispHits: 0, // … that hit something
+    lanceHits: 0, // Beacon Lances that reached the eye
     crits: 0,
     weakSpots: 0,
     parries: 0,
@@ -21,6 +22,7 @@ export function freshStats() {
     potions: 0, // potions drunk (one lies on each tier)
     burnDamage: 0, // Sunfire burn dealt
     rodStrikes: 0, // lightning strikes grounded by Lightning Rod
+    lances: 0,
     dashes: 0,
     sweepsJumped: 0,
     ringsJumped: 0,
@@ -34,7 +36,7 @@ export function freshStats() {
 export type Stats = ReturnType<typeof freshStats>
 
 export function freshCooldowns(): Record<AbilityId, number> {
-  return { ward: 0, dash: 0 }
+  return { ward: 0, dash: 0, lance: 0 }
 }
 
 export function freshTalents(): Record<TalentId, number> {
@@ -72,6 +74,7 @@ export const run = {
   burnLeft: 0, // … seconds until they burn out
   iframes: 0,
   wardLeft: 0,
+  lanceCharge: -1, // -1 = not charging, else seconds held
   onCharged: false, // standing on a charged tier (slowed; set by climb.ts)
   pendingPicks: 0,
   picks: [] as TalentId[], // the current offer (empty = tray closed). The fight is paused while it's open
@@ -86,7 +89,7 @@ export const run = {
   aimSource: T.AIM_FALLBACK as 'camera' | 'avatar',
 
   stats: freshStats(),
-  bestGrade: '',
+  bestScore: -1, // the best style score this session (-1: no run finished yet)
   bestWinLeft: -1,
   runs: 0
 }
@@ -174,7 +177,7 @@ export function freshHud() {
     vignette: Color4.create(1, 0.1, 0.05, 1),
     vignetteT: 0,
     vignetteLen: 1,
-    weakPop: 0, // the WEAK SPOT chip pops on every weak-spot hit
+    weakPop: 0, // the WEAK SPOT chip flashes white on every weak-spot hit
     levelPop: 0,
     slotFlash: {} as Partial<Record<AbilityId, number>>, // a key press flashes its slot (even on cooldown)
     trayT: 0 // seconds since the level-up cards opened (they rise in)

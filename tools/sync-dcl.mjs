@@ -26,7 +26,8 @@ const ART_JSON = join(REPO, 'platforms/dcl/src/hud/art.generated.json')
 
 function copyAssets() {
   rmSync(DEST, { recursive: true, force: true })
-  cpSync(SRC, DEST, { recursive: true, filter: (p) => !p.endsWith('.md') && !p.endsWith('.blend') })
+  // ui-src/ holds the full-size art make-hud draws the HUD textures from; the scene only needs ui/.
+  cpSync(SRC, DEST, { recursive: true, filter: (p) => !p.endsWith('.md') && !p.endsWith('.blend') && !p.includes(`${join(SRC, 'ui-src')}`) })
   console.log(`[sync-dcl] copied assets/ -> ${DEST}`)
   if (!SCENE) writeArtManifest()
 }

@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Storm Spire icons</title>
+<style>
+  @font-face { font-family: HudArchivo; src: url('/assets/fonts/Archivo-BlackItalic.ttf'); }
+  :root { --bg: #0c0a14; --panel: #15121f; --line: #2a2540; --ink: #e8e4f4; --mute: #8c86a3; --acc: #ffe14d; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.45 system-ui, sans-serif; }
+  header { position: sticky; top: 0; z-index: 2; display: flex; gap: 16px; align-items: center; flex-wrap: wrap; padding: 10px 16px; background: var(--bg); border-bottom: 1px solid var(--line); }
+  header h1 { font-size: 15px; margin: 0; }
+  header a { color: var(--acc); }
+  header label { color: var(--mute); display: flex; gap: 6px; align-items: center; }
+  main { padding: 16px; max-width: 1280px; margin: 0 auto; }
+  h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--mute); margin: 28px 0 10px; }
+  #sheet { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 8px; }
+  .cell { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px 6px 8px; text-align: center; cursor: pointer; color: inherit; text-decoration: none; }
+  .cell:hover { border-color: #4a4370; }
+  .cell small { display: block; color: var(--mute); font-size: 11px; margin-top: 4px; overflow-wrap: anywhere; }
+  .row { display: grid; grid-template-columns: 220px 1fr; gap: 20px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px; margin-bottom: 12px; scroll-margin-top: 70px; }
+  .row:target { border-color: var(--acc); }
+  .who h3 { margin: 10px 0 2px; font-size: 16px; }
+  .who .id { color: var(--mute); font: 12px ui-monospace, monospace; }
+  .who p { margin: 6px 0 0; color: var(--mute); }
+  .tag { display: inline-block; font-size: 11px; padding: 1px 7px; border-radius: 99px; border: 1px solid var(--line); color: var(--mute); margin-right: 4px; }
+  .uses { display: flex; gap: 18px; flex-wrap: wrap; align-items: flex-start; }
+  .use { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+  .use .stage { background: #2a1760; border-radius: 6px; padding: 14px; display: flex; gap: 12px; align-items: flex-end; min-height: 120px; }
+  .use .cap { font-size: 12px; color: var(--mute); text-align: center; max-width: 260px; }
+  .use .cap a { color: var(--acc); }
+  .ic { display: block; background-repeat: no-repeat; flex-shrink: 0; }
+  .slot { width: 86px; height: 86px; background: #170a38; border: 3px solid #9378ff; display: grid; place-items: center; position: relative; }
+  .slot .stripe { position: absolute; left: 0; right: 0; bottom: 0; height: 8px; background: #3b3166; }
+  .slot .stripe i { display: block; height: 100%; }
+  .badge { width: 91px; height: 91px; background: url('/assets/ui/badge.png') 0 0 / 100% 100%; display: grid; place-items: center; }
+  .card { width: 150px; height: 120px; border-style: solid; border-width: 16px; border-image: url('/assets/ui/card.png') 32 fill / 16px; display: flex; flex-direction: column; align-items: center; gap: 4px; padding-top: 2px; }
+  .card.on { border-image-source: url('/assets/ui/card_on.png'); }
+  .card b { font: 13px HudArchivo, sans-serif; color: var(--acc); text-transform: uppercase; white-space: nowrap; }
+  .card.on b { color: #07050f; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Storm Spire icons</h1>
+  <a href="/tools/hud-preview/">← HUD preview</a>
+  <span style="color:var(--mute)">Atlas: assets/ui/glyphs_c.png (8 × 4 cells of 128 px), sources in assets/ui-src/icons/</span>
+</header>
+<main>
+  <h2>All icons (click one to jump to where it is used)</h2>
+  <div id="sheet"></div>
+  <h2>Where each icon shows, at its in-game size</h2>
+  <div id="rows"></div>
+</main>
+<script src="icons.js"></script>
+</body>
+</html>

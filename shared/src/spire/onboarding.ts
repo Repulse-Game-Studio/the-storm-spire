@@ -16,7 +16,10 @@ export type Tone = 'gold' | 'cyan' | 'red' | 'orange' | 'white'
 export const LOBBY = {
   kicker: 'A BOSS FIGHT IN A THUNDERSTORM',
   title: ['THE STORM', 'SPIRE'],
-  tape: 'WALK THROUGH THE GATE \u00b7 5:00 ON THE CLOCK'
+  /** The goal, on the yellow stroke under the logo. */
+  goal: 'WALK THROUGH THE GATE',
+  /** The rule under it: YOU HAVE 5:00 (the time drawn yellow after it). */
+  rule: 'YOU HAVE'
 }
 
 // ---------------- The urgent status line ----------------
@@ -51,11 +54,11 @@ export type WarnKind = 'gust' | 'overload' | 'charging' | 'cast' | 'skyfall'
 /** The longer "how to answer" line shown the first time each warning appears in a run. `cast` and `skyfall` show in
  * the tracker during the first cast / the first Skyfall of a run (the cast bar itself names the answer). */
 export const FIRST_TIME: Record<WarnKind, string> = {
-  gust: 'FIRST TIME: the wind will shove you sideways. Move inward, away from the edge',
-  overload: 'FIRST TIME: the eye is stunned. Jump and land on the glowing runes to stomp them',
-  charging: 'FIRST TIME: this tier is about to burn. Ride a glowing updraft up after the eye',
-  cast: 'The cast bar names the attack and what to do',
-  skyfall: 'Lightning strikes every red circle. One lands under your feet: step out, stand between them'
+  gust: 'Wind shoves you sideways. Step inward',
+  overload: 'The eye is stunned. Stomp the glowing runes',
+  charging: 'This floor will burn. Ride an updraft up',
+  cast: 'Read the attack, then dodge',
+  skyfall: 'Step out of your red circle'
 }
 
 /** The warning's sub-line: the first-time line the first time `kind` shows this run, else the short one. */
@@ -105,15 +108,27 @@ export type PopKind = keyof typeof POP
 /** Boss block text. */
 export const BOSS = {
   name: 'STORMGLASS SENTINEL',
+  /** The state label under the boss bar. */
   staggered: 'STAGGERED',
-  weakSpot: 'WEAK SPOT',
+  /** The cast bar's seconds while the attack is live. */
+  now: 'NOW',
+  weakSpot: (mul: number) => `WEAK SPOT  x${mul}`,
   overload: (left: number, mul: number) => `OVERLOAD ${left.toFixed(1)} S  x${mul}`
+}
+/** The Beacon Lance charge meter in the middle of the screen: under the minimum (a release fizzles), charging, full. */
+export const LANCE = {
+  hold: 'HOLD 2',
+  charging: 'CHARGING',
+  full: 'RELEASE!'
 }
 /** Short labels: the wisp badge. */
 export const CHIPS = {
   wisp: (dps: string) => `WISP ${dps}/S`,
   wispOff: 'WISP OFF',
   god: 'GOD',
+  /** Under the XP bar. */
+  xp: (have: number, need: number) => `XP   ${have}  /  ${need}`,
+  xpMax: 'MAX LEVEL',
   /** Over the wisp badge: Sunfire stacks, stored Lightning Rod charges, Stormbound stacks ('' = none of them). */
   wispState: (s: { burn: number; rod: number; storm: number; stormOn: boolean }) =>
     [s.burn > 0 ? `BURN ${s.burn}` : '', s.rod > 0 ? `ROD x${s.rod}` : '', s.stormOn ? `STORM ${s.storm}` : ''].filter(Boolean).join(' \u00b7 ')
@@ -122,16 +137,20 @@ export const CHIPS = {
 // ---------------- Level-up cards ----------------
 
 export const TRAY = {
-  title: (n: number) => `Level ${n}!`,
+  title: 'LEVEL UP!',
   /** The first level-up: the three aspects. */
-  aspectTitle: 'Choose your wisp',
-  /** The small line over a card's name (plain talents have none). */
-  tag: { aspect: 'WISP PATH', path: 'PATH CARD', evolution: 'EVOLUTION', risky: 'RISKY' } as Record<string, string>,
-  more: (n: number) => `+${n}`,
+  aspectTitle: 'CHOOSE YOUR WISP!',
   next: 'NEXT \u00b7 HOLD',
   take: 'TO TAKE',
   /** Under the keys: the fight waits for you, and the mouse works too (a stray click never takes a card). */
-  paused: 'PAUSED \u00b7 OR CLICK A CARD TWICE'
+  paused: 'PAUSED \u00b7 OR CLICK A CARD TWICE',
+  /** The rank line under a card's pips: a talent you don't have yet, or the rank this pick takes it to. */
+  isNew: 'NEW!',
+  rank: (n: number) => `RANK ${n}`,
+  /** The tag in a card's corner: the card's kind (aspect, path card, evolution, risky), else WISP or PLAYER. */
+  tag: { aspect: 'WISP PATH', path: 'PATH CARD', evolution: 'EVOLUTION', risky: 'RISKY' } as Record<string, string>,
+  wisp: 'WISP',
+  player: 'PLAYER'
 }
 
 // ---------------- Phase change and other banners ----------------
@@ -158,23 +177,28 @@ export const CINEMA_SKIP = 'E  SKIP'
 export const END = {
   won: 'THE SENTINEL SHATTERS',
   lost: 'THE STORM BROKE YOU',
-  wonLine: (left: string, hp: number, max: number) => `Victory with ${left} left and ${hp}/${max} HP`,
   retry: 'RETRY',
   back: 'BACK TO START',
-  head: { score: 'Score', time: 'Time on the spire', phase: 'Phase reached', hp: 'Sentinel HP left', level: 'Level reached' },
-  rows: {
-    damage: 'Damage dealt',
-    wisp: 'Wisp hits',
-    crits: 'Crits / weak spots',
-    skill: 'Dodges / parries / stomps',
-    spells: 'Gale Dashes',
-    shards: 'Shardlings shattered',
-    jumps: 'Sweeps / rings jumped',
-    skyfalls: 'Skyfalls dodged / wash-backs',
-    hits: 'Hits / damage taken',
-    potions: 'Potions drunk',
-    best: 'Best win this session',
-    god: 'God mode'
+  /** The style score (shared/src/spire/score.ts): one line per row, the total, the rank and the boss bar. */
+  style: {
+    rows: {
+      dodges: 'Last-second dodges',
+      parries: 'Perfect parries',
+      weakSpots: 'Weak-spot hits',
+      lanceHits: 'Lance hits',
+      stomps: 'Rune stomps',
+      shardlings: 'Shardlings shattered',
+      damage: 'Damage dealt',
+      time: 'Time left',
+      hurt: 'Damage taken',
+      washBacks: 'Wash-backs'
+    },
+    total: 'TOTAL',
+    best: 'BEST THIS SESSION',
+    fell: 'YOU FELL HERE',
+    hpLeft: 'OF THE SENTINEL LEFT',
+    phase: (n: number, of: number) => `PHASE ${n} OF ${of}`,
+    wonLine: (left: string) => `CLEARED WITH ${left} ON THE CLOCK`
   },
   tips: {
     time: 'The storm breaks at 0:00. Your wisp is your damage: take wisp talents and keep it in sight of the eye.',

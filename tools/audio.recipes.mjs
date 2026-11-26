@@ -28,6 +28,7 @@ export const SFX = {
   ward: SYNTH,
   parry: SYNTH,
   dash: SYNTH,
+  lance: SYNTH,
   hurt: SYNTH,
   stomp: SYNTH,
   tonic: SYNTH,

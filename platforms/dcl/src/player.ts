@@ -1,6 +1,7 @@
-// The player's side of the fight (the Beacon-keeper): input (free keys only), aim (Dash), the two
-// abilities (Grounding Ward and Gale Dash, both from the start), the pooled Sunspark projectiles the wisps fire (fireSunspark, called only by companion.ts: you can't
-// shoot), damage taken (i-frames, ward block, Second Wind), healing and the rune stomp check.
+// The player's side of the fight (the Beacon-keeper): input (free keys only), aim (Lance and Dash), the three
+// abilities (Grounding Ward, Gale Dash and Beacon Lance, all from the start), the pooled Sunspark projectiles the wisps
+// fire (fireSunspark, called only by companion.ts: you can't shoot), damage taken (i-frames, ward block, Second Wind),
+// healing and the rune stomp check.
 // The Sentinel is hit as a sphere (EYE_RADIUS × eye.scale, just behind its chest core at eyePos); the core
 // (sentinelHit 'core') is the weak spot.
 //
@@ -8,7 +9,8 @@
 //   E    IA_PRIMARY   Talent tray: tap = next card, hold = take it. End screen: Retry
 //   F    IA_SECONDARY Grounding Ward (parry). End screen: Back to start
 //   1    IA_ACTION_3  Gale Dash
-// Healing: the potions on the tiers (potions.ts), drunk by walking over them. Keys 2-4 are unbound.
+//   2    IA_ACTION_4  Beacon Lance (hold to charge, release)
+// Healing: the potions on the tiers (potions.ts), drunk by walking over them. Keys 3 and 4 are unbound.
 import { engine, Entity, InputAction, inputSystem, Physics, PointerEventType, Transform } from '@dcl/sdk/ecs'
 import { Color4, Quaternion, Vector3 } from '@dcl/sdk/math'
 import { addHooks, aliveShards, damageShard, hittable, shardCenter, Shardling, shardlings } from './adds'
@@ -44,7 +46,8 @@ import { AbilityId, T } from '@shared/spire/tuning'
 const COL = {
   spark: rgb(1, 0.85, 0.3),
   ward: rgb(1, 0.82, 0.35, 0.28), // gold: yours (palette.ts)
-  slip: rgb(0.85, 1, 0.95, 0.35) // the Slipstream gale trail
+  slip: rgb(0.85, 1, 0.95, 0.35), // the Slipstream gale trail
+  lance: rgb(1, 0.6, 0.2) // the Beacon Lance: its charging orb and beam
 }
 
 /** Hooks into fight.ts (set at startup). */
@@ -90,6 +93,32 @@ export function getAim(): Aim {
   return { origin, dir }
 }
 
+const angleBetween = (a: V3, b: V3) => (Math.acos(clamp(a.x * b.x + a.y * b.y + a.z * b.z, -1, 1)) * 180) / Math.PI
+
+/**
+ * Point inside the eye closest to the aim ray (kept within 0.9 × its radius). Aim at the middle and the shot
+ * homes into the pupil (it always faces you: a weak-spot crit); aim at the rim and it lands on the glass.
+ */
+function bossAimPoint(aim: Aim): V3 {
+  const C = eyePos()
+  const R = T.EYE_RADIUS * eye.scale * 0.9
+  const s = Math.max(0, (C.x - aim.origin.x) * aim.dir.x + (C.y - aim.origin.y) * aim.dir.y + (C.z - aim.origin.z) * aim.dir.z)
+  const p = v3(aim.origin.x + aim.dir.x * s, aim.origin.y + aim.dir.y * s, aim.origin.z + aim.dir.z * s)
+  const d = dist3(p, C)
+  if (d <= R) return p
+  const k = R / d
+  return v3(C.x + (p.x - C.x) * k, C.y + (p.y - C.y) * k, C.z + (p.z - C.z) * k)
+}
+
+/** Beacon Lance aim assist: the eye, if it's within AIM_ASSIST_DEG of the crosshair (measured to its sphere's edge). */
+function lanceTarget(aim: Aim): V3 | null {
+  if (eye.dead) return null
+  const C = eyePos()
+  const to = norm(C.x - aim.origin.x, C.y - aim.origin.y, C.z - aim.origin.z)
+  const slack = (Math.atan2(T.EYE_RADIUS * eye.scale, dist3(C, aim.origin)) * 180) / Math.PI
+  return Math.max(0, angleBetween(aim.dir, to) - slack) < T.AIM_ASSIST_DEG ? bossAimPoint(aim) : null
+}
+
 // ---------------- Projectiles ----------------
 
 type Bolt = {
@@ -116,6 +145,9 @@ const bolts: Bolt[] = []
 const BOLT_POOL = 40 // Swarm (up to 5 motes) + Forkspark (2) from up to 3 wisps, plus the Updraft Rider volley
 
 let wardFx: Entity
+let lanceOrb: Entity // the charge glowing in front of you
+let lanceBeam: Entity // the beam, a glow ribbon (glow.ts) …
+const beam = { from: v3(0, 0, 0), to: v3(0, 0, 0), w: 0, t: 0 } // … where it runs, and the seconds it has left
 
 // Slipstream: the gale trail a dash leaves (points sampled while it runs; wisp bolts that pass close are boosted).
 const slip = { pts: [] as V3[], fx: [] as Entity[], left: 0, sampling: 0, sampleT: 0 }
@@ -147,6 +179,8 @@ export function setupPlayer() {
     })
   }
   wardFx = sphere(v3(0, -20, 0), v3(0, 0, 0), COL.ward, { glow: true, intensity: 1 })
+  lanceOrb = glowPlane('glow', COL.lance, { glow: 4, billboard: 'all' })
+  lanceBeam = glowPlane('beam', COL.lance, { glow: 4 })
   for (let i = 0; i < T.SLIP_POINTS; i++) slip.fx.push(sphere(v3(0, -20, 0), v3(0, 0, 0), COL.slip, { glow: true, intensity: 1.5 }))
   stormHooks.ground = groundStrike
 
@@ -159,6 +193,9 @@ export function setupPlayer() {
 export function resetPlayer() {
   for (const b of bolts) hideBolt(b)
   hide(wardFx)
+  hide(lanceOrb)
+  hide(lanceBeam)
+  beam.t = 0
   air.peak = 0
   air.grounded = true
   slip.pts = []
@@ -546,6 +583,92 @@ function onParry() {
   grantXp(T.PARRY_XP, playerChest())
 }
 
+function startLance() {
+  run.lanceCharge = 0
+  sfx('charge')
+}
+
+function cancelLance() {
+  run.lanceCharge = -1
+  hide(lanceOrb)
+}
+
+/** Release the Lance: a straight beam that pierces Shardlings and stops at cover, the eye or a pad's slab. */
+function releaseLance() {
+  const held = run.lanceCharge
+  cancelLance()
+  if (held < T.LANCE_MIN_CHARGE) {
+    say(`Beacon Lance fizzled: hold ${T.ABILITIES.lance.key} a little longer.`)
+    return
+  }
+  const k = clamp((held - T.LANCE_MIN_CHARGE) / (T.LANCE_MAX_CHARGE - T.LANCE_MIN_CHARGE), 0, 1)
+  const dmg = (T.LANCE_DAMAGE[0] + (T.LANCE_DAMAGE[1] - T.LANCE_DAMAGE[0]) * k) * dmgMul()
+  const aim = getAim()
+  const target = lanceTarget(aim)
+  let dir = aim.dir
+  if (target) dir = norm(target.x - aim.origin.x, target.y - aim.origin.y, target.z - aim.origin.z)
+  // March along the ray: pierce Shardlings, stop at a shelter, the eye, or inside a pad's slab.
+  let end = v3(aim.origin.x + dir.x * T.LANCE_RANGE, aim.origin.y + dir.y * T.LANCE_RANGE, aim.origin.z + dir.z * T.LANCE_RANGE)
+  const hitShards = new Set<Shardling>()
+  let prev = v3(aim.origin.x, aim.origin.y, aim.origin.z)
+  for (let s = 0; s <= T.LANCE_RANGE; s += 0.5) {
+    const p = v3(aim.origin.x + dir.x * s, aim.origin.y + dir.y * s, aim.origin.z + dir.z * s)
+    if (segmentBlocked(prev, p, BLOCKERS)) {
+      end = p
+      break
+    }
+    for (const w of aliveShards()) if (hittable(w) && !hitShards.has(w) && dist3(p, shardCenter(w)) <= T.LANCE_WIDTH) hitShards.add(w)
+    const hit = sentinelHit(prev, p)
+    prev = p
+    if (hit !== 'none') {
+      end = p
+      const weak = hit === 'core'
+      const crit = weak || rollCrit()
+      if (crit) run.stats.crits++
+      if (weak) run.stats.weakSpots++
+      run.stats.lanceHits++
+      playerHooks.damageBoss(dmg * (crit ? T.CRIT_MUL : 1), 'lance', p, crit, weak)
+      break
+    }
+    if (solidAt(p)) {
+      end = p
+      break
+    }
+  }
+  for (const w of hitShards) {
+    const crit = rollCrit()
+    damageShard(w, dmg * 0.6 * (crit ? T.CRIT_MUL : 1), crit)
+  }
+  const [w0, w1] = T.LANCE_BEAM_WIDTH
+  Object.assign(beam, { from: aim.origin, to: end, w: w0 + (w1 - w0) * k, t: T.LANCE_BEAM_SECONDS })
+  tint(lanceBeam, COL.lance, 1, 4)
+  ribbon(lanceBeam, beam.from, beam.to, beam.w)
+  emberBurst(end, 8, 2.5)
+  sfx('lance')
+  run.stats.lances++
+  spend('lance')
+}
+
+/** The beam fades out (and keeps facing the camera); the charge orb sits in front of you, growing and pulsing. */
+function updateLanceFx(dt: number) {
+  if (beam.t > 0) {
+    beam.t = Math.max(0, beam.t - dt)
+    const f = beam.t / T.LANCE_BEAM_SECONDS
+    if (f <= 0) hide(lanceBeam)
+    else {
+      ribbon(lanceBeam, beam.from, beam.to, beam.w * (0.4 + 0.6 * f))
+      tint(lanceBeam, COL.lance, f, 4 * f)
+    }
+  }
+  if (run.lanceCharge < 0) return
+  const k = Math.min(1, run.lanceCharge / T.LANCE_MAX_CHARGE)
+  const aim = getAim()
+  const s = (0.4 + 1.1 * k) * (k >= 1 ? 1 + 0.15 * Math.sin(run.lanceCharge * 30) : 1)
+  const t = Transform.getMutable(lanceOrb)
+  t.position = v3(aim.origin.x + aim.dir.x * 0.4, aim.origin.y + aim.dir.y * 0.4, aim.origin.z + aim.dir.z * 0.4)
+  t.scale = v3(s, s, s)
+}
+
 function castDash() {
   const aim = getAim()
   const h = Math.hypot(aim.dir.x, aim.dir.z) || 1
@@ -733,10 +856,15 @@ export function updatePlayer(dt: number, fdt: number) {
   updateBolts(fdt)
   updateBurn(fdt)
   updateDashTrail(fdt)
+  updateLanceFx(dt)
   updateStomp()
 
-  // You can't shoot: Sunspark is the wisps' (companion.ts). Every ability needs a running fight.
-  if (!playerHooks.canAct()) return
+  // You can't shoot: Sunspark is the wisps' (companion.ts). Every ability needs a running fight (a Lance held when
+  // the fight stops or the talent tray opens is dropped, with no cooldown spent).
+  if (!playerHooks.canAct()) {
+    if (run.lanceCharge >= 0) cancelLance()
+    return
+  }
   // Every key press flashes its slot, even on cooldown, so each press is answered.
   for (const [a, id] of KEYS) if (pressed(a)) hud.slotFlash[id] = 0.1
   if (inputSystem.isTriggered(InputAction.IA_SECONDARY, PointerEventType.PET_DOWN)) {
@@ -747,11 +875,22 @@ export function updatePlayer(dt: number, fdt: number) {
     if (ready('dash')) castDash()
     else cooling('dash')
   }
+  // Beacon Lance: hold 2, release to fire.
+  if (inputSystem.isTriggered(InputAction.IA_ACTION_4, PointerEventType.PET_DOWN)) {
+    if (ready('lance') && run.lanceCharge < 0) startLance()
+    else if (run.lanceCharge < 0) cooling('lance')
+  }
+  if (run.lanceCharge >= 0) {
+    run.lanceCharge += fdt
+    const released = inputSystem.isTriggered(InputAction.IA_ACTION_4, PointerEventType.PET_UP) || !inputSystem.isPressed(InputAction.IA_ACTION_4)
+    if (released || run.lanceCharge >= T.LANCE_AUTO_RELEASE) releaseLance()
+  }
 }
 
 const KEYS: [InputAction, AbilityId][] = [
   [InputAction.IA_SECONDARY, 'ward'],
-  [InputAction.IA_ACTION_3, 'dash']
+  [InputAction.IA_ACTION_3, 'dash'],
+  [InputAction.IA_ACTION_4, 'lance']
 ]
 
 function cooling(id: AbilityId) {
