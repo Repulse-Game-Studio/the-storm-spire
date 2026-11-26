@@ -540,7 +540,6 @@ export const T = {
   TALENT_LINE_SECONDS: 2.5, // the line naming a talent you took
   POTION_LINE_SECONDS: 2, // the line for a potion drunk (or left: full HP)
   POP_SECONDS: 0.8, // the skill pop over the avatar (DODGED, PARRY…)
-  CHIP_SECONDS: 1.1, // the red "just lost" part of an HP bar shows this long: it holds, then drains over HUD.chipDrain
   VIGNETTE_SECONDS: 0.4, // the edge vignette after a hit, heal or level-up
 
   // ---- HUD look (platforms/dcl/src/hud/, after the approved mock) ----
@@ -561,7 +560,11 @@ export const T = {
     wispRing: 0.5, // the wisp badge's ring grows and fades this long after each shot
     lowHp: 0.3, // below this HP fraction the HP bar turns magenta and pulses
     castTips: 2, // each attack's how-to line shows in the middle for its first this many casts, then never again
-    chipDrain: 0.7 // the red "just lost" part drains away over the last this many seconds of CHIP_SECONDS
+    // The red "just lost" part of an HP bar (onboarding.ts trailHit/trailStep): after a hit on a quiet bar it
+    // holds `hold` s, then slides down to the real HP at `ease` of the gap per second, never slower than `rate` of
+    // the bar per second. Hits while it shows don't restart it (the wisp hits all the time). Under steady damage the
+    // strip settles at (damage per second) / ease wide.
+    trail: { hold: 0.35, rate: 0.01, ease: 2 }
   },
 
   // ---- Player height ----
