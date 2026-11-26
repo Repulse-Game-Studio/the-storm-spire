@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 // Prepares platforms/dcl before every start/build/deploy (wired as npm pre-scripts):
+//   0. Fetches the Creator Hub Fantasy assets into assets/ if any is missing (tools/fetch-fantasy.mjs; not in git).
 //   1. Copies the shared assets/ folder to platforms/dcl/assets/shared/
 //      (Decentraland can only load files inside the scene folder; the copy is git-ignored).
 //   2. Writes title, parcels, base, spawn point and worldConfiguration from
@@ -14,6 +15,7 @@
 // the assets into <dir>/assets/shared/, borrows platforms/dcl's SDK (a real <dir>/node_modules folder holding links
 // to ../dcl's @dcl and .bin: sdk-commands reinstalls over a node_modules that is itself a link), and leaves that
 // scene's own scene.json alone.
+import { spawnSync } from 'node:child_process'
 import { cpSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, watch, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -90,7 +92,26 @@ function writeSceneJson() {
   }
 }
 
+/**
+ * The Creator Hub Fantasy models and ground texture are not in the repo (see LICENSE): tools/fetch-fantasy.mjs
+ * downloads them from Decentraland's content server into assets/models/fantasy and assets/textures/fantasy. Fetch
+ * them now if any is missing (a fresh clone), so the scene never ships without them.
+ */
+async function ensureFantasy() {
+  const { FANTASY, FANTASY_FLOORS } = await import('../shared/src/spire/fantasy.ts')
+  const need = [
+    ...Object.keys(FANTASY).map((s) => join(SRC, 'models/fantasy', `${s}.glb`)),
+    join(SRC, 'models/fantasy/FanstasyPack_TX.png'),
+    ...Object.keys(FANTASY_FLOORS).map((k) => join(SRC, 'textures/fantasy', `${k}.jpg`))
+  ]
+  if (need.every(existsSync)) return
+  console.log('[sync-dcl] fetching the Creator Hub Fantasy assets (npm run fantasy)')
+  const r = spawnSync(process.execPath, [join(REPO, 'tools/fetch-fantasy.mjs')], { stdio: 'inherit' })
+  if (r.status !== 0 || !need.every(existsSync)) throw new Error('[sync-dcl] could not fetch the Creator Hub Fantasy assets: run `npm run fantasy` (needs the network and platforms/dcl/node_modules)')
+}
+
 if (!existsSync(SRC)) throw new Error(`Missing ${SRC}`)
+await ensureFantasy()
 copyAssets()
 if (SCENE) {
   const nm = join(SCENE, 'node_modules')

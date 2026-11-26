@@ -263,11 +263,10 @@ export const T = {
   TELEGRAPH_MIN: 0.8, // no telegraph is ever shorter than this, whatever chargeMul says
 
   // ---- The eye (the Sentinel): always over the arena centre, it only moves up and down ----
-  EYE_RADIUS: 2,
-  EYE_CORE_RADIUS: 0.7,
-  EYE_ABOVE: 9.5, // hovers this far above the fight tier's surface (Crown 40 + 9.5 = 49.5 m, under the 81 m ceiling)
-  EYE_RISE_SECONDS: 2.5, // rise to the next tier when a new phase starts (after an Overload)
-  OVERLOAD_HOVER: 4.75, // during an Overload the eye sinks to tier y + this (closer for the wisp and the Lance)
+  // Its size and hover heights per tier are in look.ts (titanScale, titanHover, titanSunk): it grows as it climbs.
+  EYE_RADIUS: 2, // the body hit sphere at the reference scale (look.ts TITAN.scale); it grows with the Titan
+  EYE_CORE_RADIUS: 0.7, // the weak-spot zone at the reference scale; grows with the Titan
+  EYE_RISE_SECONDS: 2.5, // rise (and grow) to the next tier when a new phase starts (after an Overload)
 
   // ---- Phase break: Overload ----
   OVERLOAD_SECONDS: 6.5, // stalled, dim, no attacks; only stomps hurt it, at OVERLOAD_DAMAGE_MUL (wisp, Lance, parries: immune)
@@ -512,6 +511,13 @@ export const T = {
   COMPANION_BOB: { amp: 0.12, hz: 0.6 }, // gentle up-down bob (m, cycles per second)
   COMPANION_SNAP: 8, // further than this from where it wants to be (a teleport) it jumps there
   COMPANION_ADD_RANGE: 10, // a Shardling within this of you (horizontal) is shot before the eye
+
+  // ---- Practice crystals at the foot of the trail (layout.ts PRACTICE_CRYSTALS; lobby only) ----
+  PRACTICE_RANGE: 11, // the wisp shoots a crystal within this of you (horizontal), in the lobby
+  PRACTICE_HITS: 3, // sparks to shatter one
+  PRACTICE_XP: 10, // XP per crystal (3 of them stay under the 60 of level 2: no level-up before the gate)
+  PRACTICE_HIT_RADIUS: 0.8, // a spark this close to a crystal's centre hits it
+  PRACTICE_SIZE: 1.5, // the crystal's height (m)
 
   // ---- Talents (one pick of 3 on every level-up) ----
   TALENTS: {

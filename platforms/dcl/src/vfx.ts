@@ -30,6 +30,9 @@ import { decal, emitter, fire, FX_HUE, playDecal, setBox, setForce, setHue, setP
 const SET = FX_GAME_SET
 const PARK = v3(0, -20, 0)
 const s = TITAN.scale
+/** The emitters on the core with an offset (model metres at TITAN.scale), moved as the Titan grows. */
+const onCore: { e: Entity; y: number }[] = []
+let lastGrow = 1
 
 type Pool<X> = { list: X[]; next: number }
 const pool = <X>(n: number, make: () => X): Pool<X> => ({ list: Array.from({ length: n }, make), next: 0 })
@@ -64,7 +67,11 @@ export function setupVfx() {
   // Everything on the core rides one anchor that sentinel.ts moves (followCore); the model's scale isn't inherited.
   anchor = engine.addEntity()
   Transform.create(anchor, { position: Vector3.create(PARK.x, PARK.y, PARK.z), scale: Vector3.One(), rotation: Quaternion.Identity() })
-  const on = (n: FxName, y = 0, playing?: boolean) => emitter(n, SET, v3(0, y * s, 0), { parent: anchor, playing })
+  const on = (n: FxName, y = 0, playing?: boolean) => {
+    const e = emitter(n, SET, v3(0, y * s, 0), { parent: anchor, playing })
+    if (y !== 0) onCore.push({ e, y })
+    return e
+  }
   charge = { inhale: on('chargeInhale', 0, false), crackle: on('chargeCrackle', 0, false), flash: on('chargeFlash'), burst: on('chargeBurst') }
   aura = [on('auraMotes', FX_AURA_OFFSETS.motes), on('auraTwirl', FX_AURA_OFFSETS.twirl), on('auraArcs', FX_AURA_OFFSETS.arcs)]
   overload = { fx: burstAll(['overloadFlare', 'overloadShards', 'overloadSmoke']), ring: decal('overloadRing', SET, PARK) }
@@ -150,8 +157,16 @@ export function popFx(at: V3, hue: Color4 = HUE.you) {
 
 // ---- The core: charge and aura ------------------------------------------------------------------------------------
 
-export function followCore(pos: V3) {
-  if (anchor) Transform.getMutable(anchor).position = Vector3.create(pos.x, pos.y, pos.z)
+/**
+ * Keep the core's emitters on the chest core at `pos`. `grow` is the Titan's size over TITAN.scale (it grows as it
+ * climbs): the aura's offsets below the core grow with it, so the motes still rise from its funnel.
+ */
+export function followCore(pos: V3, grow = 1) {
+  if (!anchor) return
+  Transform.getMutable(anchor).position = Vector3.create(pos.x, pos.y, pos.z)
+  if (grow === lastGrow) return
+  lastGrow = grow
+  for (const { e, y } of onCore) Transform.getMutable(e).position = Vector3.create(0, y * s * grow, 0)
 }
 
 /** A cast began: motes pulled into the core and crackle, in the attack's colour. */

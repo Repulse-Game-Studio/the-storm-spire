@@ -63,7 +63,7 @@
   },
   "environment": {
     "skyTexture": "sky/sky.png",
-    "timeOfDaySeconds": 79200,
+    "timeOfDaySeconds": 57600,
     "sun": {
       "direction": {
         "x": -0.4,

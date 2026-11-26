@@ -65,9 +65,17 @@ export const playerHooks = {
 // ---------------- Aim ----------------
 
 export type Aim = { origin: V3; dir: V3 }
-/** What a Sunspark bolt homes onto (null = flies straight). For a Shardling it follows the add, for the eye `point`. */
-export type SparkTarget = { kind: 'boss' | 'shard'; point: V3; shard?: Shardling } | null
+/**
+ * What a Sunspark bolt homes onto (null = flies straight). For a Shardling it follows the add, for the eye `point`;
+ * a 'prop' is something else the wisp may shoot (the practice crystals, practice.ts).
+ */
+export type SparkTarget = { kind: 'boss' | 'shard' | 'prop'; point: V3; shard?: Shardling; prop?: SparkProp } | null
 type Target = SparkTarget
+
+/** A target besides the boss and the Shardlings: it says where it is, whether it's still there, and takes hits. */
+export type SparkProp = { centre: () => V3; alive: () => boolean; hit: (at: V3) => void }
+/** Every SparkProp a spark can hit (practice.ts registers the practice crystals). */
+export const sparkProps: SparkProp[] = []
 
 /**
  * Where a shot goes. Camera mode: from the muzzle (chest, a bit up and forward) towards the point
@@ -302,6 +310,8 @@ function updateBolts(dt: number) {
     // Its Shardling is gone: a piercing bolt flies on to the eye, any other one flies straight.
     if (b.target && b.target.kind === 'shard' && (!b.target.shard || !hittable(b.target.shard)))
       b.target = b.pierce && !eye.dead ? { kind: 'boss', point: eyePos() } : null
+    // Its practice crystal shattered: fly straight on.
+    if (b.target && b.target.kind === 'prop' && !b.target.prop?.alive()) b.target = null
     const step = T.SPARK_SPEED * dt
     // Sub-step so fast bolts don't tunnel through a Shardling.
     const n = Math.max(1, Math.ceil(step / 0.6))
@@ -351,6 +361,14 @@ function updateBolts(dt: number) {
           done = true
           break
         }
+      }
+      if (done) break
+      for (const pr of sparkProps) {
+        if (!pr.alive() || dist3(b.pos, pr.centre()) > T.PRACTICE_HIT_RADIUS) continue
+        pr.hit(b.pos)
+        emberBurst(b.pos, 3, 1)
+        done = true
+        break
       }
       if (done) break
       const hit = sentinelHit(prev, b.pos)

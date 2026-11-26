@@ -6,7 +6,7 @@ import { Animator, engine, Entity, InputModifier } from '@dcl/sdk/ecs'
 import { Color4 } from '@dcl/sdk/math'
 import { movePlayerTo, triggerEmote } from '~system/RestrictedActions'
 import { aliveShards, clearShardlings, resetAdds, updateAdds } from './adds'
-import { Clip, cinemaActive, playCinematic, stopCinematic } from './cinema'
+import { Clip, cinemaActive, playCinematic, stopCinematic, videoUnsupported } from './cinema'
 import { advanceTo, armWashGrace, climb, climbHooks, nearestEntry, readyForAttacks, resetClimb, setTierImmediate, updateClimb } from './climb'
 import { resetCompanion, updateCompanion } from './companion'
 import { resetGuide, updateGuide } from './guide'
@@ -18,11 +18,14 @@ import { after, clearTimers, playerChest, playerFeet, shuffle, v3, V3 } from './
 import { applyLocomotion, closePicker, computeMaxHp, dmgMul, grantXp, parryMul, prismMul, resetProgression } from './progression'
 import { fallDamage, heal, playerHooks, resetPlayer, updatePlayer } from './player'
 import { resetPotions, updatePotions } from './potions'
+import { resetPractice } from './practice'
+import { setSkyTier } from './looks'
 import {
   eyePos,
   resetSentinel,
   sentinelHitFx,
   setOverload,
+  setSentinelShown,
   setSentinelStage,
   shatterSentinel,
   updateSentinel
@@ -117,6 +120,8 @@ export function restart() {
   resetCompanion()
   resetSentinel()
   resetLevel()
+  setSkyTier(0) // back to the afternoon
+  resetPractice()
   resetGuide()
   closePicker()
   resetProgression()
@@ -227,6 +232,7 @@ function setStage(i: number) {
   const P = PHASES[i]
   banner(P.name.toUpperCase(), BANNERS.phaseSub[i] ?? '', Color4.create(0.75, 0.5, 1, 1), T.PHASE_BANNER_SECONDS, BANNERS.phase(i + 1), true)
   setSentinelStage(i)
+  setSkyTier(P.tier) // the day turns toward night as the fight climbs (looks.ts skyAt)
   // Each phase opens with its new moves in a fixed order (T.OPENING_MOVES), the rest shuffled.
   bag = openingBag(P.bag, T.OPENING_MOVES[i] ?? [], Math.random)
   if (i > 0) {
@@ -446,6 +452,9 @@ function update(dt: number) {
     const settled = screen.titleT < T.TITLE_CARD_SECONDS - 1
     if (run.flow === 'lobby' && settled && playerFeet().z > SPAWN.z + T.TITLE_DISMISS_Z) screen.titleT = Math.min(screen.titleT, 0.6)
   }
+  // The intro video is the Titan's entrance: until it has played, the lobby has no Titan. A client that can't play
+  // the video shows it from the start; every fight shows it.
+  setSentinelShown(run.flow !== 'lobby' || introSeen || videoUnsupported('intro'))
 
   updateFeetCalibration(dt) // first: every height check below uses the feet
   updateSentinel(fdt, playerChest())

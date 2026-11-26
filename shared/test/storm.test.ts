@@ -1,23 +1,23 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { CENTER, SPREAD, tierInnerR, tierOuterR } from '../src/spire/layout.ts'
+import { CENTER, tierInnerR, tierOuterR } from '../src/spire/layout.ts'
 import * as S from '../src/spire/stormrules.ts'
 
 const near = (a: number, b: number, eps = 1e-6) => Math.abs(a - b) <= eps
 
 test('tierOuterR: arc rOut or farthest box corner', () => {
-  assert.equal(tierOuterR(0), 24 * SPREAD)
-  assert.equal(tierOuterR(1), 17 * SPREAD)
-  assert.ok(near(tierOuterR(2), Math.hypot(12, 3.5) * SPREAD, 1e-9)) // rampart box at r9, 6 m radial, 7 m tangent (all x SPREAD)
-  assert.equal(tierOuterR(3), 7 * SPREAD)
+  assert.equal(tierOuterR(0), 17)
+  assert.equal(tierOuterR(1), 27)
+  assert.equal(tierOuterR(2), 36)
+  assert.equal(tierOuterR(3), 44)
   assert.equal(tierOuterR(9), 0)
 })
 
 test('tierInnerR: arc rIn or nearest box face (the sweep starts here)', () => {
-  assert.equal(tierInnerR(0), 13 * SPREAD)
-  assert.equal(tierInnerR(1), 9 * SPREAD) // the arcs (the bridges sit further out, r 18.5-20.5)
-  assert.ok(near(tierInnerR(2), 6 * SPREAD, 1e-9)) // rampart boxes: r9 centre, 6 m radial depth (x SPREAD)
-  assert.equal(tierInnerR(3), 3.5 * SPREAD)
+  assert.equal(tierInnerR(0), 6)
+  assert.equal(tierInnerR(1), 18.5)
+  assert.equal(tierInnerR(2), 29.5)
+  assert.equal(tierInnerR(3), 38)
   assert.equal(tierInnerR(9), Infinity)
 })
 

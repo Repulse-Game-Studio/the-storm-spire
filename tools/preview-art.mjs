@@ -10,7 +10,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import * as L from '../shared/src/spire/layout.ts'
 import { buildDecor, SLAB } from '../shared/src/spire/decor.ts'
-import { TITAN } from '../shared/src/spire/look.ts'
+import { TITAN, titanHover, titanScale } from '../shared/src/spire/look.ts'
 import { T } from '../shared/src/spire/tuning.ts'
 
 const here = dirname(fileURLToPath(import.meta.url))
@@ -45,7 +45,7 @@ for (const s of L.SHELTERS) {
 const vents = L.VENTS.map((v) => ({ x: v.x, y: v.y, z: v.z, r: v.r, on: v.tier < 0 }))
 const runes = L.RUNE_SPOTS.filter((s) => s.tier === 0).slice(0, 3).map((s) => ({ x: s.x, y: L.TIER_Y[0], z: s.z }))
 // The boss's core hovers over the Terrace (sentinel.ts / level.ts).
-const eye = { x: L.CENTER.x, y: L.TIER_Y[0] + T.EYE_ABOVE, z: L.CENTER.z, scale: TITAN.scale, model: TITAN.model }
+const eye = { x: L.CENTER.x, y: L.TIER_Y[0] + titanHover(titanScale(0)), z: L.CENTER.z, scale: titanScale(0), model: TITAN.model }
 
 const data = { boxes, vents, runes, decor, clouds, eye, center: L.CENTER, tierY: L.TIER_Y, spawn: L.SPAWN, gate: L.GATE, models: `file://${models}/` }
 

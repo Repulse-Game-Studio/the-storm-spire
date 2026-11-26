@@ -25,3 +25,20 @@ SOFTWARE.
 Third-party assets in assets/ keep their own licences (CC0 and SIL OFL 1.1);
 see assets/CREDITS.md. The team's own assets (models, animations, cinematics,
 HUD art and generated sounds) are covered by the MIT licence above.
+
+---
+
+Decentraland Creator Hub assets are NOT part of this repository and are NOT
+covered by the MIT licence above.
+
+The Decentraland scene uses models and a ground texture from the Decentraland
+Creator Hub asset packs ("Fantasy" pack, by the Decentraland Foundation). They
+are not committed here. At build time, tools/fetch-fantasy.mjs downloads them
+from Decentraland's own content server (builder-items.decentraland.org, the
+same files the Creator Hub adds to a scene) into assets/models/fantasy/ and
+assets/textures/fantasy/ (both git-ignored), and they are deployed with the
+scene to its Decentraland World. They are used only inside Decentraland, as the
+Creator Hub intends, and remain the property of the Decentraland Foundation
+under Decentraland's terms. This repository holds only our code that names,
+places and fetches them (shared/src/spire/fantasy.ts and lookdecor.ts) and the
+sizes it measured from them (shared/src/spire/fantasyglb.ts).

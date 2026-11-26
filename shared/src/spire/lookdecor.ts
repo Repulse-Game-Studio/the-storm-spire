@@ -1,0 +1,304 @@
+// Where the decoration goes in the Overgrown Garden look (looks.ts garden), built from the Creator Hub Fantasy pack:
+// the shelters, the gate, the tiers' rims, the vines and crystals hanging under them, the camp, the forest path and
+// the cliff rim. Pure data from the layout and the models' sizes (both passed in; this module imports nothing at
+// runtime, so `node --test` can load it). The classic look's decoration is decor.ts.
+//
+// Rules (decor.test.ts checks them for every look):
+//  - Decoration never collides and never changes gameplay. Colliders stay the primitives in level.ts.
+//  - Nothing stands on a vent's lift column, a rune spot, an entry pad or the gate; nothing hangs into a lower tier's
+//    play space. No rock under the tiers: they float (looks.ts gives them stepped undersides instead).
+//  - Everything stays inside the scene and under MAX_Y; crags never stand up into a floating tier.
+//
+// Yaw uses the layout convention (local +X = world (cos yaw, sin yaw)); `flip` turns a model upside down (180 deg
+// about its local X), so a base-pivot model hangs down from where it's placed.
+import type * as Layout from './layout'
+import type { Pad, Shelter } from './layout'
+import type { Deco, DecoRole } from './decor'
+import type { Look, LookKey } from './looks'
+
+type Sizes = Record<string, { size: [number, number, number]; tris: number }>
+type FantasyLook = Exclude<LookKey, 'classic'>
+
+const SLAB = 1
+const MAX_Y = 81
+
+/**
+ * Decoration for a Fantasy look: `sizes` is fantasyglb.ts FANTASY_GLB, `underDepth` looks.ts undersideDepth, `look`
+ * the look itself (its stepped layers and whether crystals hang from them). Same shape as decor.ts buildDecor.
+ */
+export function buildLookDecor(L: typeof Layout, key: FantasyLook, sizes: Sizes, underDepth: number, look: Pick<Look, 'under' | 'crystals'>): { decor: Deco[]; clouds: Deco[]; cloudLimit: number } {
+  const { CAMP_PATH, CENTER, ENTRIES, GATE, PADS, RIM_WALL_H, RUNE_SPOTS, SCENE_MIN_Z, SCENE_SIZE, SHELTERS, SPAWN, TIER_Y, VENTS } = L
+  const rad = (d: number) => (d * Math.PI) / 180
+  const pol = (r: number, deg: number) => ({ x: CENTER.x + r * Math.cos(rad(deg)), z: CENTER.z + r * Math.sin(rad(deg)) })
+
+  let seed = 23 * 7919 // deterministic: the same placements every run
+  const rnd = () => {
+    seed = (Math.imul(seed, 1103515245) + 12345) & 0x7fffffff
+    return seed / 0x7fffffff
+  }
+  const jitter = (lo: number, hi: number) => lo + rnd() * (hi - lo)
+  const pick = <X>(list: X[]) => list[Math.floor(rnd() * list.length) % list.length]
+
+  const out: Deco[] = []
+  let role: DecoRole = 'ruin'
+  const put = (m: string, x: number, y: number, z: number, sx: number, sy: number, sz: number, yaw = 0, flip = false) => {
+    const d: Deco = { m: `fantasy/${m}`, role, x, y, z, sx, sy, sz, yaw }
+    if (flip) d.flip = true
+    out.push(d)
+  }
+  const size = (m: string) => {
+    const s = sizes[m]
+    if (!s) throw new Error(`lookdecor: no size for fantasy/${m} (run npm run fantasy)`)
+    return s.size
+  }
+  /** Place `m` scaled to w x h x d m (any size left out scales with the average of the given ones). */
+  const fit = (m: string, x: number, y: number, z: number, dims: { w?: number; h?: number; d?: number }, yaw = 0, flip = false) => {
+    const [a, b, c] = size(m)
+    const ks = [dims.w && dims.w / a, dims.h && dims.h / b, dims.d && dims.d / c].filter((k): k is number => !!k)
+    const k = ks.reduce((p, q) => p + q, 0) / ks.length
+    put(m, x, y, z, dims.w ? dims.w / a : k, dims.h ? dims.h / b : k, dims.d ? dims.d / c : k, yaw, flip)
+  }
+  /** Place `m` at a uniform scale `k`. */
+  const at = (m: string, x: number, y: number, z: number, k: number, yaw = 0, flip = false) => put(m, x, y, z, k, k, k, yaw, flip)
+
+  // ---------------- Keep-out spots (decor.ts uses the same) ----------------
+  type Spot = { x: number; z: number; y: number; r: number }
+  const keepOut: Spot[] = [
+    ...VENTS.map((v) => ({ x: v.x, z: v.z, y: v.y, r: v.r + 1.2 })),
+    ...VENTS.map((v) => ({ x: v.x, z: v.z, y: TIER_Y[v.to], r: v.r + 2.5 })),
+    ...RUNE_SPOTS.map((s) => ({ x: s.x, z: s.z, y: TIER_Y[s.tier], r: 2.2 })),
+    ...ENTRIES.flat().map((e) => ({ x: e.x, z: e.z, y: e.y, r: 2.2 })),
+    { x: GATE.x, z: GATE.z, y: GATE.y, r: GATE.w / 2 + 3 }
+  ]
+  const clear = (x: number, y: number, z: number, r: number) => keepOut.every((k) => Math.abs(k.y - y) > 2 || Math.hypot(k.x - x, k.z - z) > k.r + r)
+  const shelterNear = (tier: number, x: number, z: number, r: number) => SHELTERS.some((s: Shelter) => s.tier === tier && Math.hypot(s.shape.x - x, s.shape.z - z) < r)
+  const arcs = (tier: number) => PADS.filter((p): p is Extract<Pad, { kind: 'arc' }> => p.kind === 'arc' && p.tier === tier)
+  const rOut = (tier: number) => Math.max(...arcs(tier).map((p) => p.rOut))
+  const rIn = (tier: number) => Math.min(...arcs(tier).map((p) => p.rIn))
+
+  /**
+   * Walk every arc of `tier` at radius r, a spot every `every` m of arc length, `margin` m in from the arc ends.
+   * Calls fn(x, z, deg) for each spot that is clear of keep-outs (radius `room`) and, if `shelters`, of shelters.
+   */
+  function along(tier: number, r: number, every: number, margin: number, room: number, fn: (x: number, z: number, deg: number, i: number) => void, shelters = 4) {
+    let i = 0
+    for (const p of arcs(tier)) {
+      const span = Math.min(360, p.a1 - p.a0)
+      const dm = ((p.a1 - p.a0 >= 360 ? 0 : margin) / r) * (180 / Math.PI)
+      const usable = span - 2 * dm
+      if (usable <= 0) continue
+      const n = Math.max(1, Math.floor((rad(usable) * r) / every))
+      for (let k = 0; k < n; k++) {
+        const deg = p.a0 + dm + ((k + 0.5) * usable) / n
+        const c = pol(r, deg)
+        if (!clear(c.x, TIER_Y[tier], c.z, room)) continue
+        if (shelters > 0 && shelterNear(tier, c.x, c.z, shelters)) continue
+        fn(c.x, c.z, deg, i++)
+      }
+    }
+  }
+
+  // ---------------- Shelter dressing (level.ts keeps the box colliders) ----------------
+  const kit = { wall: 'stone_brick_wall', pillar: 'tall_wooden_column' }
+  role = 'shelter'
+  for (const sh of SHELTERS as Shelter[]) {
+    const k = sh.shape
+    if (k.kind !== 'box') continue
+    const roofed = sh.look === 'arch' || sh.look === 'slab'
+    if (roofed) {
+      const base = TIER_Y[sh.tier], h = k.y0 - base
+      const c = Math.cos(rad(k.yawDeg)), sn = Math.sin(rad(k.yawDeg))
+      for (const side of [-1, 1]) {
+        const off = side * (k.w / 2 - 0.3)
+        fit(kit.pillar, k.x + off * c, base, k.z + off * sn, { w: 0.8, h, d: 0.8 }, k.yawDeg)
+      }
+      const b = sh.back
+      if (b && b.kind === 'box') fit(kit.wall, b.x, b.y0, b.z, { w: b.w, h: b.y1 - b.y0, d: Math.max(0.4, b.d) }, b.yawDeg)
+    } else fit(kit.wall, k.x, k.y0, k.z, { w: k.w, h: k.y1 - k.y0, d: k.d }, k.yawDeg)
+  }
+
+  // ---------------- The gate ----------------
+  role = 'gate'
+  fit('stone_archway', GATE.x, GATE.y, GATE.z, { w: 10, h: 6.6, d: 2 }, 0)
+  for (const side of [-1, 1]) fit('swamp_vine_tree_lamp', GATE.x + side * 6.4, GATE.y, GATE.z - 1.6, { h: 4.6 }, side > 0 ? 180 : 0)
+
+  // ---------------- The tiers ----------------
+  const y0 = (tier: number) => TIER_Y[tier]
+  const under = (tier: number) => TIER_Y[tier] - SLAB
+
+  {
+    // Vines spill over every outer edge (and the inner ones, thinner), hanging down past the earth.
+    role = 'hang'
+    for (const t of [0, 1, 2, 3]) {
+      along(t, rOut(t) + 0.1, 5, 0.8, 0, (x, z, deg, i) => fit(i % 2 ? 'vines' : 'low_hanging_vines', x, y0(t) + 0.02, z, { w: jitter(5, 7), h: Math.min(TIER_Y[t] - 0.4, jitter(3.4, 4.8)) }, deg), 0)
+      along(t, rIn(t) - 0.1, 14, 0.8, 0, (x, z, deg) => fit('vines', x, y0(t) + 0.02, z, { w: jitter(3.5, 4.5), h: jitter(2, 2.8) }, deg + 180), 0)
+    }
+    role = 'ruin'
+    // Blossoming acacias on the outer rims of the wide tiers.
+    along(3, rOut(3) - 1.6, 13, 0, 2.2, (x, z, deg, i) => fit(i % 2 ? 'tall_turquoise_acacia_tree' : 'tall_pink_acacia_tree', x, y0(3), z, { h: jitter(9, 11.5) }, deg + jitter(-30, 30)))
+    along(2, rOut(2) - 1.6, 15, 3, 2.2, (x, z, deg, i) => fit(i % 2 ? 'tall_pink_acacia_tree' : 'tall_turquoise_acacia_tree', x, y0(2), z, { h: jitter(6.5, 8) }, deg))
+    along(1, rOut(1) - 1.4, 18, 3, 2, (x, z, deg, i) => fit(i % 2 ? 'tall_turquoise_acacia_tree' : 'tall_pink_acacia_tree', x, y0(1), z, { h: jitter(5.5, 6.5) }, deg))
+    // Grass mounds and plants along the rims; mushrooms and logs between them.
+    for (const t of [0, 1, 2, 3]) {
+      along(t, rOut(t) - 1.8, 7, 1.5, 2.4, (x, z, deg, i) => {
+        const g = i % 3 === 0 ? 'grass_mound_large' : 'grass_mound_small'
+        fit(g, x, y0(t) + 0.01, z, { w: g === 'grass_mound_large' ? jitter(3.5, 4.5) : jitter(2.2, 3), h: 0.25 }, jitter(0, 360))
+      })
+      along(t, rOut(t) - 0.9, 3.2, 1, 1, (x, z, deg, i) => {
+        const plant = pick(['cyan_leaf_shrub', 'dracaena', 'purple_heart_plant', 'wild_long_mushrooms', 'mysterious_mushroom'])
+        at(plant, x, y0(t), z, plant.includes('mushroom') ? jitter(2, 3) : jitter(1.2, 1.8), jitter(0, 360))
+      })
+    }
+    along(0, rOut(0) - 1.2, 14, 2, 1.8, (x, z, deg, i) => (i % 2 ? fit('large_log', x, y0(0), z, { w: jitter(3, 4) }, deg + jitter(-15, 15)) : fit('broken_squared_stone_column', x, y0(0), z, { h: 1.6 }, deg)))
+  }
+
+  // ---------------- Crystals under the floating tiers (looks with `crystals`) ----------------
+  // Blue crystals hang upside down from every step of the underside a player can see: the slab's lip outside the
+  // first layer, each layer's lip outside the next (inner and outer edges), and big ones from the bottom of the stack.
+  if (look.crystals) {
+    role = 'hang'
+    for (let t = 0; t < TIER_Y.length; t++) {
+      const lo = rOut(t), li = rIn(t)
+      let y = under(t)
+      const steps = [0, ...look.under.map((u) => u.inset)]
+      // Crystals cost 514 triangles each: one row on the first lip wide enough to hang from (outer edge every 8 m,
+      // inner every 18 m), and big ones from the bottom of the stack every 12 m.
+      let lipDone = false
+      for (let i = 0; i < steps.length; i++) {
+        const a = steps[i], b = i + 1 < steps.length ? steps[i + 1] : null
+        if (i > 0) y -= look.under[i - 1].h
+        const hang = (r: number, every: number, size: [number, number]) =>
+          along(t, r, every, 1.2, 0, (x, z) => {
+            const h = Math.min(jitter(size[0], size[1]), y - 0.5)
+            if (h > 0.7) fit('blue_crystal', x, y, z, { h }, jitter(0, 360), true)
+          }, 0)
+        if (b === null) {
+          hang((lo + li) / 2, 12, [2.2, 3.4])
+          continue
+        }
+        if (lipDone || b - a < 0.45) continue
+        lipDone = true
+        hang(lo - (a + b) / 2, 8, [1.2, 2.2])
+        hang(li + (a + b) / 2, 18, [1, 1.6])
+      }
+    }
+  }
+
+  // ---------------- The base camp ----------------
+  role = 'camp'
+  const cx = SPAWN.x, cz = SPAWN.z
+  fit('fairy_fountain', cx - 9.5, 0, cz, { h: 1.6 })
+  fit('large_log', cx + 9, 0, cz - 2, { w: 4 }, 80)
+  fit('tall_turquoise_acacia_tree', cx + 11, 0, cz + 3, { h: 7 })
+  for (let i = 0; i < 6; i++) at(pick(['mysterious_mushroom', 'wild_long_mushrooms', 'cyan_leaf_shrub']), cx - 8 + jitter(-2, 2), 0, cz + jitter(-3, 3), jitter(1.4, 2), jitter(0, 360))
+  // ---------------- The path from the camp to the trail (CAMP_ROUTE, an S-bend) ----------------
+  // Spots beside the path, `off` m from its centre line, on the left (-1) or right (+1). They must stay off the path's
+  // other legs (the S-bend doubles back), the plaza, the practice crystals and the scene edge.
+  const route = L.CAMP_ROUTE
+  const toRoute = (x: number, z: number) => {
+    let best = Infinity
+    for (let i = 0; i + 1 < route.length; i++) {
+      const a = route[i], b = route[i + 1]
+      const dx = b.x - a.x, dz = b.z - a.z, len2 = dx * dx + dz * dz
+      const t = Math.max(0, Math.min(1, ((x - a.x) * dx + (z - a.z) * dz) / len2))
+      best = Math.min(best, Math.hypot(x - (a.x + dx * t), z - (a.z + dz * t)))
+    }
+    return best
+  }
+  const inPlaza = (x: number, z: number, m: number) => Math.abs(x - SPAWN.x) < 6 + m && Math.abs(z - SPAWN.z) < 4 + m
+  const nearCrystal = (x: number, z: number, m: number) => L.PRACTICE_CRYSTALS.some((c) => Math.hypot(c.x - x, c.z - z) < m)
+  const beside = (every: number, off: [number, number], room: number, fn: (x: number, z: number, yaw: number, side: number, i: number) => void, alternate = false, from = 1.5, to = 1) => {
+    for (const s of L.routeSpots(every, from, to)) {
+      for (const side of [-1, 1]) {
+        if (alternate && (s.i + (side > 0 ? 1 : 0)) % 2) continue // big things take turns, left then right
+        const o = jitter(off[0], off[1])
+        const c = Math.cos(rad(s.yaw)), sn = Math.sin(rad(s.yaw))
+        const x = s.x + side * o * c, z = s.z + side * o * sn
+        if (toRoute(x, z) < L.CAMP_PATH_W / 2 + room || inPlaza(x, z, room) || nearCrystal(x, z, room + 1.6)) continue
+        if (x < room + 2 || x > SCENE_SIZE - room - 2 || z < SCENE_MIN_Z + room + 3) continue
+        fn(x, z, s.yaw, side, s.i)
+      }
+    }
+  }
+  role = 'camp'
+  {
+    // A small forest: a verge of ferns, shrubs and mushrooms, acacias leaning over the path, a second row of trees
+    // behind them, lamp trees glowing here and there, logs and grass between.
+    beside(2.6, [2.9, 3.6], 0.6, (x, z) => {
+      const plant = pick(['cyan_leaf_shrub', 'dracaena', 'purple_heart_plant', 'wild_long_mushrooms', 'mysterious_mushroom', 'witches_mushroom'])
+      at(plant, x, 0, z, plant.includes('mushroom') ? jitter(1.8, 2.8) : jitter(1.1, 1.6), jitter(0, 360))
+    })
+    beside(5, [4.6, 6], 1.8, (x, z, yaw, side, i) =>
+      i % 5 === 2
+        ? fit('swamp_vine_tree_lamp', x, 0, z, { h: jitter(4.4, 5.2) }, yaw + (side > 0 ? 180 : 0))
+        : fit(i % 2 ? 'tall_turquoise_acacia_tree' : 'tall_pink_acacia_tree', x, 0, z, { h: jitter(6, 8) }, jitter(0, 360)),
+      true
+    )
+    beside(7, [8.5, 11], 2.2, (x, z, yaw, side, i) => fit(i % 2 ? 'tall_pink_acacia_tree' : 'tall_turquoise_acacia_tree', x, 0, z, { h: jitter(7, 9.5) }, jitter(0, 360)), true)
+    beside(
+      6,
+      [6.5, 8],
+      1.2,
+      (x, z, yaw, side, i) =>
+        i % 2 ? fit('large_log', x, 0, z, { w: jitter(3, 4.2) }, yaw + jitter(-25, 25)) : fit('grass_mound_large', x, 0.1, z, { w: jitter(3.5, 5), h: 0.25 }, jitter(0, 360)),
+      true
+    )
+  }
+
+  // ---------------- The cliff rim (Fantasy rock spires; decor.ts explains the rule) ----------------
+  role = 'crag'
+  const RIM_STEP = 7
+  const underside = (d: number, reach: number) =>
+    PADS.filter((p) => p.tier >= 1 && p.kind === 'arc' && d - reach < p.rOut + 0.5 && d + reach > p.rIn - 0.5).reduce(
+      (lo, p) => Math.min(lo, p.y - underDepth - 0.5),
+      Infinity
+    )
+  const rim = (x: number, z: number, i: number, slim = false) => {
+    const place = (slimNow: boolean) => {
+      const w = slimNow ? jitter(4.4, 5.4) : i % 3 === 0 ? jitter(8, 10) : jitter(9, 11)
+      const inset = w * 0.72
+      const cx = Math.min(SCENE_SIZE - inset, Math.max(inset, x))
+      const cz = Math.min(SCENE_SIZE - inset, Math.max(SCENE_MIN_Z + inset, z))
+      return { w, cx, cz, under: underside(Math.hypot(cx - CENTER.x, cz - CENTER.z), inset) }
+    }
+    let c = place(slim)
+    if (!slim && c.under < Infinity) c = place((slim = true))
+    // Boulders at the cliff's foot, never much taller than ~3x their width (stretched further they read as spikes);
+    // only the corner crags, clear of every tier, rise most of the wall's height.
+    const free = c.under === Infinity && !slim
+    const tall = free && i % 3 === 0
+    const h = Math.min(c.under, free ? RIM_WALL_H * (tall ? jitter(0.75, 0.95) : jitter(0.35, 0.55)) : c.w * jitter(1.6, 2.6))
+    const m = tall ? (i % 2 ? 'rock_hudson' : 'chris_rock') : i % 2 ? 'el_cap_stone' : 'chris_rock'
+    const [sx, sy, sz] = size(m)
+    // Footprint w across (its widest side), height h: the half-diagonal stays inside the edge.
+    const k = c.w / Math.hypot(sx, sz)
+    put(m, c.cx, 0, c.cz, k, h / sy, k, jitter(0, 360))
+  }
+  let n = 0
+  for (let x = 0; x <= SCENE_SIZE; x += RIM_STEP) {
+    rim(x, SCENE_MIN_Z, n++, true)
+    rim(x, SCENE_SIZE, n++)
+  }
+  for (let z = SCENE_MIN_Z + RIM_STEP; z < SCENE_SIZE; z += RIM_STEP) {
+    rim(0, z, n++)
+    rim(SCENE_SIZE, z, n++)
+  }
+  for (const deg of [45, 135, 225, 315]) {
+    const p = pol(54, deg)
+    put('dog_mountain', p.x, 0, p.z, 0.68, 3.4, 0.68, deg + 90)
+  }
+
+  // ---------------- Storm clouds (the classic Quaternius clouds; level.ts turns the ring) ----------------
+  const CLOUDS: Deco[] = []
+  for (let i = 0; i < 9; i++) {
+    const deg = i * 40 + jitter(-8, 8)
+    const r = jitter(26, 34)
+    const w = jitter(9, 13)
+    const long = i % 3 === 2
+    CLOUDS.push({ m: long ? 'cloud_long' : 'cloud', role: 'cloud', x: r * Math.cos(rad(deg)), y: jitter(58, 70), z: r * Math.sin(rad(deg)), sx: w, sy: long ? w : w * 0.7, sz: long ? w : w * 0.8, yaw: deg + 90 })
+  }
+
+  // Never past the height cap.
+  for (const d of out) if (d.y > MAX_Y) d.y = MAX_Y
+  return { decor: out, clouds: CLOUDS, cloudLimit: SCENE_SIZE / 2 - 1 }
+}
