@@ -1,7 +1,8 @@
 # Asset credits and licences
 
 Every asset that ships (in Decentraland or on the web) is listed here. See
-"Licences" in `AGENTS.md` for what is allowed.
+"Licences" in `AGENTS.md` for what is allowed. Everything marked "Own" is
+the team's work, under the MIT licence in [`LICENSE`](../LICENSE).
 
 | File(s) in `assets/` | What | Source | Author | Licence |
 |---|---|---|---|---|
@@ -20,7 +21,7 @@ Every asset that ships (in Decentraland or on the web) is listed here. See
 | `ui-src/logo.png` | The lobby title logo (source for `ui/logo.png`) | AI-generated with OpenAI's image generation (via Codex) | This project | Own |
 | `ui-src/lance_ink.png` | The hand-inked lance of the Beacon Lance charge meter (source for `ui/lance_art.png`) | AI-generated with OpenAI's image generation (via Codex) | This project | Own |
 | `ui-src/bolt_ink.png` | The hand-inked lightning bolt on the boss bar (source for `ui/bolt.png` and `ui/bolt_spent.png`) | AI-generated with OpenAI's image generation (via Codex), cropped and resized | This project | Own |
-| `videos/TempestTitan_intro.mp4`, `videos/TempestTitan_outro.mp4` | The intro and outro cinematics (5 s each), re-encoded to 1280x720 H.264 + AAC for streaming (the 1080p originals aren't shipped) | Supplied by the team (source to confirm) | This project | Own |
+| `videos/TempestTitan_intro.mp4`, `videos/TempestTitan_outro.mp4` | The intro and outro cinematics (5 s each), re-encoded to 1280x720 H.264 + AAC for streaming (the 1080p originals aren't shipped) | Made by the team | This project | Own |
 | `fonts/Archivo-BlackItalic.ttf` | Archivo Black Italic | [Upstream static TTF](https://github.com/Omnibus-Type/Archivo/blob/master/fonts/ttf/Archivo-BlackItalic.ttf), [Google Fonts family](https://fonts.google.com/specimen/Archivo) | Omnibus-Type (The Archivo Project Authors) | SIL OFL 1.1 |
 | `fonts/Archivo-OFL.txt` | Archivo licence text | [Upstream OFL](https://github.com/Omnibus-Type/Archivo/blob/master/OFL.txt) | The Archivo Project Authors | SIL OFL 1.1 |
 | `fonts/Anton-Regular.ttf` | Anton | [google/fonts](https://github.com/google/fonts/blob/main/ofl/anton/Anton-Regular.ttf), [Google Fonts family](https://fonts.google.com/specimen/Anton) | Vernon Adams (The Anton Project Authors) | SIL OFL 1.1 |

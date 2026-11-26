@@ -96,3 +96,9 @@ effect textures are CC0 by [Kenney](https://kenney.nl), the music is *Final
 Stand* by iamoneabe (CC0, OpenGameArt), and the fonts are Archivo and Anton
 (SIL OFL 1.1). Every shipped asset, with its source and licence, is listed in
 **[assets/CREDITS.md](assets/CREDITS.md)**.
+
+## Licence
+
+The code and the team's own assets are [MIT](LICENSE). Third-party assets keep
+their own licences (CC0, SIL OFL 1.1), listed in
+[assets/CREDITS.md](assets/CREDITS.md).
