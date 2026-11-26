@@ -399,11 +399,9 @@ and builds both platforms on every push.
   Hub (https://decentraland.org/download/creator-hub) can open
   `platforms/dcl` as a scene, but anything placed visually there is
   Decentraland-only. Prefer placing things in `shared/src/level.ts`.
-- Official AI skills for SDK7: `npx skills add decentraland/sdk-skills --all`
-  (they install into `.agents/`, `.claude/`, `agent/` and
-  `skills-lock.json`; keep `agent/` and `skills-lock.json` in
-  `platforms/dcl/.dclignore` if installed there). The offline reference is in
-  `docs/dcl-sdk-reference/`, and the docs are at https://docs.decentraland.org.
+- The SDK7 docs are at https://docs.decentraland.org. The official AI skills
+  (`decentraland/sdk-skills`) are not vendored here: install them in your own
+  user scope, outside the repo.
 
 ## Web notes
 
@@ -427,11 +425,12 @@ and builds both platforms on every push.
    - **Agents can drive the client themselves** through its built-in MCP
      server: `npm run dcl:proton` always launches with `--mcp` (port 8123,
      `DCL_MCP_PORT` to change it), and `npm run dcl -- --mcp` does the same
-     through the deep link. Claude Code has it registered as `explorer`
-     (`http://127.0.0.1:8123/unity-explorer-mcp`, user scope), and the
-     `unity-explorer-mcp` skill in `.claude/skills/` explains the workflow:
-     screenshots, walking, clicks, `ui_*`, scene logs, entity state. The
-     server lives inside the client, so start the client **before** the agent
-     session (or run `/mcp` and reconnect `explorer`) so the tools bind.
+     through the deep link. Register it in your agent as an MCP server at
+     `http://127.0.0.1:8123/unity-explorer-mcp`; the `unity-explorer-mcp`
+     skill from `decentraland/sdk-skills` (installed in your user scope, not
+     in this repo) explains the workflow: screenshots, walking, clicks,
+     `ui_*`, scene logs, entity state. The server lives inside the client, so
+     start the client **before** the agent session (or reconnect the MCP
+     server) so the tools bind.
 4. When you touch rendering, transforms or assets, compare the orientation
    markers on both platforms.
