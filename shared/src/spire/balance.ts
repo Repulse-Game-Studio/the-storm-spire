@@ -80,8 +80,6 @@ export const volleyMul = (r: Ranks, P: Pick<WispParams, 'SPLIT_DAMAGE' | 'SWARM_
   const motes = swarmMotes(r, P)
   return (motes > 0 ? motes * P.SWARM_MOTE_DMG : 1) + P.SPLIT_DAMAGE * Math.min(2, rk(r, 'splitspark'))
 }
-/** Bolts in one volley (each hit adds a Sunfire stack). */
-export const volleyBolts = (r: Ranks, P: Pick<WispParams, 'SWARM_MOTES'>) => Math.max(1, swarmMotes(r, P)) + Math.min(2, rk(r, 'splitspark'))
 
 /** Number of wisps firing and their summed damage weight (Twin Wisp and Constellation add one each at 50 %). */
 export const wispsMul = (r: Ranks, P: Pick<WispParams, 'TWIN_WISP_DAMAGE' | 'CONSTELLATION_DAMAGE'>) =>

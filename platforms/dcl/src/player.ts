@@ -321,7 +321,7 @@ function updateBolts(dt: number) {
         b.dmg *= T.SLIP_MUL
         glintBurst(b.pos, 2, 0.6)
       }
-      // Cover works both ways: the shelters stop your spells too (Ruling K).
+      // Cover works both ways: the shelters stop your spells too.
       if (segmentBlocked(prev, b.pos, BLOCKERS)) {
         emberBurst(b.pos, 2, 0.8)
         done = true
@@ -341,7 +341,7 @@ function updateBolts(dt: number) {
           emberBurst(b.pos, 3, 1)
           sfx('hit')
           if (b.pierce) {
-            // Piercing Light: keep flying; a bolt that was chasing this add goes on to the eye.
+            // Piercing Light: keep flying; a bolt chasing this add goes on to the boss.
             b.pierced.push(w)
             if (b.target && b.target.shard === w) b.target = eye.dead ? null : { kind: 'boss', point: eyePos() }
             continue

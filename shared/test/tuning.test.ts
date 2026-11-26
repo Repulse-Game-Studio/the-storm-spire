@@ -132,7 +132,7 @@ test('cast bar: every attack casts at least 0.5 s longer than its own telegraph;
   for (const k of kinds) assert.ok(T.CAST_SECONDS[k] - tele[k] >= 0.5 - 1e-9, k)
   assert.deepEqual(T.STORM_PHASES.map((p) => p.gap), [1.0, 0.9, 0.8, 0.7])
   // How often it attacks: the average cast + gap per move of each phase's bag (the attack's own run time comes on
-  // top). Phase 1 was ~6.2 s per move before the pacing passes; now ≤ 3.5 s, and every later phase is at least as fast.
+  // top). Phase 1 is ≤ 3.5 s per move, and every later phase is at least as fast.
   const cycle = (p: (typeof T.STORM_PHASES)[number]) =>
     p.bag.reduce((sum, m) => sum + Math.max(...m.map((k) => T.CAST_SECONDS[k] * p.chargeMul)), 0) / p.bag.length + p.gap
   const cycles = T.STORM_PHASES.map(cycle)

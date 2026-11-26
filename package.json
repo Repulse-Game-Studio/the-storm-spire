@@ -1,5 +1,6 @@
 {
   "name": "dcl-threejs-game",
+  "license": "MIT",
   "private": true,
   "type": "module",
   "description": "The Storm Spire: a boss-fight game for a Decentraland game jam, built as a Decentraland SDK7 scene with a standalone three.js web build sharing its rules, layout and assets.",

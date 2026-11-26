@@ -19,14 +19,12 @@ import {
   sunfireBurn,
   sunfireStacks,
   talentOffer,
-  volleyMul,
-  wispCountOf,
   wispDamage,
   wispDps,
   wispInterval
 } from '@shared/spire/balance'
 import { playerFeet, v3 } from './lib'
-import { flash, hud, maxLevel, run, say, screen, xpToNext } from './state'
+import { flash, hud, maxLevel, run, say, xpToNext } from './state'
 import { sfx } from './sfx'
 import { AbilityId, T, TalentId } from '@shared/spire/tuning'
 
@@ -49,9 +47,6 @@ export const prismMul = () => 1 + T.PRISMHEART_DMG * run.talents.prismheart
 export const wispDmg = () => wispDamage(run.level, run.talents, T, run.stormStacks)
 /** Seconds between shots (each wisp). */
 export const wispGap = () => wispInterval(run.level, run.talents, T)
-/** Bolt-damage weight of one volley (main bolt + Forkspark side bolts). */
-export const wispVolley = () => volleyMul(run.talents, T)
-export const wispCount = () => wispCountOf(run.talents)
 /** Expected DPS on the eye with a clear line (base crits only; pupil hits add more). */
 export const wispDpsNow = () => wispDps(run.level, run.talents, T, 0, run.stormStacks)
 /** Sunfire: the most burn stacks, and one stack's burn per second (in HP). */
@@ -123,7 +118,7 @@ const LEVEL_GOLD = { r: 1, g: 0.82, b: 0.35, a: 0.8 } // the vignette on a level
 
 let xpFrac = 0
 
-/** Add XP (fractions accumulate). With `at` (a discrete reward, not damage) the HUD shows a "+N XP" counter. */
+/** Add XP (fractions accumulate). `at` marks a discrete reward (not damage) and where it happened; nothing reads it yet. */
 export function grantXp(amount: number, at?: { x: number; y: number; z: number }) {
   if (amount <= 0) return
   xpFrac += amount
@@ -155,8 +150,6 @@ function levelUp() {
 }
 
 // ---------------- Talent tray ----------------
-
-const ALL_TALENTS = Object.keys(T.TALENTS) as TalentId[]
 
 function openPicker() {
   if (openTalents(run.talents, T.TALENTS).length === 0) {
@@ -238,10 +231,3 @@ export function resetProgression() {
 
 /** Roman numeral for talent stacks on the HUD. */
 export const roman = (n: number) => ['', 'I', 'II', 'III', 'IV', 'V'][n] ?? `${n}`
-
-/** Short talent list for the HUD / end screen. */
-export function talentSummary(): string {
-  const seen = ALL_TALENTS.filter((id) => run.talents[id] > 0)
-  if (!seen.length) return 'none yet'
-  return seen.map((id) => `${T.TALENTS[id].name}${run.talents[id] > 1 ? ' ' + roman(run.talents[id]) : ''}`).join(', ')
-}

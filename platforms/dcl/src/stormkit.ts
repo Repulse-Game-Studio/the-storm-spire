@@ -139,7 +139,7 @@ export function resetStormFx() {
 
 /**
  * A jagged lightning bolt from `from` to `to`: `segments` lightning-textured ribbons between wandering joints, each
- * turned to face the camera. `thickness` is the old box size; the ribbon is BOLT_RIBBON_WIDTH times wider because the
+ * turned to face the camera. `thickness` is the bolt's own width; the ribbon is BOLT_RIBBON_WIDTH times wider because the
  * texture's bolt only fills the middle of it. `hot` = the pale-blue pool (the 0:00 strike on you).
  */
 export function boltFx(from: V3, to: V3, thickness: number, seconds = T.BOLT_SHOW_SECONDS, segments = 3, hot = false) {
@@ -159,5 +159,5 @@ export function boltFx(from: V3, to: V3, thickness: number, seconds = T.BOLT_SHO
   }
 }
 
-/** Yaw that points local +Z along the radius at angle `deg` around CENTER (Tallow's yaw(90 - deg)). */
+/** Yaw that points local +Z along the radius at angle `deg` around CENTER. */
 export const radialYaw = (deg: number) => Quaternion.fromEulerDegrees(0, 90 - deg, 0)

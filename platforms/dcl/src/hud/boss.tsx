@@ -8,8 +8,8 @@ import { T } from '@shared/spire/tuning'
 import { currentObjective } from '../guide'
 import { bossFrac, hud, run, screen, warning } from '../state'
 import { cast } from '../stormkit'
-import { BarFill, barX, BrushBar, fitSize, Img, SlabBox, slabBoxW, slabH, StrokeBox, textW, Txt } from './parts'
-import { BOLT, BRUSH, INKCLOCK, SLABS, SLANT, slabGeom, STAGE_COL, STROKE } from './shapes'
+import { barX, BrushBar, fitSize, Img, slabBoxW, StrokeBox, textW, Txt } from './parts'
+import { BOLT, BRUSH, INKCLOCK, SLABS, slabGeom, STAGE_COL, STROKE } from './shapes'
 import { anim, C, clamp01, easeBack, fmt, hex, mix, wave, withA } from './theme'
 
 const H = T.HUD

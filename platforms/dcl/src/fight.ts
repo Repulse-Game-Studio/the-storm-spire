@@ -317,7 +317,7 @@ export function damageBoss(amount: number, kind: DamageKind, at: V3, crit = fals
   }
   if (kind === 'parry') {
     run.stagger = Math.max(run.stagger, T.PARRY_STAGGER)
-    nextIn = Math.max(nextIn, T.PARRY_STAGGER) // Tallow's parry stagger
+    nextIn = Math.max(nextIn, T.PARRY_STAGGER)
   }
 
   if (run.bossHp <= 0) return win()

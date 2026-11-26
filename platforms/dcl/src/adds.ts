@@ -53,7 +53,6 @@ export type Shardling = {
 }
 export const shardlings: Shardling[] = []
 
-
 /** Hook: the player takes damage (set by player.ts to avoid an import cycle at load). */
 export const addHooks = {
   hurt: (_amount: number, _from: V3, _knock: number, _reason: string) => {}

@@ -81,8 +81,7 @@ function yRange(a: P, b: P, y0: number, y1: number): [number, number] | null {
 function cylBlocks(a: P, b: P, c: Extract<Blocker, { kind: 'cyl' }>): boolean {
   const rng = yRange(a, b, c.y0, c.y1)
   if (!rng) return false
-  // Ported from lighthouse-warden underShelter (vertical-cylinder slab), but exact: distance from the
-  // clipped 2D segment to the axis instead of three samples.
+  // A vertical-cylinder slab: the distance from the y-clipped 2D segment to the axis.
   const ax = a.x + (b.x - a.x) * rng[0], az = a.z + (b.z - a.z) * rng[0]
   const bx = a.x + (b.x - a.x) * rng[1], bz = a.z + (b.z - a.z) * rng[1]
   const sx = bx - ax, sz = bz - az
@@ -117,7 +116,7 @@ export function segmentBlocked(a: P, b: P, blockers: Blocker[]): boolean {
 }
 
 /**
- * Swept ring test (from bellroot updateWaves): did the band edge sweep over the player this frame?
+ * Swept ring test : did the band edge sweep over the player this frame?
  * 'hit' = swept over a grounded player, 'clear' = swept over but they were jumping, 'none' = not reached.
  */
 export function ringPass(prevR: number, r: number, cx: number, cz: number, feet: P, groundY: number, halfWidth: number, clearH: number): 'hit' | 'clear' | 'none' {
@@ -262,7 +261,7 @@ export function potionSpot(pads: Pad[], tier: number, rnd: () => number, keep: K
   return p
 }
 
-/** Distance from the eye centre to the pupil zone's centre: the zone ends 0.2 R inside the glass (Ruling L). */
+/** Distance from the eye centre to the pupil zone's centre: the zone ends 0.2 R inside the glass. */
 export const eyeCoreOffset = (r: number, coreR: number) => Math.max(0, 0.8 * r - coreR)
 
 /**
@@ -282,12 +281,6 @@ export function eyeHit(a: P, b: P, c: P, facing: P, r: number, coreR: number, co
   // Closest approach of the shot's ray (from a, along a -> b) to the pupil zone's centre.
   const t = len2 < 1e-12 ? 0 : Math.max(0, ((k.x - a.x) * dx + (k.y - a.y) * dy + (k.z - a.z) * dz) / len2)
   return Math.hypot(a.x + dx * t - k.x, a.y + dy * t - k.y, a.z + dz * t - k.z) <= coreR ? 'core' : 'body'
-}
-
-/** Crown shards that should still orbit the eye: `n`, minus `perStep` at each HP step it is at or below (`steps`, the phase thresholds in game), never below 0. */
-export function crownWant(hpFrac: number, n: number, perStep: number, steps: number[] = [0.75, 0.5, 0.25]): number {
-  const lost = steps.filter((s) => hpFrac <= s).length
-  return Math.max(0, n - lost * perStep)
 }
 
 // ---------------- The wisp (companion turret) ----------------

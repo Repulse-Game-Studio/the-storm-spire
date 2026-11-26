@@ -1,16 +1,16 @@
-// The Stormglass Sentinel's attacks: the facade over bolts.ts, orb.ts, rings.ts, beams.ts and gusts.ts
-// (replaces Tallow's attacks). Every move starts with a CAST: the boss panel shows a cast bar with the attack's name
-// and a few words on what to do, in the attack's colour (palette.ts), and the boss's core and eyes glow that colour. Each attack's own world
-// telegraph (disc, pillar, ghost beam, white sky) starts during the cast so that it fires the moment the bar is
-// full (stormrules.castPlan). Driven by fight time; every
-// entity is pooled at setup. A move you come through without being hit gives DODGE_XP.
+// The Stormglass Sentinel's attacks: the facade over bolts.ts, orb.ts, rings.ts, beams.ts, skyfall.ts and gusts.ts.
+// Every move starts with a CAST: the boss panel shows a cast bar with the attack's name and a few words on what to
+// do, in the attack's colour (palette.ts), and the boss's core and eyes glow that colour. Each attack's own world
+// telegraph (disc, pillar, ghost beam, red circles) starts during the cast so that it fires the moment the bar is
+// full (stormrules.castPlan). Driven by fight time; every entity is pooled at setup. A move you come through without
+// being hit gives DODGE_XP.
 //
 //  bolts    red discs fill under your path, red aim beam from the eye → step off the disc, or jump
 //  orb      a magenta homing orb from the eye                  → parry with F as it reaches you, or sidestep
 //  clap     a pillar of light, rings expand and come back    → jump the cyan ring twice, double jump the violet one twice
 //  sweep    an orange prism beam sweeps the tier, can reverse  → jump it, or be out of the eye's sight
 //  shards   blue Shardlings climb onto the tier                → keep moving; the wisp burns them
-//  skyfall  the sky goes white                                 → be out of the eye's sight
+//  skyfall  red circles rain across the tier, then lightning   → step out of every circle
 //  gusts    (timer, every phase.gustEvery s) wind from a bearing → brace or move inward (no cast: a status line)
 //
 // Combo rule: Skyfall never runs at the same time as bolts (the bags never pair them; beginCast and fire() refuse too).
@@ -21,7 +21,7 @@ import { readyForAttacks } from './climb'
 import { forceGust, gustName, resetGusts, setupGusts, updateGusts } from './gusts'
 import { orbBusy, resetOrb, setupOrb, startOrb, updateOrb } from './orb'
 import { clapName, resetRings, ringsBusy, ringsPending, setupRings, startClap, updateRings } from './rings'
-import { playerChest, v3 } from './lib'
+import { playerChest } from './lib'
 import { grantXp, stormboundGain } from './progression'
 import { castLine, FIRST_TIME } from '@shared/spire/onboarding'
 import { castHue } from './palette'

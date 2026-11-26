@@ -1,7 +1,8 @@
-// Thunderclap (Bellroot ring shockwaves on Tallow's slam rings): a pillar of light marks a spot on the fight tier
-// (the eye stays at the centre), then rings of light expand across the tier from that spot, rest at their widest and
-// come back to it: every ring crosses you twice, out and back. Cyan = jump it, violet (tall) = double jump it. Patterns: single, double (two rings CLAP_GAP apart), cascade (CLAP_CASCADE spots 0.6 s apart),
-// tall. Hits only count on the fight tier (padUnderPlayer()?.tier === fightTier). After a clap, runes appear.
+// Thunderclap: a pillar of light marks a spot on the fight tier (the boss stays at the centre), then rings of light
+// expand across the tier from that spot, rest at their widest and come back to it: every ring crosses you twice, out
+// and back. Cyan = jump it, violet (tall) = double jump it. Patterns: single, double (two rings CLAP_GAP apart),
+// cascade (CLAP_CASCADE spots CLAP_CASCADE_STEP apart), tall. Hits only count on the fight tier
+// (padUnderPlayer()?.tier === fightTier). After a clap, runes appear.
 // The rings and pillars are glow planes with the beam texture (glow.ts): each ring segment is a ribbon along the
 // ring that turns to face the camera, so it reads as a wall of light from the side and a band from above.
 import { Entity, Transform } from '@dcl/sdk/ecs'
@@ -21,7 +22,7 @@ import { ClapPattern, T } from '@shared/spire/tuning'
 // Cyan = jump, violet = double jump (palette.ts).
 const COL = { low: HUE.clap, tall: HUE.tall }
 const PILLAR_ALPHA = 0.6
-const PILLAR_WIDTH = 2.4 // the pillar plane's width per metre of the old pillar's diameter
+const PILLAR_WIDTH = 2.4 // the pillar plane's width per unit of pillar scale (the beam texture's core only fills its middle)
 const POOL = Math.min(4, Math.max(2, T.CLAP_CASCADE))
 
 type Ring = {
@@ -31,7 +32,7 @@ type Ring = {
   fired: boolean
   r: number
   age: number // seconds since it fired (stormrules.clapRing turns it into a radius and a leg)
-  back: boolean // on its way back (a fresh crossing: `passed` was cleared at the turn)
+  back: boolean // on its way back (a fresh crossing: `passed` is cleared at the turn)
   maxR: number
   delay: number
   passed: boolean
@@ -137,7 +138,7 @@ export function startClap(pattern?: ClapPattern) {
 
 function placeRing(r: Ring) {
   const N = r.segs.length
-  const h = r.clear * 0.75 // the wall's height (the old boxes): the ribbon is CLAP_RIBBON_WIDTH times wider
+  const h = r.clear * 0.75 // the wall's height: the ribbon is CLAP_RIBBON_WIDTH times wider
   const y = TIER_Y[clap.tier] + h / 2
   const w = h * T.CLAP_RIBBON_WIDTH
   const eye = cameraPos()

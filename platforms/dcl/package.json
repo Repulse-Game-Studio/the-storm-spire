@@ -1,6 +1,7 @@
 {
   "name": "dcl-threejs-game-dcl",
   "version": "1.0.0",
+  "license": "MIT",
   "private": true,
   "description": "The Storm Spire for Decentraland (SDK7). Pure rules, layout and assets are shared from ../../shared and ../../assets.",
   "scripts": {

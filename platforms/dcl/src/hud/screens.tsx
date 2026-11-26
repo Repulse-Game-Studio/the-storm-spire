@@ -7,7 +7,7 @@ import { T } from '@shared/spire/tuning'
 import { restart, retry, runStyle } from '../fight'
 import { run, screen } from '../state'
 import { ui } from './art'
-import { barX, BrushBar, fitSize, Glyph, Img, slabBoxW, StrokeBox, textW, Txt } from './parts'
+import { barX, BrushBar, fitSize, Glyph, Img, StrokeBox, textW, Txt } from './parts'
 import { BRUSH, LOGO, SLABS, STAGE_COL } from './shapes'
 import { C, clamp01, fmt, hex, withA } from './theme'
 

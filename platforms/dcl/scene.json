@@ -86,5 +86,8 @@
   "featureToggles": {
     "voiceChat": "enabled",
     "portableExperiences": "enabled"
+  },
+  "worldConfiguration": {
+    "name": "rgl3.dcl.eth"
   }
 }

@@ -136,7 +136,7 @@ test('tierCharge over a climb sequence', () => {
   assert.equal(R.tierCharge(2, 2, 0, D), 'safe')
 })
 
-// ---- Task 8 fix round 1: the eye's hit test (Ruling L) and the crown shard count ----
+// ---- The boss's hit test ----
 test('eyeHit: glass first, the pupil only while charging, pulled inside the body', () => {
   const c = { x: 0, y: 10, z: 0 }
   const facing = { x: 0, y: 0, z: -1 } // the pupil faces a player at -z
@@ -154,17 +154,6 @@ test('eyeHit: glass first, the pupil only while charging, pulled inside the body
   assert.equal(R.eyeHit(from, { x: 0, y: 10, z: -2.2 }, c, facing, R0, CORE, true), 'none')
   // The core zone sits inside the body at any scale.
   for (const s of [1, 1.15, 1.4]) assert.ok(R.eyeCoreOffset(R0 * s, CORE * s) + CORE * s <= R0 * s)
-})
-
-test('crownWant: two shards lost at each HP step, never below 0', () => {
-  assert.equal(R.crownWant(1, 6, 2), 6)
-  assert.equal(R.crownWant(0.75, 6, 2), 4)
-  assert.equal(R.crownWant(0.5, 6, 2), 2)
-  assert.equal(R.crownWant(0.25, 6, 2), 0)
-  assert.equal(R.crownWant(0.2, 8, 2), 2)
-  // In game the steps are the phase thresholds (sentinel.ts CROWN_STEPS).
-  assert.equal(R.crownWant(0.89, 6, 2, [0.9, 0.64, 0.34]), 4)
-  assert.equal(R.crownWant(0.34, 6, 2, [0.9, 0.64, 0.34]), 0)
 })
 
 // ---- The wisp (companion turret) ----

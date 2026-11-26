@@ -26,7 +26,7 @@
 // during the Overload. In phase 1 at rest there are no modifiers at all: the model shows its own baked cyan, which is
 // also what a client without GltfNodeModifiers shows all the time.
 //
-// Hit volume: the weak spot is the core itself (corePos = eyePos). The body sphere (T.EYE_RADIUS) sits TITAN.bodyBack
+// Hit volume: the weak spot is the core itself (eyePos). The body sphere (T.EYE_RADIUS) sits TITAN.bodyBack
 // behind it, so rules.eyeHit's weak-spot zone (T.EYE_CORE_RADIUS) lands right on the core.
 import { Animator, EasingFunction, engine, Entity, GltfContainer, GltfNodeModifiers, Transform, Tween } from '@dcl/sdk/ecs'
 import { Color3, Color4, Quaternion } from '@dcl/sdk/math'
@@ -39,12 +39,10 @@ import { TITAN_GLB } from '@shared/spire/titanglb'
 import type { StormAttack } from '@shared/spire/tuning'
 import { T } from '@shared/spire/tuning'
 import { dclPlatform } from './adapter'
-import { lerp, place, rgb, v3, V3, wrapDeg, yawTo } from './lib'
+import { lerp, place, v3, V3, wrapDeg, yawTo } from './lib'
 import { ASSET_ROOT } from './paths'
 import { auraHue, chargeFire, chargeFx, chargeOff, followCore } from './vfx'
 
-// Per-phase HUD colours (ui.tsx HP bar); the seams glow in the matching hues (look.ts TITAN_PHASE_SEAMS).
-const STAGE_COLORS = [rgb(0.45, 0.75, 1, 0.85), rgb(0.35, 0.55, 1, 0.85), rgb(0.6, 0.4, 1, 0.85), rgb(1, 0.35, 0.45, 0.85)]
 const LAST_STAGE = T.STORM_PHASES.length - 1
 const POP_SECONDS = 0.3
 const POP_SCALE = 1.04 // a small scale pop on a big hit (the hit clip does the real recoil); no swell while casting
@@ -194,11 +192,8 @@ export function shatterSentinel() {
 
 export const eyePos = (): V3 => v3(eye.pos.x, eye.pos.y, eye.pos.z)
 
-/** The core is the weak spot only while the boss charges an attack or is overloaded (Ruling L). */
+/** The core is the weak spot only while the boss charges an attack or is overloaded. */
 export const coreActive = () => !eye.dead && (eye.hold || eye.overload)
-
-/** The weak spot: the chest core, the model's origin. */
-export const corePos = (): V3 => eyePos()
 
 /**
  * Did a projectile step `from` -> `to` hit the boss? 'core' = through the chest core while it is exposed (always
@@ -210,8 +205,6 @@ export function sentinelHit(from: V3, to: V3): 'none' | 'body' | 'core' {
   const c = v3(eye.pos.x - facing.x * k, eye.pos.y, eye.pos.z - facing.z * k)
   return eyeHit(from, to, c, facing, T.EYE_RADIUS * eye.scale, T.EYE_CORE_RADIUS * eye.scale, coreActive())
 }
-
-export const sentinelColor = (): Color4 => STAGE_COLORS[Math.min(eye.stage, STAGE_COLORS.length - 1)]
 
 // ---------------- Clips ----------------
 

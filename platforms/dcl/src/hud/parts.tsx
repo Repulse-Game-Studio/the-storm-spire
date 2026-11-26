@@ -79,8 +79,6 @@ export function Txt(props: {
 
 const FILL = { positionType: 'absolute' as const, position: { top: 0, left: 0 }, width: '100%' as const, height: '100%' as const }
 
-/** Element height of a slab (its body plus the shadow). */
-export const slabH = (name: SlabName) => slabGeom(SLABS[name]).boxH
 /** Element width of a slab whose body (before the lean) is `bodyW` px. */
 export const slabBoxW = (name: SlabName, bodyW: number) => {
   const g = slabGeom(SLABS[name])

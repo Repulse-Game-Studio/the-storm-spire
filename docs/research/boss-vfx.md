@@ -147,9 +147,10 @@ other attack files gets its own `Material.setPbrMaterial`, and repaints create m
 identical primitive materials once or once per entity is **UNVERIFIED**. If it counts per entity, we may already be
 over about 104. Moving particles to `ParticleSystem` (one material per emitter in the explorer) helps either way.
 
-### 1.4 The offline notes are stale in two places
+### 1.4 The SDK template's notes are stale in two places
 
-`docs/dcl-sdk-reference/sdk7-examples.mdc` has two examples that don't match 7.33.0:
+The SDK scene template's `sdk7-examples.mdc` (once copied into `docs/dcl-sdk-reference/`, since removed from this
+repo) has two examples that don't match 7.33.0:
 
 - **LightSource:** the example uses `PBLightSource_ShadowType.ST_HARD`, but in 7.33.0 `shadow` is a plain `bool`
   and the proto has no ShadowType.
@@ -180,7 +181,7 @@ The note's own header says it's superseded by `decentraland/sdk-skills`. Trust t
 ## 3. Where to get assets (licences checked 2026-11-25)
 
 Project rule (AGENTS.md "Licences"): free, usable in both builds with raw files downloadable; CC0 preferred; CC-BY
-only with a credit in `assets/CREDITS.md`. **Never Iragon assets or anything Harbinger-related.**
+only with a credit in `assets/CREDITS.md`.
 
 ### 3.1 Recommended
 

@@ -10,7 +10,7 @@ export function tele(base: number, chargeMul: number, min: number): number {
 }
 
 /**
- * Bolt charge time (Stormglass): CHARGE_START → CHARGE_END as the fight clock runs down (`progress`
+ * Bolt charge time: CHARGE_START → CHARGE_END as the fight clock runs down (`progress`
  * 0 at 5:00 → 1 at 0:00), × chargeMul, never below CHARGE_MIN or TELEGRAPH_MIN.
  */
 export function boltCharge(progress: number, start: number, end: number, chargeMul: number, chargeMin: number, teleMin: number): number {
@@ -19,7 +19,7 @@ export function boltCharge(progress: number, start: number, end: number, chargeM
 }
 
 /**
- * Side bolts across your path (Stormglass beginVolley): perpendicular to your velocity, or a random axis
+ * Side bolts across your path: perpendicular to your velocity, or a random axis
  * if you're standing still. `forks` 1 = one random side, 2 = both sides.
  */
 export function forkPoints(px: number, pz: number, vel: P, forks: number, spread: number, rnd: () => number): { x: number; z: number }[] {
@@ -90,7 +90,7 @@ export function wrapDeg(d: number): number {
 }
 
 /**
- * Tallow's sweep test: did a beam moving from angle a0 to a1 (travel direction `dir`, +1 = CCW) pass over
+ * The sweep test: did a beam moving from angle a0 to a1 (travel direction `dir`, +1 = CCW) pass over
  * the player's angle this frame? Angles in degrees, any range (wraps).
  */
 export function beamCrossed(a0: number, a1: number, playerDeg: number, dir: number): boolean {
@@ -100,7 +100,7 @@ export function beamCrossed(a0: number, a1: number, playerDeg: number, dir: numb
 }
 
 /**
- * Lighthouse readable reversal: speed factor of a sweeping beam. It brakes to a stop over the last `warn`
+ * Readable reversal: speed factor of a sweeping beam. It brakes to a stop over the last `warn`
  * seconds before a reversal (`nextReverse` counts down), then ramps back to full over `ramp` seconds.
  */
 export function reverseFactor(nextReverse: number, sinceReverse: number, warn: number, ramp: number): number {

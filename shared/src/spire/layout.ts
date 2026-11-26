@@ -77,7 +77,7 @@ const RAMPARTS: Pad[] = RAMPART_ANGLES.map((g): Pad => {
 const CROWN: Pad[] = [arc(3, 3.5 * S, 7 * S, 0, 360)] // inner 5.25 m: the Tempest Titan (look.ts TITAN.scale) rises through it
 
 // Approach: the base camp in the south row, a flagstone path north to the foot of the trail, then a stepped trail up
-// to the Terrace gate, walked and hopped (no updraft: the old base-camp vent flung you over the Terrace). Four 0.8 m
+// to the Terrace gate, walked and hopped (no updraft: one here would fling you over the Terrace). Four 0.8 m
 // steps (a single jump) climb the 4 m; each step runs 1 m on under the next one so there are no gaps, and the last one
 // runs under the Terrace. The camp and the path sit 6 cm proud of the floor so their stone shows over the ground.
 const TERRACE_SOUTH_Z = CENTER.z - 24 * S // the Terrace's outer edge, due south

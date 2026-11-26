@@ -1,6 +1,7 @@
 {
   "name": "dcl-threejs-game-web",
   "version": "1.0.0",
+  "license": "MIT",
   "private": true,
   "type": "module",
   "description": "three.js platform layer. Game code lives in ../../shared.",

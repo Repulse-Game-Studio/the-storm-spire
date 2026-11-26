@@ -33,7 +33,6 @@ export function freshStats() {
     xp: 0
   }
 }
-export type Stats = ReturnType<typeof freshStats>
 
 export function freshCooldowns(): Record<AbilityId, number> {
   return { ward: 0, dash: 0, lance: 0 }

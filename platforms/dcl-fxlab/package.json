@@ -1,6 +1,7 @@
 {
   "name": "dcl-threejs-game-fxlab",
   "version": "1.0.0",
+  "license": "MIT",
   "private": true,
   "description": "A Decentraland test scene that shows every boss-fight effect (shared/src/spire/fx.ts) in both texture sets. Not shipped. Uses platforms/dcl's node_modules (linked by the sync).",
   "scripts": {
