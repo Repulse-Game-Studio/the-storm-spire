@@ -14,6 +14,7 @@ import { setupGuide } from './guide'
 import { setupLevel } from './level'
 import { setupPlayer } from './player'
 import { setupPotions } from './potions'
+import { setupPreload } from './preload'
 import { setupSentinel } from './sentinel'
 import { setupMusic } from './music'
 import { setupSfx } from './sfx'
@@ -21,6 +22,7 @@ import { setupStorm } from './storm'
 import { setupUi, uiTick } from './ui'
 
 export function main() {
+  setupPreload() // first: the client starts downloading every file before the systems below ask for them
   setupSfx()
   setupMusic()
   setupFx()

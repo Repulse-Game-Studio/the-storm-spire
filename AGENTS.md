@@ -261,6 +261,11 @@ isn't the same in every direction.
   runs automatically before `start`, `build` and `deploy`. When you change
   assets while `npm run dcl` is running, run `npm run sync:dcl -- --watch` in
   another terminal, or re-run `npm run sync:dcl`.
+- **Preloading (Decentraland):** `sync-dcl.mjs` also lists every shipped model,
+  image, sound and video in `platforms/dcl/src/preload.generated.json`, and
+  `src/preload.ts` asks the client for all of them at scene start with one
+  `AssetLoad` (it logs `[preload] N files in S s`). New assets are picked up
+  automatically; a new folder only needs a place in `PRELOAD_ORDER`.
 - Paths in code are always relative to `assets/` and go through
   `shared/src/assets.ts`. Each adapter adds its own prefix.
 - **Formats:**
@@ -369,6 +374,22 @@ be on the World's deploy allow-list: check it at
 Each deploy replaces the World's scene. Visit it at
 `https://decentraland.org/jump?realm=rgl3.dcl.eth`. Never deploy without the
 user's explicit approval, and never after the jam deadline.
+
+The allow-listed wallet is a Decentraland social-login wallet, which the CLI's
+MetaMask signing page can't use, so in practice the team publishes from the
+Decentraland Creator Hub (open `platforms/dcl`, Publish, Publish to World). Run
+`npm run sync:dcl` first: the Creator Hub's build skips our sync step. Don't
+place anything in the Creator Hub's visual editor (the game is built in code),
+and don't commit the editor files it writes (`main.composite`, `main.crdt`,
+`.editor/`).
+
+After each deploy Decentraland converts the models and textures into asset
+bundles; until that finishes the client loads raw files, which is slower. Check
+the conversion at
+`https://asset-bundle-registry.decentraland.org/entities/status/0,0?world_name=rgl3.dcl.eth`
+and the queue at `https://asset-bundle-registry.decentraland.org/queues/status`.
+The queue can take hours in jam week, so make the final deploy well before the
+deadline.
 
 CI (`.github/workflows/build.yml`) type-checks shared code, runs the tests
 and builds both platforms on every push.
