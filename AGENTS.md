@@ -110,7 +110,6 @@ tools/
   make-sfx.mjs          The synth voices make-audio renders for every `synth` recipe (today: every effect)
   make-fx.mjs           Builds assets/textures/fx (draws the gen set, imports the Kenney set); png.mjs is its PNG reader/writer
   make-hud.mjs          Draws assets/ui/*.png (HUD shapes, glyphs, markers) from SVG with headless Chrome
-  hud-preview/          The real HUD in a browser, with the SDK and game modules swapped for shims (npm run hud:preview)
   preview-art.mjs       Writes a quick three.js art preview to tools/.cache/preview.html
   generate-placeholder-assets.mjs  Regenerates the placeholder floor/sky/marker
   launch-dcl-proton.sh  Opens the preview in a Windows DCL client under Proton (Linux)
@@ -137,7 +136,7 @@ docs/
 | A particle effect | A recipe in `shared/src/spire/fx.ts` (a new texture: `FX_TEXTURES` + `tools/make-fx.mjs`, then `npm run fx`), fired from `platforms/dcl/src/vfx.ts` | Try it in `platforms/dcl-fxlab` first |
 | Any other asset (texture, sky) | `assets/…` + an entry in `shared/src/assets.ts` | Reference via `Assets.*`, never a string literal |
 | A world setting (spawn, parcels, sky, fog) | `shared/world.json` | Never edit `platforms/dcl/scene.json` for these |
-| HUD (Decentraland) | `platforms/dcl/src/ui.tsx` and `platforms/dcl/src/hud/` | Strings come from `shared/src/spire/onboarding.ts`; a new shape goes in `hud/shapes.ts`, then `npm run hud`. Try it with `npm run hud:preview` |
+| HUD (Decentraland) | `platforms/dcl/src/ui.tsx` and `platforms/dcl/src/hud/` | Strings come from `shared/src/spire/onboarding.ts`; a new shape goes in `hud/shapes.ts`, then `npm run hud` |
 | HUD (web) | `hud` in `shared/src/game.ts` (`HudModel`) + `platforms/web/src/ui.ts` | |
 | A new engine capability (sound, animation, tween, text, raycast…) for shared code | Add a method to `Platform` in `shared/src/platform.ts`, implement it in **both** adapters, document it below | Never call engine APIs from shared code |
 | Player movement / camera feel (web only) | `platforms/web/src/player.ts` (`PLAYER` constants) | Decentraland's avatar is built in |
@@ -354,7 +353,6 @@ Elsewhere, `npm run dcl` does both. Leave both running until the user asks to st
 | `npm run audio` | Rebuild `assets/sfx/*.mp3` and `assets/music/*.ogg` (and `assets/ambience/*.ogg` if any) from `tools/audio.recipes.mjs` (downloads sources once into `tools/.cache/audio/`, `-- --offline` uses only the cache); also writes `shared/src/spire/audioclips.ts` and the audio credits. `npm run sfx` is the same |
 | `npm run fx` | Rebuild `assets/textures/fx/` (both sets; downloads Kenney's packs once into `tools/.cache/kenney/`); `-- gen` or `-- kenney` builds one |
 | `npm run fxlab -- --no-client --port 8001` | The FX lab scene (`platforms/dcl-fxlab`); open it with `DCL_PORT=8001 npm run dcl:proton` |
-| `npm run hud:preview` | Serve the real HUD in a browser at http://localhost:5180 (`-- --port N`), with the SDK and game modules swapped for shims; it rebuilds on every page load |
 | `npm run hud` | Redraw `assets/ui/*.png` and the HUD font metrics (`tools/make-hud.mjs`; needs Chrome or Chromium, `CHROME=` to point at it). Shape numbers live in `platforms/dcl/src/hud/shapes.ts` |
 | `npm run preview:art` | Write `tools/.cache/preview.html`, a quick three.js look at the art (see `docs/GAME.md`, Art) |
 | `npm run sync:dcl` | Copy assets and regenerate `scene.json` fields manually |

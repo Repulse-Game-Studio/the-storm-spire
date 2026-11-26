@@ -90,9 +90,6 @@ F: Back to start) sit underneath. The rows and ranks are `shared/src/spire/score
   the art and the layout can't drift. Change a shape there, then rerun `npm run hud`.
 - `npm run sync:dcl` lists `assets/ui` and `assets/fonts` in `hud/art.generated.json`. Until a file is in the
   scene, the HUD draws a plain colour in its place instead of a missing texture.
-- `npm run hud:preview` serves a review page at http://127.0.0.1:5180 that runs the real `ui.tsx` and `hud/*` in the
-  browser (through a small React-ECS-to-DOM shim in `tools/hud-preview/shim/`) over screenshot plates, one entry per
-  HUD state, with pinned comments saved to `tools/hud-preview/comments.json`.
 - `world.json` `debug.hud: true` adds a debug button and panel at top 16, left 360, clear of the client's minimap.
 
 ## Where it came from
