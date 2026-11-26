@@ -268,7 +268,7 @@ function tryFire(w: Wisp, at: V3) {
   if (w.cd > 0) return
   const shards = aliveShards().filter((s) => s.state !== 'emerge') // rising Shardlings can't be hit yet
   const centres = shards.map(shardCenter)
-  const eyeAt = eye.dead ? null : eyePos()
+  const eyeAt = eye.dead || run.overload > 0 ? null : eyePos() // stunned, it only takes stomps: the wisp holds fire
   const clear = (p: V3, q: V3) => lineClear(p, q, BLOCKERS, PADS, SLAB)
   const pick = pickWispTarget(playerChest(), at, centres, eyeAt, T.COMPANION_ADD_RANGE, T.SPARK_RANGE, clear)
   let target: SparkTarget = null

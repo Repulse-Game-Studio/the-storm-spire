@@ -4,7 +4,7 @@ import { T, type TalentId } from '../src/spire/tuning.ts'
 
 test('fight constants', () => {
   assert.equal(T.FIGHT_SECONDS, 300)
-  assert.equal(T.BOSS_HP, 5500)
+  assert.equal(T.BOSS_HP, 5000)
   assert.equal(T.PLAYER_HP, 100)
 })
 

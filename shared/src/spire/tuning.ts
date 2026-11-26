@@ -102,7 +102,7 @@ export const T = {
   LAST_TICKS: 10, // a tick sound every second for the last 10 s
 
   // ---- The Sentinel ----
-  BOSS_HP: 5500, // with WISP_DAMAGE, the Lance and the phase thresholds: phase 1 ends ~1:00, a typical run kills it ~4:10 (shared/test/balance.test.ts). 5600 before level 3 became the Lance-form pick, 5200 while the Lance was out
+  BOSS_HP: 5000, // with WISP_DAMAGE, the Lance and the phase thresholds: phase 1 ends ~0:55, a typical run kills it ~4:18 (shared/test/balance.test.ts). 5500 before Overloads took only stomp damage, 5600 before level 3 became the Lance-form pick
   BOSS_FLASH_SECONDS: 0.09,
 
   // ---- Phases (by Sentinel HP). The phase index never goes back down. ----
@@ -156,7 +156,7 @@ export const T = {
   OVERLOAD_HOVER: 4.75, // during an Overload the eye sinks to tier y + this (closer for the wisp and the Lance)
 
   // ---- Phase break: Overload ----
-  OVERLOAD_SECONDS: 6.5, // stalled, dim, no attacks; it takes OVERLOAD_DAMAGE_MUL damage
+  OVERLOAD_SECONDS: 6.5, // stalled, dim, no attacks; only stomps hurt it, at OVERLOAD_DAMAGE_MUL (wisp, Lance, parries: immune)
   OVERLOAD_DAMAGE_MUL: 1.5,
   OVERLOAD_RUNES: 3, // storm runes that light up for stomping
   OVERLOAD_XP: 50,

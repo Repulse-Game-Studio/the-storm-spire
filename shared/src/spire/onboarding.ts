@@ -55,7 +55,7 @@ export type WarnKind = 'gust' | 'overload' | 'charging' | 'cast' | 'skyfall'
  * the tracker during the first cast / the first Skyfall of a run (the cast bar itself names the answer). */
 export const FIRST_TIME: Record<WarnKind, string> = {
   gust: 'Wind shoves you sideways. Step inward',
-  overload: 'The Sentinel is stunned. Stomp the runes',
+  overload: 'Only stomps hurt it now. Stomp the runes',
   charging: 'This floor will burn. Ride an updraft up',
   cast: 'Read the attack, then dodge',
   skyfall: 'Step out of your red circle'
@@ -101,6 +101,9 @@ export const POTION = {
 }
 
 // ---------------- Feedback words ----------------
+
+/** A hit that isn't a stomp during an Overload (the boss is immune to it), once per Overload. */
+export const OVERLOAD_IMMUNE = 'Immune while stunned: only stomps hurt it'
 
 /** The skill pop over the avatar. */
 export const POP = { dodged: 'DODGED', jumped: 'JUMPED', parry: 'PARRY', stomp: 'STOMP', sheltered: 'SHELTERED' }
@@ -162,7 +165,7 @@ export const BANNERS = {
   /** One short line per phase under its name (the slab is one line). */
   phaseSub: ['READ THE CAST, THEN DODGE', 'SWEEPS AND SHARDLINGS JOIN THE FIGHT', 'SKYFALL: STEP OUT OF THE RED CIRCLES', 'EVERYTHING AT ONCE. FINISH IT!'],
   overload: 'OVERLOAD',
-  overloadSub: (mul: number) => `STOMP THE RUNES: IT TAKES x${mul} DAMAGE`,
+  overloadSub: (mul: number) => `ONLY STOMPS HURT IT: x${mul} DAMAGE`,
   climbKicker: 'THE STORM CLIMBS',
   climbSub: (tier: string) => `RIDE THE UPDRAFTS TO THE ${String(tier).toUpperCase()}`,
   climb: (tier: string) => `The storm climbs: ride the updrafts to the ${tier}`,

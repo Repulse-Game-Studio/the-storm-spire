@@ -127,7 +127,7 @@ storm giant of slate plates with a glowing crystal core, its lower body a whirli
 starts weak, and **levels and wisp talents are what make it strong**. Your job is to survive, keep the wisp in
 sight of the eye, **read its cast bar and dodge**, parry its Storm Orb with the ward, Gale Dash out of trouble and
 stomp the runes. You have three abilities from the start (Grounding Ward, Gale Dash and Beacon Lance), level up inside
-the run and pick talents. It has **5500 HP**, you have **100 HP** to start, and there's a **5:00
+the run and pick talents. It has **5000 HP**, you have **100 HP** to start, and there's a **5:00
 clock**. At 0:00 the storm breaks: an unblockable Skyfall that kills you.
 
 ### Controls
@@ -206,7 +206,7 @@ deal no Sunspark damage). The end screen counts its shots and hits (**Wisp hits*
   also warned in the world (a marker, and its core and eyes glow the attack's colour while it winds up) and with a sound. The eye stays over the arena centre the whole fight: it only
   moves up, when a new phase starts, and turns to face you.
 - **Your wisp hits it.** Damage gives XP (0.085 per point), and **XP gives levels**. At each phase break the eye
-  **Overloads**: it stalls for 6.5 s, dims, takes ×1.5 damage, and **3 storm runes** light up on
+  **Overloads**: it stalls for 6.5 s, dims, is **immune to everything but stomps** (they deal ×1.5; the wisp holds fire, a Lance or parry does nothing and a line says so once), and **3 storm runes** light up on
   your tier. **Jump and land on a rune** (from at least 0.9 m up) to stomp it: 20 dmg and +25 XP.
 - **The fight climbs.** When the Overload ends, the eye rises 12 m to hover over the next tier (2.5 s)
   and the **updraft vents to that tier switch on** (sound, glow, HUD line). You have to be up there
@@ -389,6 +389,10 @@ Swarm), each with its own path card; two evolutions, five ability/climbing upgra
 the eye), Chain Spark's arcs, Swarm's motes, the third wisp, Glass Wisp and Stormbound (4 stacks on average). The
 ability and climbing upgrades aren't in the model. `balance.test.ts` checks that the three aspects kill the eye within
 15 s of each other (now about 4:00 / 3:56 / 4:00 for Sunfire / Prism / Swarm).
+
+**Only stomps hurt it in an Overload (2026-11-26).** The wisp, the Lance and parries no longer count between phases
+(stomps keep ×1.5). That took about 20 s of ×1.5 damage out of a run, so the eye went from 5500 to **5000 HP**: a
+typical kill is ~4:18 and phase 1 ends at ~0:55.
 
 **Lance forms at level 3 (2026-11-26).** The second level-up is now the Lance's form instead of a wisp card, so the
 wisp is a little behind from 1:00 on. The model counts the forms, their cards and the plain Lance upgrades (forks

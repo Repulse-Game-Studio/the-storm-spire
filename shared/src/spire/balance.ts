@@ -282,7 +282,7 @@ export type SimResult = {
 /**
  * Coarse fight model, 0.1 s steps. Wisp damage (× uptime) first pays off Shardling HP, the rest hits the eye
  * (Piercing Light lets half of the Shardling damage carry on into the eye). Overloads start at each phase's HP
- * threshold with the same phase floors as fight.ts, multiply damage and bring stomps. The Beacon Lance fires on
+ * threshold with the same phase floors as fight.ts; during one only the stomps hurt it (× OVERLOAD_DAMAGE_MUL). The Beacon Lance fires on
  * cooldown from the start. XP from eye damage, dodged moves, parries, stomps, overloads and Shardlings levels you
  * up through XP_TO_NEXT; each level-up shows an offer and `plan.pick` chooses.
  */
@@ -320,8 +320,10 @@ export function simulateRun(P: SimParams, plan: RunPlan): SimResult {
     }
   }
   const floorHp = () => (overload > 0 ? minHp : phases[stage + 1] ? Math.max(1, threshold(stage + 2) + 1) : 0)
-  const hitEye = (amount: number) => {
+  // During an Overload only stomps hurt it (× OVERLOAD_DAMAGE_MUL); the wisp, the Lance and parries do nothing.
+  const hitEye = (amount: number, stomp = false) => {
     if (killAt !== null) return
+    if (overload > 0 && !stomp) return
     const d = amount * (overload > 0 ? P.OVERLOAD_DAMAGE_MUL : 1)
     const before = hp
     hp = Math.max(floorHp(), hp - d)
@@ -340,7 +342,7 @@ export function simulateRun(P: SimParams, plan: RunPlan): SimResult {
       shardDebtXp = 0
       gainXp(P.OVERLOAD_XP)
       for (let i = 0; i < plan.stompsPerOverload; i++) {
-        hitEye(P.RUNE_DAMAGE * dmgMul() * (1 + P.THUNDERSTEP_DMG * rk(ranks, 'thunderstep')))
+        hitEye(P.RUNE_DAMAGE * dmgMul() * (1 + P.THUNDERSTEP_DMG * rk(ranks, 'thunderstep')), true)
         gainXp(P.RUNE_XP)
       }
     }
