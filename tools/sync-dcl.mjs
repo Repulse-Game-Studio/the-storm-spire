@@ -6,6 +6,8 @@
 //      shared/world.json into scene.json.
 //   3. Writes platforms/dcl/src/hud/art.generated.json: which HUD images (assets/ui) and fonts (assets/fonts) exist,
 //      so the HUD draws its colour fallback for a missing file (git-ignored).
+//   4. Writes platforms/dcl/src/preload.generated.json: every shipped file the client can preload (models, images,
+//      sounds, videos), in load order, for src/preload.ts (git-ignored).
 // Pass --watch to keep copying assets while `npm run dcl` is running.
 //
 // --scene <dir> prepares another scene folder instead (e.g. platforms/dcl-fxlab, the effects test scene): it copies
@@ -23,21 +25,45 @@ const SCENE = sceneArg > 0 ? join(REPO, process.argv[sceneArg + 1]) : null
 const DEST = join(SCENE ?? join(REPO, 'platforms/dcl'), 'assets/shared')
 const SCENE_JSON = join(REPO, 'platforms/dcl/scene.json')
 const ART_JSON = join(REPO, 'platforms/dcl/src/hud/art.generated.json')
+const PRELOAD_JSON = join(REPO, 'platforms/dcl/src/preload.generated.json')
 
 function copyAssets() {
   rmSync(DEST, { recursive: true, force: true })
   // ui-src/ holds the full-size art make-hud draws the HUD textures from; the scene only needs ui/.
   cpSync(SRC, DEST, { recursive: true, filter: (p) => !p.endsWith('.md') && !p.endsWith('.blend') && !p.includes(`${join(SRC, 'ui-src')}`) })
   console.log(`[sync-dcl] copied assets/ -> ${DEST}`)
-  if (!SCENE) writeArtManifest()
+  if (!SCENE) {
+    writeArtManifest()
+    writePreloadManifest()
+  }
+}
+
+// The file types the client's AssetLoad preloads, and the folder order to ask for them in: what the walk-up camp shows
+// first, then the HUD, then sounds, and the (large) cinematic videos last.
+const PRELOAD_EXT = /\.(glb|gltf|png|jpe?g|mp3|ogg|wav|mp4)$/i
+const PRELOAD_ORDER = ['models', 'sky', 'textures', 'ui', 'sfx', 'music', 'videos']
+
+function writePreloadManifest() {
+  const rank = (f) => {
+    const i = PRELOAD_ORDER.indexOf(f.split('/')[0])
+    return i < 0 ? PRELOAD_ORDER.length : i
+  }
+  const files = readdirSync(DEST, { recursive: true })
+    .map((f) => String(f).replaceAll('\\', '/'))
+    .filter((f) => PRELOAD_EXT.test(f))
+    .sort((a, b) => rank(a) - rank(b) || a.localeCompare(b))
+  writeIfChanged(PRELOAD_JSON, JSON.stringify({ files }, null, 2) + '\n', 'src/preload.generated.json')
+}
+
+function writeIfChanged(path, text, label) {
+  if (existsSync(path) && readFileSync(path, 'utf8') === text) return
+  writeFileSync(path, text)
+  console.log(`[sync-dcl] updated ${label}`)
 }
 
 function writeArtManifest() {
   const list = (dir) => (existsSync(join(SRC, dir)) ? readdirSync(join(SRC, dir)).filter((f) => !f.endsWith('.md') && !f.endsWith('.txt')).map((f) => `${dir}/${f}`) : [])
-  const next = JSON.stringify({ files: [...list('ui'), ...list('fonts')].sort() }, null, 2) + '\n'
-  if (existsSync(ART_JSON) && readFileSync(ART_JSON, 'utf8') === next) return
-  writeFileSync(ART_JSON, next)
-  console.log('[sync-dcl] updated src/hud/art.generated.json')
+  writeIfChanged(ART_JSON, JSON.stringify({ files: [...list('ui'), ...list('fonts')].sort() }, null, 2) + '\n', 'src/hud/art.generated.json')
 }
 
 function writeSceneJson() {
