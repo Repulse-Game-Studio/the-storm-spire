@@ -4,7 +4,7 @@
 // "Typical run" assumptions (RunPlan below):
 //  - the wisp (and the Lance) has a clear line to the eye 70 % of fight time (cover, climbing, dodging);
 //  - 25 % of the wisp's hits on the eye land on the exposed pupil (charge and Overload windows) and always crit;
-//  - 5 moves a minute dodged cleanly (DODGE_XP each; about 2 in 3 of the eye's moves) and 3 parries (1:10, 2:30,
+//  - 8 moves a minute dodged cleanly (DODGE_XP each; about 2 in 3 of the eye's moves) and 3 parries (1:10, 2:30,
 //    3:50; the ward is there from the start);
 //  - the Beacon Lance released at 75 % charge on cooldown from the start;
 //  - 2 rune stomps per Overload (3 Overloads → 6 stomps), and the Overload XP;

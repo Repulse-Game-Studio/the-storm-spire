@@ -39,13 +39,9 @@ live in `platforms/dcl/src/hud/shapes.ts`, timings in `T.HUD` (`shared/src/spire
 ## Screen map
 
 **Top centre: boss block.** The boss name (34 px) on the left, the phase chip (yellow) and any state chips (cyan,
-e.g. WEAK SPOT, STAGGERED) on the right. Under them the boss bar, in one of two styles picked by `T.HUD.bossBar`:
-
-- `connected` (the one in use): one slanted bar with the bolts sitting on it at the phase thresholds.
-- `split`: four slanted segments, one per phase, draining right to left, with a lightning bolt between each. An
-  emptied segment turns to the gone colours.
-
-Either way a passed phase greys its bolt, and the part just lost shows white and shrinks over `CHIP_SECONDS`.
+e.g. WEAK SPOT, STAGGERED) on the right. Under them the boss bar: one inked brush-stroke bar with a lightning
+bolt sitting on it at each phase threshold. A passed phase greys its bolt, and the part just lost shows white and
+shrinks over `CHIP_SECONDS`.
 
 **Top right: clock.** m:ss on a violet slab (44 px). In the last 30 s it pulses yellow and white.
 
@@ -58,11 +54,12 @@ warning's colour.
 line. The HP fill is green. Under `T.HUD.lowHp` (30 %) the HP bar turns magenta and pulses, and the edges get a faint red vignette.
 
 **Bottom right: kit.** The wisp's round badge ("Wisp 4.4/s") with a ring that grows and fades after each shot
-(`wispRing`). Then one violet square per unlocked ability, with a coloured state stripe, and its key cap underneath.
-On cooldown the key cap becomes a violet slab with a cyan rim showing the seconds. Locked slots aren't shown.
+(`wispRing`). Then one violet square per ability (Grounding Ward, Gale Dash, Beacon Lance: all three from the start), with a
+coloured state stripe, and its key cap underneath. On cooldown the key cap becomes a violet slab with a cyan rim
+showing the seconds.
 
-**Over the avatar.** Short skill pops (DODGED, PARRY…) for `POP_SECONDS`, and the lance charge line with its
-minimum-charge tick.
+**Over the avatar.** Short skill pops (DODGED, PARRY…) for `POP_SECONDS`, and the Beacon Lance charge meter: a
+hand-inked lance that fills with light while you hold the key.
 
 ## Moments
 
@@ -74,15 +71,17 @@ treatment.
 
 **Level up.** "LEVEL UP" in Anton at 76 px, yellow, centred, then three cut-corner cards that rise in one after
 another (`cardRise`, `cardStagger`). Each card has a glyph, a yellow name, a white description and rank pips. The
-selected card turns yellow with ink text and sits `cardLift` px higher. The fight keeps running. Tap E moves the
-highlight, hold E takes the card, and after `PICK_SECONDS` the highlighted card is taken for you. Cards are
-clickable too.
+selected card turns yellow with ink text and sits `cardLift` px higher. The fight is paused until you choose (no timeout). Tap E moves
+the highlight and hold E (`PICK_HOLD_SECONDS`) takes the card. With the mouse freed, a click highlights a card and a
+second click takes it.
 
 **Lobby.** Left side: a small yellow caption, the tall Anton title (170 px, two lines), and a yellow tape strip with
 V-notched ends. The boss block and the player block stay hidden until the fight starts, then fade in.
 
-**End screen.** A violet slab with the rim and the hard shadow, centred. The title is yellow on a win, magenta on a
-death. Under it are the result line, the grade and the yellow and violet buttons.
+**End screen.** Two columns. Left: the title (yellow on a win, magenta on a death), the result line, then the style
+score row by row (count × points, penalties in red) and the total. Right: the rank's own lettering (D to SSS, from
+`assets/ui-src/ranks`), its name, the rank ladder and the session's best. The yellow and violet buttons (E: Retry,
+F: Back to start) sit underneath. The rows and ranks are `shared/src/spire/score.ts`.
 
 ## Art pipeline
 
@@ -103,7 +102,7 @@ mixes and a side-by-side pick sheet. The approved mock is `final.html`, which li
 design workspace (`docs/hud-moodboard/`). Picks that shaped it:
 
 - Colours: the storm violet, with more contrast than the first try.
-- Boss bars: split by phase with lightning between them, plus a connected variant.
+- Boss bar: one connected bar with lightning bolts at the phase thresholds.
 - Skills: plain violet squares with a state stripe, no painted icons.
 - Phase change: just the lightning sweep, no black band.
 - Level-up: centred cards, with yellow names and white descriptions so the text stays readable.

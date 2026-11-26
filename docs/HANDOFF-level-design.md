@@ -1,19 +1,8 @@
-# Handoff: Storm Spire level-design review (2026-11-25)
+# Storm Spire level-design review (2026-11-25)
 
-Status: **review done, nothing implemented yet.** The user has not yet chosen which fixes to build.
-Jam deadline: 2026-11-30 23:59 UTC (Decentraland World `rgl3.dcl.eth`).
-
-## Where things stand
-
-- `main` is at `cbfab6d` (merge of PR #13, cinematics and cliff rim). PR #12 (sound) is also merged.
-- The DCL preview server was left running on port 8000 (`npm run dcl -- --no-client --port 8000`), and the client
-  was launched with `npm run dcl:proton` (Explorer MCP on :8123). The user is playtesting.
-- The pull was blocked by two untracked local videos in `assets/videos/` (`TempestTitan_intro.mp4`, `TempestTitan_outro.mp4`).
-  They differed from the versions merged in PR #13, so they were moved, not deleted, to
-  `/tmp/claude-1000/-mnt-files-Projects-dcl-threejs-game/486dec4a-db0f-40b5-91bf-df5cb1680d0c/scratchpad/videos-backup/`.
-  That folder can be cleared on reboot; ask the user whether to keep them.
-- The level-design review was a read-only code review by a Claude Fable 5.2 agent (medium effort). Nobody played the game
-  for it, so anything about feel is inferred. Line numbers were correct on `cbfab6d`.
+Status: **review done, nothing implemented yet.** These are open findings and proposals; none has been chosen or
+built. The review was a read-only code review (nobody played the game for it), so anything about feel is inferred.
+File and line references were correct on commit `cbfab6d` and have drifted since: search for the named symbol.
 
 ## Verdict
 
@@ -63,8 +52,6 @@ Jam deadline: 2026-11-30 23:59 UTC (Decentraland World `rgl3.dcl.eth`).
 - **No collider under the Terrace:** the rock there is decoration (`shared/src/spire/decor.ts:74-79`), so new players
   can walk under the arena into the centre pit. It's a dead end, not a lock.
 - **Ward key:** F does nothing in the lobby (`platforms/dcl/src/fight.ts:474`).
-- **Stale doc:** `docs/GAME.md:549-550` and `:735` describe a 20 s talent timeout, but the code pauses the fight
-  (`platforms/dcl/src/fight.ts:383-419`).
 
 ## Proposed changes (ranked by impact per effort)
 
@@ -81,8 +68,7 @@ Jam deadline: 2026-11-30 23:59 UTC (Decentraland World `rgl3.dcl.eth`).
 | 9 | Add hidden collider boxes under the Terrace's outer rim, y 0–3, leaving the trail open. | `platforms/dcl/src/level.ts` | S–M |
 
 Changes 1–7 are each a few lines; together they're about an hour of work. Changes 2 and 8 alter layout or decor data, so
-run `npm test` after them, because the layout and decor tests cover placement. Then ask the user to playtest with
-"dcl test".
+run `npm test` after them, because the layout and decor tests cover placement. Then playtest in the client.
 
 ## Playtest questions for the user
 
@@ -95,6 +81,6 @@ run `npm test` after them, because the layout and decor tests cover placement. T
 ## Constraints to keep
 
 - Prefer changes to layout, spawns, timings and text over new art.
-- Use CC0 art only (Quaternius, Kenney, poly.pizza) or art already in the repo. Never use Iragon assets or the old Harbinger boss.
+- Use CC0 art only (Quaternius, Kenney, poly.pizza) or art already in the repo.
 - Keep the sound subtle: no ambience, quiet SFX, music only during the fight.
 - Proton can't play DCL video; the cinematics use a camera cut.

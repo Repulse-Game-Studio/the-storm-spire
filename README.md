@@ -2,10 +2,29 @@
 
 Our entry for a **Decentraland game jam**: a 5:00 boss fight on a ruined
 mountain observatory in a thunderstorm. Climb four broken stone tiers while
-your little sunfire wisp shoots the **Stormglass Sentinel**, a giant crystal
-eye. Turn its own attacks against it: parry its Storm Orb, stomp its runes,
-jump its thunderclap rings, hide from Skyfall. Level up and pick talents
-during the run, and shatter it before the storm breaks at 0:00.
+your little sunfire wisp shoots the **Stormglass Sentinel**, a storm giant
+(the Tempest Titan) hovering over the open centre. Turn its own attacks
+against it: parry its Storm Orb, stomp its runes, jump its Thunderclap rings
+on the way out and on the way back, step out of Skyfall's circles. Level up
+and pick talents during the run, and bring it down before the storm breaks
+at 0:00.
+
+## What's in the game
+
+- **The wisp** does the shooting, on its own. At level 2 you choose its path
+  (Sunfire, Prism or Swarm); talents and levels make it strong.
+- **Three abilities from the start**: Grounding Ward (**F**, parries a Storm
+  Orb back), Gale Dash (**1**) and Beacon Lance (**2**, hold to charge,
+  release). At level 3 you choose the Lance's form (Stormpiercer, Fork Lance
+  or Quickdraw). **E** picks talents (tap: next card, hold: take it).
+- **Four phases, four tiers**: every move is announced on a cast bar. Between
+  phases the Sentinel Overloads and only rune stomps hurt it; then the fight
+  climbs a tier and the stone below charges.
+- **Attacks**: forked lightning, Storm Orbs that splash where they land,
+  Thunderclap rings that go out and come back, the Prism Sweep, Shardlings,
+  gusts and Skyfall.
+- **Intro and outro cinematics**, synth sound effects, fight-only music, and
+  an end screen with a style score and a rank from D to SSS.
 
 It ships as a **Decentraland World** (SDK7). A standalone **three.js web
 game** built from the same rules, layout and assets comes after the jam.
@@ -24,7 +43,8 @@ Requires **Node.js 22.18** or later.
 npm run setup     # install everything (once)
 npm run dcl       # play it: Decentraland preview (opens the desktop client)
 npm run web       # three.js build: walk the arena (the fight isn't ported yet)
-npm test          # rules, layout, balance and art-placement tests
+npm test          # rules, layout, balance and art-placement tests, plus the model contract checks
+npm run typecheck # shared (no DOM/Node), web and Decentraland type checks
 npm run build     # build both
 ```
 
@@ -35,19 +55,20 @@ your paths in `.env.local` first, using `.env.example` as a template.
 ## One game, two builds
 
 ```
-assets/      shared models (CC0 Quaternius, generated), sounds (generated), sky, textures
+assets/      shared models, sounds, effect textures, HUD images, fonts and the two cinematics (CREDITS.md lists every source)
 shared/      engine-free code: the game's rules and data (src/spire/), world.json, the Platform interface
 platforms/
   dcl/       Decentraland: the full Storm Spire runtime + HUD
+  dcl-fxlab/ a test scene (never shipped) that shows every particle effect
   web/       three.js: adapter, third-person player, HUD (shows the arena so far)
-tools/       model and sound builders, asset sync, art preview, Proton launcher
-docs/        GAME.md (the game) and the offline SDK7 reference
+tools/       model, sound, effect-texture and HUD builders, asset sync, previews, Proton launcher
+docs/        GAME.md (the game), UI-DESIGN.md (the HUD), research notes, and concepts/ (the Blender scripts that build the boss and the Shardling)
 ```
 
 Everything that doesn't need an engine is shared: the level layout, the rules
 (surfaces, line of sight, tier charging, targeting), every tuning number, the
-balance model, onboarding text, where each decoration goes, how the Sentinel
-is assembled, and every model and sound. Both builds read the same files.
+balance model, onboarding text, the style score, where each decoration goes,
+the boss model's clips and glow plan, and every model and sound. Both builds read the same files.
 
 The Decentraland build runs the fight directly on the ECS for now. It grew out
 of a Decentraland-only prototype, and the jam comes first. The web build
@@ -66,3 +87,12 @@ export function startGame(p: Platform) {
 
 See **[AGENTS.md](AGENTS.md)** for the full guide: where code goes,
 coordinate systems, the assets pipeline, platform differences and commands.
+
+## Credits
+
+The boss (the Tempest Titan) and the Shardling are our own models. The arena
+art is CC0 by [Quaternius](https://quaternius.com) (via poly.pizza), the
+effect textures are CC0 by [Kenney](https://kenney.nl), the music is *Final
+Stand* by iamoneabe (CC0, OpenGameArt), and the fonts are Archivo and Anton
+(SIL OFL 1.1). Every shipped asset, with its source and licence, is listed in
+**[assets/CREDITS.md](assets/CREDITS.md)**.
