@@ -98,7 +98,8 @@ export const T = {
   FIGHT_SECONDS: 300, // 5:00. At 0:00 the storm breaks: an unblockable Skyfall kills you.
   DEBUG_SKIP_TO: 30,
   FIRST_ATTACK_DELAY: 3, // a beat to look around before the first move
-  OPENING_MOVES: [['bolts'], ['orb']] as StormAttack[][], // phase 1 always opens with these (dodge the disc, then the orb), the rest shuffled
+  // Each phase opens with its new moves, one at a time (phase 1: dodge the disc, then the orb), the rest shuffled.
+  OPENING_MOVES: [[['bolts'], ['orb']], [['sweep'], ['shards']], [['skyfall'], ['clap']], []] as StormAttack[][][],
   LAST_TICKS: 10, // a tick sound every second for the last 10 s
 
   // ---- The Sentinel ----
@@ -277,8 +278,10 @@ export const T = {
   SHARD_HIT_RADIUS: 0.85, // projectile radius against a Shardling
   SHARD_XP: 14,
   SHARD_EMERGE: 0.7, // seconds to rise out of the stone
-  SHARD_SPAWN_CLEAR: 4, // they don't rise closer than this to you (a few re-rolls)
-  SHARD_STEP_EPS: 0.5, // a step may change the surface height by at most this, so they can't leave the pads
+  SHARD_SPAWN_CLEAR: 4, // they don't rise closer than this to you …
+  SHARD_SPAWN_FAR: 14, // … or farther than this, when a few re-rolls find such a spot (else the nearest one past CLEAR)
+  SHARD_HOVER: 0.35, // they float this far above their tier (and never higher, so they can't follow you up or down a tier)
+  SHARD_BOB: 0.06, // … bobbing this much up and down
 
   // ---- Potions: one green potion lies at a random spot on each tier, placed at fight start (Retry re-rolls
   // them). Walk over it to drink it; it stays if you're at full HP. There's no potion inventory. ----
@@ -295,6 +298,7 @@ export const T = {
   WASH_Y: 1, // falling below this above a lower tier triggers a wash-back
   WASH_DAMAGE: 15,
   WASH_COOLDOWN: 3, // seconds between wash-backs (the teleport is async)
+  APPROACH_GRACE: 1.5, // seconds on the camp trail during the fight before it washes you back
   // Tier vents: sized for 12 m between tiers (14 m columns); client units, to tune in the client.
   VENT_IMPULSE: 18, // scaled by Push
   VENT_FORCE: 45, // scaled by Push

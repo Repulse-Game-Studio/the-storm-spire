@@ -1,7 +1,7 @@
 # Storm Spire level-design review (2026-11-25)
 
-Status: **review done, nothing implemented yet.** These are open findings and proposals; none has been chosen or
-built. The review was a read-only code review (nobody played the game for it), so anything about feel is inferred.
+Status: **proposals 1, 4, 5, 6 and 7 are built** (trail wash-back, per-phase openings and a later first gust,
+nearest runes, the three text lines, Shardlings within 14 m). Proposals 2, 3, 8 and 9 are still open. The review was a read-only code review (nobody played the game for it), so anything about feel is inferred.
 File and line references were correct on commit `cbfab6d` and have drifted since: search for the named symbol.
 
 ## Verdict
@@ -45,7 +45,7 @@ File and line references were correct on commit `cbfab6d` and have drifted since
 
 ### 4. Smaller issues
 
-- **Shardlings on the Ramparts:** they spawn anywhere on the tier (`platforms/dcl/src/adds.ts:142`), get stranded on
+- **Shardlings on the Ramparts** (fixed: they now rise within 14 m and fly over gaps): they spawned anywhere on the tier (`platforms/dcl/src/adds.ts:142`), get stranded on
   other platforms, and fill the 8-slot pool.
 - **Rune spots inside a vent column:** the Ramparts rune spots at 90° and 270°, and the 90° entry pad, sit inside the
   Crown vents' 1.5 m columns. Standing there when Overload 3 ends launches you.

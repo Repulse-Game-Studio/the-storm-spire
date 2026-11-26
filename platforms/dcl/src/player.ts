@@ -53,7 +53,8 @@ const COL = {
 
 /** Hooks into fight.ts (set at startup). */
 export const playerHooks = {
-  damageBoss: (_amount: number, _kind: string, _at: V3, _crit: boolean, _weak: boolean) => {},
+  /** Returns false when the hit didn't land (the boss is immune during an Overload). */
+  damageBoss: (_amount: number, _kind: string, _at: V3, _crit: boolean, _weak: boolean): boolean => false,
   die: (_reason: string) => {},
   canAct: () => false,
   endScreen: () => false, // the win / death screen is up (E retries, F goes back to start)
@@ -147,6 +148,7 @@ const BOLT_POOL = 40 // Swarm (up to 5 motes) + Forkspark (2) from up to 3 wisps
 
 let wardFx: Entity
 let lanceOrb: Entity // the charge glowing in front of you
+let lanceHeld = 0 // seconds the Lance key has been held
 // The beam and Fork Lance's forks: glow ribbons (glow.ts), where each runs, and the seconds it has left. [0] = the beam.
 type LanceBeam = { e: Entity; from: V3; to: V3; w: number; t: number }
 const beams: LanceBeam[] = []
@@ -355,11 +357,12 @@ function updateBolts(dt: number) {
       if (hit !== 'none') {
         const weak = hit === 'core'
         const crit = weak || rollCrit()
-        run.stats.wispHits++
-        if (weak) run.stats.weakSpots++
-        if (crit) run.stats.crits++
         const dealt = b.dmg * (crit ? T.CRIT_MUL : 1)
-        playerHooks.damageBoss(dealt, 'wisp', b.pos, crit, weak)
+        if (playerHooks.damageBoss(dealt, 'wisp', b.pos, crit, weak)) {
+          run.stats.wispHits++
+          if (weak) run.stats.weakSpots++
+          if (crit) run.stats.crits++
+        }
         onEyeHit(b.pos, dealt, crit)
         emberBurst(b.pos, crit ? 5 : 3, 1.5)
         done = true
@@ -590,6 +593,7 @@ function onParry() {
 
 function startLance() {
   run.lanceCharge = 0
+  lanceHeld = 0
   sfx('charge')
 }
 
@@ -643,13 +647,14 @@ function releaseLance() {
     prev = p
     if (hit !== 'none') {
       end = p
-      hitEye = true
       const weak = hit === 'core'
       const crit = weak || rollCrit()
-      if (crit) run.stats.crits++
-      if (weak) run.stats.weakSpots++
-      run.stats.lanceHits++
-      playerHooks.damageBoss(dmg * (crit ? T.CRIT_MUL : 1), 'lance', p, crit, weak)
+      hitEye = playerHooks.damageBoss(dmg * (crit ? T.CRIT_MUL : 1), 'lance', p, crit, weak)
+      if (hitEye) {
+        if (crit) run.stats.crits++
+        if (weak) run.stats.weakSpots++
+        run.stats.lanceHits++
+      }
       break
     }
     if (!pierce && solidAt(p)) {
@@ -700,8 +705,7 @@ function fireForks(from: V3, dmg: number, width: number, pierced: Set<Shardling>
     const C = eyePos()
     const at = bossAimPoint({ origin: from, dir: norm(C.x - from.x, C.y - from.y, C.z - from.z) })
     if (segmentBlocked(from, at, BLOCKERS)) continue
-    if (crit) run.stats.crits++
-    playerHooks.damageBoss(each * (crit ? T.CRIT_MUL : 1), 'lance', at, crit, false)
+    if (playerHooks.damageBoss(each * (crit ? T.CRIT_MUL : 1), 'lance', at, crit, false) && crit) run.stats.crits++
     showBeam(1 + i, from, at, width * 0.5)
   }
 }
@@ -940,8 +944,9 @@ export function updatePlayer(dt: number, fdt: number) {
   }
   if (run.lanceCharge >= 0) {
     run.lanceCharge += fdt * lance.chargeRate() // Quickdraw and Swift Beacon charge it faster
+    lanceHeld += fdt // the auto-release goes by real time held, not charge
     const released = inputSystem.isTriggered(InputAction.IA_ACTION_4, PointerEventType.PET_UP) || !inputSystem.isPressed(InputAction.IA_ACTION_4)
-    if (released || run.lanceCharge >= T.LANCE_AUTO_RELEASE) releaseLance()
+    if (released || lanceHeld >= T.LANCE_AUTO_RELEASE) releaseLance()
   }
 }
 
