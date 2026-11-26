@@ -133,7 +133,7 @@ export const T = {
       bag: [['skyfall'], ['bolts'], ['sweep', 'clap'], ['bolts', 'orb'], ['orb', 'shards'], ['bolts', 'clap'], ['sweep']],
       forks: 2, trailing: true, orbs: 2, claps: ['double', 'cascade', 'tall'],
       shards: 5, shardHp: 16, shardSpeed: 3.8, sweepSpeed: 105, sweepBeams: 2, gustEvery: 12, chargeMul: 0.85,
-      blurb: 'The Crown, face to face with the eye. Everything at once. Finish it!'
+      blurb: 'The Crown, face to face with the Sentinel. Everything at once. Finish it!'
     }
   ] as StormPhase[],
   PHASE_GRACE: 2.5, // no new attacks this long after you arrive on a new phase's tier (banner time)
@@ -186,7 +186,8 @@ export const T = {
   ORB_FOLLOW_WINDUP: 0.35, // wind-up of the 2nd+ orb of a throw (the first carries the telegraph)
   ORB_SPEED: 11,
   ORB_TURN_DEG: 12, // homing, degrees per second. Running sideways beats it; a small step does not.
-  ORB_STAGGER: 0.55,
+  ORB_STAGGER: 0.8, // a throw's next orb launches this long after the one before (each aims on its own)
+  ORB_SIDE: 1.2, // … and gathers this far to the side of the first
   ORB_HIT_RADIUS: 1.1,
   ORB_SPLASH_RADIUS: 1.6,
   ORB_SPLASH_HEIGHT: 1.5, // a floor splash only hurts within this height (not through the pad above you)
@@ -322,7 +323,7 @@ export const T = {
 
   // ---- Abilities (all from the start) ----
   ABILITIES: {
-    ward: { name: 'Grounding Ward', key: 'F', cd: 5, desc: 'Parry a Storm Orb back into the eye.' },
+    ward: { name: 'Grounding Ward', key: 'F', cd: 5, desc: 'Parry a Storm Orb back into the Sentinel.' },
     dash: { name: 'Gale Dash', key: '1', cd: 6, desc: 'Dash where you look, untouchable.' },
     lance: { name: 'Beacon Lance', key: '2', cd: 16, desc: 'Hold to charge, release to pierce.' }
   } as Record<AbilityId, AbilityDef>,
@@ -382,9 +383,9 @@ export const T = {
     wispedge: { name: 'Wisp Edge', max: 3, desc: '+35 % wisp damage.', wisp: true },
     splitspark: { name: 'Forkspark', max: 2, desc: 'The wisp fires +1 side bolt (50 % damage).', wisp: true },
     keen: { name: 'Keen Light', max: 3, desc: '+12 % critical chance (crits deal x2).', wisp: true },
-    piercing: { name: 'Piercing Light', max: 1, desc: 'Wisp bolts pierce Shardlings and fly on to the eye.', wisp: true },
+    piercing: { name: 'Piercing Light', max: 1, desc: 'Wisp bolts pierce Shardlings and fly on to the Sentinel.', wisp: true },
     twinwisp: { name: 'Twin Wisp', max: 1, desc: 'A second wisp on your left shoulder (50 % damage).', wisp: true },
-    siphon: { name: 'Soul Siphon', max: 2, desc: 'Every wisp hit on the eye heals 1 HP.', wisp: true },
+    siphon: { name: 'Soul Siphon', max: 2, desc: 'Every wisp hit on the Sentinel heals 1 HP.', wisp: true },
     quickwick: { name: 'Quickflash', max: 3, desc: '-12 % to all cooldowns.', wisp: false },
     tallowskin: { name: 'Stormhide', max: 3, desc: '+25 max HP and a full heal.', wisp: false },
     perfectward: { name: 'Perfect Ground', max: 2, desc: 'Ward lasts +0.15 s, parries deal +50 %.', wisp: false },
@@ -393,20 +394,20 @@ export const T = {
     secondwind: { name: 'Second Wind', max: 1, desc: 'Once per run, a lethal hit leaves you at 1 HP.', wisp: false },
     thunderstep: { name: 'Thunderstep', max: 2, desc: 'Rune stomps deal +75 % and send a ring that burns Shardlings within 6 m.', wisp: false },
     // The path (the first level-up offers these three; you take one, and only its own card follows)
-    sunfire: { name: 'Sunfire', max: 1, desc: 'Wisp hits set the eye burning: up to 5 stacks, each burns 9 % of a bolt per second, even out of sight.', wisp: true, tag: 'aspect' },
+    sunfire: { name: 'Sunfire', max: 1, desc: 'Wisp hits set the Sentinel burning: up to 5 stacks, 9 % of a bolt per second each, even out of sight.', wisp: true, tag: 'aspect' },
     kindle: { name: 'Kindle', max: 2, desc: 'Sunfire: +4 burn stacks and +25 % burn damage.', wisp: true, tag: 'path', needs: { sunfire: 1 } },
-    prism: { name: 'Prism', max: 1, desc: 'Wisp hits on the eye split off a shard for 30 %: it hits a Shardling near you, else the eye.', wisp: true, tag: 'aspect' },
+    prism: { name: 'Prism', max: 1, desc: 'Wisp hits on the Sentinel split off a shard (30 %) at a Shardling near you, else the Sentinel.', wisp: true, tag: 'aspect' },
     refract: { name: 'Refraction', max: 2, desc: 'Prism: +1 shard split off every hit.', wisp: true, tag: 'path', needs: { prism: 1 } },
     swarm: { name: 'Swarm', max: 1, desc: 'The wisp fires 3 motes of 42 % instead of one bolt. Each rolls its own crit.', wisp: true, tag: 'aspect' },
     hive: { name: 'Hive', max: 2, desc: 'Swarm: +1 mote in every volley.', wisp: true, tag: 'path', needs: { swarm: 1 } },
     // Evolutions
-    chainspark: { name: 'Chain Spark', max: 1, desc: 'Wisp crits arc on for half their damage, to a Shardling near the hit, else the eye.', wisp: true, tag: 'evolution', needs: { splitspark: 2, keen: 3 } },
+    chainspark: { name: 'Chain Spark', max: 1, desc: 'Wisp crits arc on for half their damage, to a Shardling near the hit, else the Sentinel.', wisp: true, tag: 'evolution', needs: { splitspark: 2, keen: 3 } },
     constellation: { name: 'Constellation', max: 1, desc: 'A third wisp over your head (50 % damage).', wisp: true, tag: 'evolution', needs: { twinwisp: 1, wisphaste: 3 } },
     // Ability and climbing upgrades
     slipstream: { name: 'Slipstream', max: 1, desc: 'Gale Dash leaves a gale trail for 5 s. Wisp bolts through it deal double.', wisp: false },
     shatterstep: { name: 'Shatterstep', max: 1, desc: 'Gale Dash shatters every Shardling you pass through.', wisp: false },
     lightningrod: { name: 'Lightning Rod', max: 1, desc: 'Ward a lightning strike to ground it: no damage, and your next wisp bolt deals x4.', wisp: false },
-    updraftrider: { name: 'Updraft Rider', max: 1, desc: 'Riding an updraft fires a free volley of 6 wisp bolts at the eye.', wisp: false },
+    updraftrider: { name: 'Updraft Rider', max: 1, desc: 'Riding an updraft fires a free volley of 6 wisp bolts at the Sentinel.', wisp: false },
     grounded: { name: 'Grounded', max: 1, desc: 'Charged stone no longer slows you and burns for half.', wisp: false },
     // Risky
     glasswisp: { name: 'Glass Wisp', max: 1, desc: '+60 % wisp damage, but -30 max HP.', wisp: true, tag: 'risky' },
@@ -414,10 +415,10 @@ export const T = {
     // The Beacon Lance's form (the second level-up offers these three; you take one, and only its own card follows)
     stormpiercer: { name: 'Stormpiercer', max: 1, desc: 'Lance: +60 % damage and a wider beam. Shardlings on the line take full damage.', wisp: false, tag: 'form' },
     overcharge: { name: 'Overcharge', max: 2, desc: 'Stormpiercer: +30 % Lance damage, and the beam passes through cover.', wisp: false, tag: 'path', needs: { stormpiercer: 1 } },
-    forklance: { name: 'Fork Lance', max: 1, desc: 'The Lance forks: 2 more beams leap to Shardlings near you, else the eye, for 50 %.', wisp: false, tag: 'form' },
+    forklance: { name: 'Fork Lance', max: 1, desc: 'The Lance forks: 2 more beams leap to Shardlings near you, else the Sentinel, for 50 %.', wisp: false, tag: 'form' },
     branching: { name: 'Branching', max: 2, desc: 'Fork Lance: +1 fork, and every fork deals +15 %.', wisp: false, tag: 'path', needs: { forklance: 1 } },
     quickdraw: { name: 'Quickdraw', max: 1, desc: 'The Lance charges twice as fast and cools down 45 % faster, but deals 20 % less.', wisp: false, tag: 'form' },
-    rekindle: { name: 'Rekindle', max: 2, desc: 'Quickdraw: a Lance that hits the eye gets 25 % of its cooldown back.', wisp: false, tag: 'path', needs: { quickdraw: 1 } },
+    rekindle: { name: 'Rekindle', max: 2, desc: 'Quickdraw: a Lance that hits the Sentinel gets 25 % of its cooldown back.', wisp: false, tag: 'path', needs: { quickdraw: 1 } },
     // Plain Lance upgrades
     lancefocus: { name: 'Focused Beam', max: 3, desc: '+20 % Beacon Lance damage.', wisp: false },
     lancehaste: { name: 'Swift Beacon', max: 2, desc: 'Beacon Lance: -15 % cooldown, and it charges 15 % faster.', wisp: false }

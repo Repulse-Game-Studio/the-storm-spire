@@ -53,7 +53,10 @@ export function setupRings() {
   }
 }
 
+/** Rings are out (or about to be): no second clap until they're back. */
 export const ringsBusy = () => clap.state !== 'off'
+/** The clap is still telegraphing or has rings left to fire. Once every ring is out the boss moves on (they come back on their own). */
+export const ringsPending = () => clap.state === 'warn' || (clap.state === 'on' && rings.some((r) => !r.fired))
 export const clapName = () => (clap.state === 'off' ? '' : `clap${clap.tall ? '(tall)' : ''}:${clap.state}`)
 
 function hideRing(r: Ring) {

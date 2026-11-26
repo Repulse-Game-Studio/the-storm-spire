@@ -31,6 +31,7 @@ type Orb = {
   t: number
   wait: number
   windup: number
+  side: number // sideways offset (m) of where it gathers on the boss, so a throw's orbs don't overlap
   pos: V3
   dir: V3
   travel: number
@@ -53,6 +54,7 @@ export function setupOrb() {
       t: 0,
       wait: 0,
       windup: 0,
+      side: 0,
       pos: v3(0, 0, 0),
       dir: v3(0, 0, 1),
       travel: 0
@@ -74,8 +76,14 @@ export function resetOrb() {
   hold('orb', false)
 }
 
+/**
+ * Throw this phase's orbs one after the other: the first launches when its wind-up (the telegraph) ends, each next
+ * one ORB_STAGGER later, after its own short wind-up. Each aims at you when it launches, so they come from different
+ * angles if you move.
+ */
 export function startOrb() {
   const n = Math.max(1, phase().orbs)
+  const first = teleT(T.ORB_WINDUP)
   let k = 0
   for (const o of orbs) {
     if (k >= n) break
@@ -83,8 +91,9 @@ export function startOrb() {
     o.state = 'wait'
     o.t = 0
     tint(o.glow, COL.orb, 1, 2.5) // magenta again if it was last parried (gold)
-    o.wait = k * T.ORB_STAGGER
-    o.windup = k === 0 ? teleT(T.ORB_WINDUP) : T.ORB_FOLLOW_WINDUP
+    o.windup = k === 0 ? first : Math.min(first, T.ORB_FOLLOW_WINDUP)
+    o.wait = k === 0 ? 0 : first + k * T.ORB_STAGGER - o.windup // launches at first + k × stagger
+    o.side = k === 0 ? 0 : (k % 2 ? 1 : -1) * T.ORB_SIDE
     k++
   }
   if (!k) return
@@ -92,12 +101,13 @@ export function startOrb() {
   sfx('warn') // the cast bar (storm.ts) carries the HUD line
 }
 
-/** Where an orb gathers: on the eye's surface, on the side facing you. */
-function mouth(chest: V3): V3 {
+/** Where an orb gathers: on the boss's core sphere, on the side facing you, `side` m to the side. */
+function mouth(chest: V3, side: number): V3 {
   const e = eyePos()
   const d = norm(chest.x - e.x, chest.y - e.y, chest.z - e.z)
   const k = T.EYE_RADIUS * eye.scale + T.ORB_SIZE * 0.5
-  return v3(e.x + d.x * k, e.y + d.y * k, e.z + d.z * k)
+  const h = Math.hypot(d.x, d.z) || 1
+  return v3(e.x + d.x * k + (-d.z / h) * side, e.y + d.y * k, e.z + d.z * k + (d.x / h) * side)
 }
 
 export function updateOrb(dt: number, clock: number) {
@@ -115,7 +125,7 @@ export function updateOrb(dt: number, clock: number) {
     } else if (o.state === 'windup') {
       targeted = true
       const k = Math.min(1, o.t / o.windup)
-      o.pos = mouth(chest)
+      o.pos = mouth(chest, o.side)
       const s = T.ORB_SIZE * (0.3 + 0.7 * k)
       const t = Transform.getMutable(o.e)
       t.position = o.pos

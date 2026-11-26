@@ -55,7 +55,7 @@ export type WarnKind = 'gust' | 'overload' | 'charging' | 'cast' | 'skyfall'
  * the tracker during the first cast / the first Skyfall of a run (the cast bar itself names the answer). */
 export const FIRST_TIME: Record<WarnKind, string> = {
   gust: 'Wind shoves you sideways. Step inward',
-  overload: 'The eye is stunned. Stomp the glowing runes',
+  overload: 'The Sentinel is stunned. Stomp the runes',
   charging: 'This floor will burn. Ride an updraft up',
   cast: 'Read the attack, then dodge',
   skyfall: 'Step out of your red circle'
@@ -203,11 +203,11 @@ export const END = {
     wonLine: (left: string) => `CLEARED WITH ${left} ON THE CLOCK`
   },
   tips: {
-    time: 'The storm breaks at 0:00. Your wisp is your damage: take wisp talents and keep it in sight of the eye.',
+    time: 'The storm breaks at 0:00. Your wisp is your damage: take wisp talents and keep it in sight of the Sentinel.',
     wash: 'Ride the updrafts, not the edges. A fall washes you back and costs HP.',
-    parry: 'Press F just as a Storm Orb reaches you. A parry sends it back into the eye.',
+    parry: 'Press F just as a Storm Orb reaches you. A parry sends it back into the Sentinel.',
     skyfall: 'Skyfall drops lightning on red circles, one under your feet. Step out of it and stand between them.',
-    sweep: "Jump the prism sweep as the beam reaches you, or get out of the eye's sight.",
+    sweep: "Jump the prism sweep as the beam reaches you, or get out of the Sentinel's sight.",
     potion: 'Every tier has one green potion (a green light marks it). Walk over it to heal 35 %.',
     move: 'Keep moving. Jump the rings, stay off charged stone, stomp the runes in an Overload.'
   }

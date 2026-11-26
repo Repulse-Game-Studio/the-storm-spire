@@ -46,7 +46,7 @@ import {
   warning
 } from './state'
 import { sfx, stopAllSfx } from './sfx'
-import { attackBusy, attackNames, beginCast, debugCast, debugClap, debugGust, finalSkyfall, resetStorm, stormHooks, updateStorm } from './storm'
+import { attackBusy, attackNames, beginCast, clapOut, debugCast, debugClap, debugGust, finalSkyfall, resetStorm, stormHooks, updateStorm } from './storm'
 import { openingBag } from '@shared/spire/stormrules'
 import { BANNERS } from '@shared/spire/onboarding'
 import { scoreRows, scoreTotal } from '@shared/spire/score'
@@ -332,7 +332,12 @@ function updateScheduler(dt: number) {
   nextIn -= dt
   if (nextIn > 0 || grace > 0) return
   if (!bag.length) bag = shuffle(phaseDef().bag)
-  const move = bag.shift()!
+  let move = bag.shift()!
+  // The last clap's rings are still out: that move waits at the back of the bag (beginCast drops a clap it can't start).
+  if (move.includes('clap') && clapOut() && bag.length) {
+    bag.push(move)
+    move = bag.shift()!
+  }
   lastMove = move
   beginCast(move) // the cast bar fills, then the move fires; the gap counts once it has fully resolved
   nextIn = phaseDef().gap

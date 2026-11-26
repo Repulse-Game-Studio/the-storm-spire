@@ -197,7 +197,7 @@ export function Debug() {
         textWrap="wrap" uiTransform={{ minHeight: 16, width: 294 }}
       />
       <Label
-        value={`eye sees you: ${eyeSeesPlayer() ? 'yes' : 'no'}  wisp: ${companionTarget()}`}
+        value={`boss sees you: ${eyeSeesPlayer() ? 'yes' : 'no'}  wisp: ${companionTarget()}`}
         fontSize={12}
         textAlign="middle-left"
         textWrap="wrap" uiTransform={{ minHeight: 16, width: 294 }}
