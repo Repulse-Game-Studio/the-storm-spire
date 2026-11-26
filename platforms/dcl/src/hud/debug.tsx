@@ -6,6 +6,7 @@ import { climb } from '../climb'
 import { TIER_NAMES } from '@shared/spire/layout'
 import { anyVentOn, padUnderPlayer, setAllVents } from '../level'
 import { setWindStyle, toggleSleeveMaterial, WIND_STYLES, windState } from '../updraft'
+import { hudLayout, nextHudLayout } from './player'
 import {
   debugAttack,
   debugBossHit,
@@ -26,10 +27,10 @@ import {
   toggleGod
 } from '../fight'
 import { playerChest, playerFeet, polar, tuning } from '../lib'
-import { airState, debugStomp, getAim } from '../player'
+import { airState, debugStomp, getAim, heal } from '../player'
 import { companionTarget } from '../companion'
 import { grantTalent } from '../progression'
-import { run } from '../state'
+import { hurtFeed, run } from '../state'
 import { sfxState } from '../sfx'
 import { musicState } from '../music'
 import { eyeSeesPlayer } from '../stormkit'
@@ -152,6 +153,10 @@ export function Debug() {
           onClick={() => setWindStyle(WIND_STYLES[(WIND_STYLES.indexOf(windState.style) + 1) % WIND_STYLES.length])}
         />
         <Btn value={`Sleeve: ${windState.material}`} width={96} onClick={toggleSleeveMaterial} />
+        <Btn value={`HP: ${hudLayout.at}`} width={120} onClick={nextHudLayout} />
+        <Btn value="HP -10" width={60} onClick={() => { hurtFeed(run.hp, 10); run.hp = Math.max(1, run.hp - 10) }} />
+        <Btn value="HP +10" width={60} onClick={() => heal(10, true)} />
+        <Btn value="HP -3" width={54} onClick={() => { hurtFeed(run.hp, 3); run.hp = Math.max(1, run.hp - 3) }} />
         <Btn value={run.bossIdle ? 'AI: off' : 'AI: on'} width={58} primary={run.bossIdle} onClick={() => (run.bossIdle = !run.bossIdle)} />
         <Btn
           value={`From: ${run.aimSource}`}

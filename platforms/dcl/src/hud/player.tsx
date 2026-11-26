@@ -11,8 +11,8 @@ import { wispPath } from '@shared/spire/wisplook'
 import { hud, maxLevel, run, xpToNext } from '../state'
 import { ui } from './art'
 import { BrushBar, Glyph, Img, SlabBox, slabBoxW, textW, Txt } from './parts'
-import { BRUSH, INKTILE, SLABS } from './shapes'
-import { anim, C, clamp01, easeOut, mix, num, wave, withA } from './theme'
+import { BRUSH, INKTILE, SLABS, STAGE_COL } from './shapes'
+import { anim, C, clamp01, easeOut, hex, mix, num, wave, withA } from './theme'
 
 const H = T.HUD
 
@@ -53,6 +53,7 @@ function Vitals() {
     ...(heal.t > 0 && healFrom < f ? [{ from: healFrom, to: f, color: withA(C.white, 0.8) }] : [])
   ]
   const S = BRUSH.splat
+  if (hudLayout.at === 'blade') return <Blade fills={fills} xpF={xpF} xpLabel={xpLabel} pop={pop} low={low} />
   return (
     <UiEntity uiTransform={{ positionType: 'absolute', position: { left: 40, bottom: 40 }, flexDirection: 'row', alignItems: 'flex-end' }}>
       <UiEntity uiTransform={{ width: S, height: S, flexShrink: 0 }}>
@@ -79,6 +80,99 @@ function Vitals() {
           <UiEntity uiTransform={{ width: 14, height: 1 }} />
           <Txt v={xpLabel} size={17} w={Math.ceil(textW(xpLabel, 17, 'archivo') + 10)} h={22} face="archivo" color={C.yel} align="middle-left" outline={1} shadow={2} />
         </UiEntity>
+      </UiEntity>
+    </UiEntity>
+  )
+}
+
+/** The player block: 'blade' (the ink blade, shipped) or 'classic' (the old corner block, kept for comparison; the
+ * debug panel's HP button switches). */
+export const HUD_LAYOUTS = ['blade', 'classic'] as const
+export const hudLayout = { at: 'blade' as (typeof HUD_LAYOUTS)[number] }
+export const nextHudLayout = () => (hudLayout.at = HUD_LAYOUTS[(HUD_LAYOUTS.indexOf(hudLayout.at) + 1) % HUD_LAYOUTS.length])
+
+/**
+ * The ink blade frame (art by Codex, assets/ui/blade_clean.png, 1086 x 362, drawn FW wide). Its slots are
+ * parallelograms leaning right: at the bottom-left corner (x, bottom), `w` wide at the bottom, `h` tall, the top edge
+ * shifted `s` px right. Measured from the 2172 x 724 original, scaled to FW.
+ */
+const FW = 400
+const PHASE_RED = hex(STAGE_COL[3]) // the last phase's colour, for low HP
+const FK = FW / 2172
+const fr = (x: number, top: number, bottom: number, w: number, s: number) => ({ x: x * FK, top: top * FK, h: (bottom - top) * FK, w: w * FK, s: s * FK })
+const FRAME = { img: 'blade_clean', hp: fr(228, 325, 452, 1534, 81), xp: fr(235, 530, 578, 1470, 32), num: { right: 1925 * FK, top: 180 * FK, bottom: 312 * FK } }
+type Slot = ReturnType<typeof fr>
+
+/** A leaning parallelogram over part of a slot, from fraction a to b (a left triangle, a box, a right triangle). */
+function Lean(props: { key?: string | number; slot: Slot; a: number; b: number; color: Color4; inset?: number }) {
+  const { slot, color } = props
+  const i = props.inset ?? 0
+  const x0 = slot.x + props.a * slot.w + i
+  const x1 = slot.x + props.b * slot.w - i
+  if (x1 - x0 <= 1) return null
+  const h = slot.h - 2 * i
+  const s = slot.s * (h / slot.h)
+  const top = slot.top + i
+  if (x1 - x0 < s) return <UiEntity key={props.key} uiTransform={{ positionType: 'absolute', position: { left: Math.round(x0 + s / 2), top: Math.round(top) }, width: Math.round(x1 - x0), height: Math.round(h) }} uiBackground={{ color }} />
+  return (
+    <UiEntity key={props.key} uiTransform={{ positionType: 'absolute', position: { left: 0, top: 0 }, width: FW, height: 1 }}>
+      {/* the triangle images carry a solid strip (a quarter of their width) on the box's side, tucked under it, so
+          the texture's soft edge never shows as a straight line beside the lean */}
+      <Img name="blade_cap_l" w={Math.round(s * 1.25)} h={Math.round(h)} color={color} abs={{ left: Math.round(x0), top: Math.round(top) }} />
+      <UiEntity uiTransform={{ positionType: 'absolute', position: { left: Math.round(x0 + s), top: Math.round(top) }, width: Math.max(0, Math.round(x1 - x0 - s)), height: Math.round(h) }} uiBackground={{ color }} />
+      <Img name="blade_cap_r" w={Math.round(s * 1.25)} h={Math.round(h)} color={color} abs={{ left: Math.round(x1 - s * 0.25), top: Math.round(top) }} />
+    </UiEntity>
+  )
+}
+
+/**
+ * The ink blade (Hi-Fi Rush style), just right of the client's chat bar: Codex's frame, the HP in its slot as 10
+ * cells, "HP / max" on the raised plateau, XP in the band under it with its numbers at the band's right end, the level
+ * splat over the hilt.
+ */
+function Blade(props: { fills: { from?: number; to: number; color: Color4 }[]; xpF: number; xpLabel: string; pop: number; low: boolean }) {
+  const F = FRAME
+  const FH = Math.round(362 * (FW / 1086))
+  const S = 70 // the level splat, over the blade's hilt
+  const parts: ReactEcs.JSX.Element[] = []
+  // Paint over the art's own slots with ours (one colour, one slant), so only our geometry shows.
+  const SLOT = Color4.create(0.11, 0.06, 0.27, 1)
+  parts.push(<Lean key="hpSlot" slot={F.hp} a={0} b={1} color={SLOT} inset={-2} />)
+  parts.push(<Lean key="xpSlot" slot={F.xp} a={0} b={1} color={SLOT} inset={-1} />)
+  // 10 whole cells: lit up to the HP, the part-filled one dimmer, the ones just lost in the trail colour, the empty
+  // ones violet, darkening towards the tip
+  const hp = props.fills.find((f) => f.color !== C.hurt && f.from === undefined)
+  const trail = props.fills.find((f) => f.color === C.hurt)
+  // low HP: the last phase's red, pulsing (the trail turns white, or it would match)
+  const lit = props.low ? mix(PHASE_RED, C.white, wave() * 0.35) : hp?.color ?? C.green
+  const lostCol = props.low ? withA(C.white, 0.85) : C.hurt
+  const f = (hp?.to ?? 0) * 10
+  const lost = (trail?.to ?? 0) * 10
+  for (let c = 0; c < 10; c++) {
+    const empty = mix(Color4.create(0.27, 0.19, 0.58, 1), Color4.create(0.19, 0.12, 0.42, 1), c / 9)
+    let color = empty
+    if (c + 1 <= f + 1e-6) color = lit
+    else if (c < f) color = mix(empty, lit, 0.45) // the cell you're partway into: solid, halfway to lit
+    else if (c < lost) color = lostCol
+    parts.push(<Lean key={`c${c}`} slot={F.hp} a={c / 10} b={(c + 1) / 10} color={color} inset={1.5} />)
+    // ... and its lit part grows across it, once it's wide enough to draw with its slanted ends
+    if (c < f && c + 1 > f + 1e-6 && (f - c) * (F.hp.w / 10) >= F.hp.s + 4)
+      parts.push(<Lean key={`p${c}`} slot={F.hp} a={c / 10} b={f / 10} color={lit} inset={1.5} />)
+  }
+  // XP fills the left part of its slot; its numbers sit over the right part, as in the concept
+  const XP_SPAN = 0.66
+  parts.push(<Lean key="xp" slot={F.xp} a={0} b={props.xpF * XP_SPAN} color={C.yel} inset={1} />)
+  const hpText = `${Math.ceil(run.hp)} / ${run.maxHp}`
+  const hpW = Math.ceil(textW(hpText, 28, 'archivo') + 10)
+  const xpW = Math.ceil(textW(props.xpLabel, 12, 'archivo') + 8)
+  return (
+    <UiEntity uiTransform={{ positionType: 'absolute', position: { left: 540, bottom: 26 }, width: FW, height: FH }}>
+      <Img name={F.img} w={FW} h={FH} abs={{ top: 0, left: 0 }} fallback={C.ink} />
+      {parts}
+      <Txt v={hpText} size={28} w={hpW} h={Math.round(F.num.bottom - F.num.top)} face="archivo" align="middle-right" outline={2} shadow={3} color={props.low ? mix(C.white, PHASE_RED, wave()) : C.white} abs={{ top: Math.round(F.num.top), left: Math.round(F.num.right - hpW) }} />
+      <Txt v={props.xpLabel} size={12} w={xpW} h={Math.round(F.xp.h + 4)} face="archivo" color={C.yel} align="middle-right" outline={1} shadow={1} abs={{ left: Math.round(F.xp.x + F.xp.w + F.xp.s - xpW), top: Math.round(F.xp.top - 2) }} />
+      <UiEntity uiTransform={{ positionType: 'absolute', position: { top: Math.round(F.hp.top + F.hp.h / 2 - S / 2), left: -Math.round(S * 0.35) }, width: S, height: S }}>
+        <Img name={`splat_${run.level}`} w={Math.round(S * props.pop)} h={Math.round(S * props.pop)} abs={{ top: Math.round((S - S * props.pop) / 2), left: Math.round((S - S * props.pop) / 2) }} />
       </UiEntity>
     </UiEntity>
   )
