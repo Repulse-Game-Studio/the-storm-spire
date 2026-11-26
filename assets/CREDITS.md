@@ -16,6 +16,7 @@ Every asset that ships (in Decentraland or on the web) is listed here. See
 | `ui/*.png` | Every HUD image: slabs, card, tape, bolt, seam, wisp badge, glyph atlas, world markers, vignette | Drawn as flat SVG by `tools/make-hud.mjs`; the bolt is scaled from `ui-src/bolt_ink.png` | This project | Own |
 | `ui-src/seam_ink.png`, `ui-src/seam_tear.png` | The phase-change lightning strikes (sources for `ui/seam_ink_*.png`, `ui/seam_tear_*.png`) | AI-generated with OpenAI's image generation (via Codex), cropped and resized | This project | Own |
 | `ui-src/ranks/rank_*.png` | The end-screen rank letters, D to SSS (sources for `ui/rank_*.png`) | AI-generated with OpenAI's image generation (via Codex) | This project | Own |
+| `ui-src/icons/*.png` | The ink ability and talent icons (sources for the colour glyph atlas `ui/glyphs_c.png`) | AI-generated with OpenAI's image generation (via Codex), trimmed and resized to 256 px | This project | Own |
 | `ui-src/logo.png` | The lobby title logo (source for `ui/logo.png`) | AI-generated with OpenAI's image generation (via Codex) | This project | Own |
 | `ui-src/lance_ink.png` | The hand-inked lance of the Beacon Lance charge meter (source for `ui/lance_art.png`) | AI-generated with OpenAI's image generation (via Codex) | This project | Own |
 | `ui-src/bolt_ink.png` | The hand-inked lightning bolt on the boss bar (source for `ui/bolt.png` and `ui/bolt_spent.png`) | AI-generated with OpenAI's image generation (via Codex), cropped and resized | This project | Own |
