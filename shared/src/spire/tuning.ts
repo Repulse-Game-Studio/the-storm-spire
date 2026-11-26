@@ -297,6 +297,7 @@ export const T = {
   WASH_Y: 1, // falling below this above a lower tier triggers a wash-back
   WASH_DAMAGE: 15,
   WASH_COOLDOWN: 3, // seconds between wash-backs (the teleport is async)
+  APPROACH_GRACE: 1.5, // seconds on the camp trail during the fight before it washes you back
   // Tier vents: sized for 12 m between tiers (14 m columns); client units, to tune in the client.
   VENT_IMPULSE: 18, // scaled by Push
   VENT_FORCE: 45, // scaled by Push

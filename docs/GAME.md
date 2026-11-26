@@ -221,7 +221,7 @@ deal no Sunspark damage). The end screen counts its shots and hits (**Wisp hits*
   back up within a few seconds.
 - **Falling below 1 m over a lower tier washes you back** to the nearest entry pad of the fight
   tier: black fade, a flat **15 HP**, and a 3 s cooldown before the next wash-back. Standing on the camp trail's
-  steps during the fight does the same (the approach is never charged, so it would be a safe spot).
+  steps for 1.5 s during the fight does the same (the approach is never charged, so it would be a safe spot).
 - **Level-ups** raise your HP, damage and cooldown speed, heal you a little, and
   open the **talent tray** (1 of 3). **The fight pauses until you choose**: the clock, the Sentinel, the adds,
   the wisp and your cooldowns stop, your avatar can't move (the camera still turns) and the models hold still.

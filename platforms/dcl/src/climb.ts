@@ -31,6 +31,7 @@ export const climbHooks = {
 
 let washCd = 0
 let dotCarry = 0 // charged-stone damage not dealt yet (under one HP)
+let approachT = 0 // seconds stood on the approach (tier -1) during the fight
 let lastCrackle = -1
 let clock = 0
 
@@ -148,9 +149,11 @@ export function updateClimb(fdt: number) {
     }
   } else climb.dotT = 0
 
-  // The approach (tier -1) is never charged, so standing on its steps during the fight washes you back too.
-  const onApproach = grounded && pad?.tier === -1
-  if (live && (feet.y < T.WASH_Y || onApproach) && washCd <= 0) {
+  // The approach (tier -1) is never charged, so standing on its steps during the fight washes you back too (after a
+  // moment, so stepping back off the Terrace edge by the gate isn't punished at once).
+  approachT = live && grounded && pad?.tier === -1 ? approachT + fdt : 0
+  if (live && (feet.y < T.WASH_Y || approachT >= T.APPROACH_GRACE) && washCd <= 0) {
+    approachT = 0
     washCd = T.WASH_COOLDOWN
     climbHooks.washBack()
   }
