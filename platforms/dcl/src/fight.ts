@@ -227,8 +227,8 @@ function setStage(i: number) {
   const P = PHASES[i]
   banner(P.name.toUpperCase(), BANNERS.phaseSub[i] ?? '', Color4.create(0.75, 0.5, 1, 1), T.PHASE_BANNER_SECONDS, BANNERS.phase(i + 1), true)
   setSentinelStage(i)
-  // Phase 1 always opens with the same lesson order (T.OPENING_MOVES), the rest shuffled.
-  bag = i === 0 ? openingBag(P.bag, T.OPENING_MOVES, Math.random) : []
+  // Each phase opens with its new moves in a fixed order (T.OPENING_MOVES), the rest shuffled.
+  bag = openingBag(P.bag, T.OPENING_MOVES[i] ?? [], Math.random)
   if (i > 0) {
     grace = T.PHASE_GRACE // starts counting once you arrive (updateScheduler)
     sfx('phase')
@@ -287,15 +287,16 @@ const QUIET: DamageKind[] = ['burn', 'prism', 'chain']
 /** Shown once per Overload when a hit that isn't a stomp lands (the boss is immune to it). */
 let immuneSaid = false
 
-export function damageBoss(amount: number, kind: DamageKind, at: V3, crit = false, weak = false) {
-  if (run.flow !== 'fight') return
+/** Returns false when the hit didn't land (no fight, or the boss is immune), so callers don't score it. */
+export function damageBoss(amount: number, kind: DamageKind, at: V3, crit = false, weak = false): boolean {
+  if (run.flow !== 'fight') return false
   // Between phases (the Overload) only stomps hurt it, at OVERLOAD_DAMAGE_MUL. The debug button still works.
   if (run.overload > 0 && kind !== 'stomp' && kind !== 'debug') {
     if (!immuneSaid && !QUIET.includes(kind)) {
       immuneSaid = true
       say(OVERLOAD_IMMUNE, 2)
     }
-    return
+    return false
   }
   let dmg = amount
   if (run.overload > 0) dmg *= T.OVERLOAD_DAMAGE_MUL
@@ -320,10 +321,14 @@ export function damageBoss(amount: number, kind: DamageKind, at: V3, crit = fals
     nextIn = Math.max(nextIn, T.PARRY_STAGGER)
   }
 
-  if (run.bossHp <= 0) return win()
+  if (run.bossHp <= 0) {
+    win()
+    return true
+  }
   // Phase break when its HP crosses the next phase's threshold.
   const next = run.stage + 1
   if (run.overload <= 0 && PHASES[next] && bossFrac() <= PHASES[next].hpFrom) startOverload(next)
+  return true
 }
 
 /** A parried orb reaching the eye: Prismheart adds damage and heals. */

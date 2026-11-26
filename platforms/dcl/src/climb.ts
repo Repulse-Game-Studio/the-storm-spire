@@ -30,6 +30,8 @@ export const climbHooks = {
 }
 
 let washCd = 0
+let dotCarry = 0 // charged-stone damage not dealt yet (under one HP)
+let approachT = 0 // seconds stood on the approach (tier -1) during the fight
 let lastCrackle = -1
 let clock = 0
 
@@ -139,11 +141,19 @@ export function updateClimb(fdt: number) {
     climb.dotT += fdt
     if (climb.dotT >= T.CHARGE_TICK) {
       climb.dotT -= T.CHARGE_TICK
-      climbHooks.hurt(T.CHARGE_TICK_DAMAGE * (run.talents.grounded > 0 ? T.GROUNDED_BURN : 1), null, 0, 'Charged stone', true)
+      // Carry the fraction, as hurtPlayer rounds: Grounded's 2.5 per tick deals 2, 3, 2, 3 …
+      const due = T.CHARGE_TICK_DAMAGE * (run.talents.grounded > 0 ? T.GROUNDED_BURN : 1) + dotCarry
+      const whole = Math.floor(due)
+      dotCarry = due - whole
+      if (whole > 0) climbHooks.hurt(whole, null, 0, 'Charged stone', true)
     }
   } else climb.dotT = 0
 
-  if (live && feet.y < T.WASH_Y && washCd <= 0) {
+  // The approach (tier -1) is never charged, so standing on its steps during the fight washes you back too (after a
+  // moment, so stepping back off the Terrace edge by the gate isn't punished at once).
+  approachT = live && grounded && pad?.tier === -1 ? approachT + fdt : 0
+  if (live && (feet.y < T.WASH_Y || approachT >= T.APPROACH_GRACE) && washCd <= 0) {
+    approachT = 0
     washCd = T.WASH_COOLDOWN
     climbHooks.washBack()
   }

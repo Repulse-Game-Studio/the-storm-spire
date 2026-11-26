@@ -54,8 +54,8 @@ function startGust() {
   sfx('gust')
   const text = `GUST from the ${b.from}`
   // Don't stomp on the cast bar or another countdown line: fall back to the status line.
-  if (warning.t > 0 || casting()) say(`${text} in ${T.GUST_WARN.toFixed(0)}: brace or move inward`, T.GUST_WARN)
-  else warnFor('gust', text, 'Step inward', T.GUST_WARN, 'orange')
+  if (warning.t > 0 || casting()) say(`${text} in ${T.GUST_WARN.toFixed(0)}: walk into the wind`, T.GUST_WARN)
+  else warnFor('gust', text, 'Walk into the wind', T.GUST_WARN, 'orange')
 }
 
 const jitter = (s: number) => s * rand(1 - T.GUST_JITTER, 1 + T.GUST_JITTER)
@@ -65,10 +65,10 @@ export function updateGusts(dt: number, skyfall: boolean, ready: boolean) {
   const every = phase().gustEvery
   if (gust.stage !== run.stage) {
     gust.stage = run.stage
-    gust.clock = -1 // a new phase: first gust half a period after it starts
+    gust.clock = -1 // a new phase: first gust a full period after it starts
   }
   if (every > 0 && gust.state === 'idle' && ready && run.flow === 'fight' && !eye.overload && !eye.dead) {
-    if (gust.clock < 0) gust.clock = every * 0.5
+    if (gust.clock < 0) gust.clock = every
     gust.clock -= dt
     if (gust.clock <= 0) {
       if (skyfall) gust.clock = 1

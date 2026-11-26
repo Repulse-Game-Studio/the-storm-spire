@@ -140,7 +140,7 @@ Movement is the stock avatar: walk/run, **jump**, **double jump**, **glide** (ho
 | – (passive) | – | **Wisp** | start | 1.0 s | Fires a Sunspark on its own (7 dmg at Lv 1). See **The wisp** below. The HUD slot shows its damage per bolt and shots per second |
 | **F** | `IA_SECONDARY` | Grounding Ward | start | 5 s | 0.45 s ward. A Storm Orb reaching you while it's up is **parried** back for 25 dmg, staggers the eye and **refunds the ward**. Other hits taken under it deal 50 % |
 | **1** | `IA_ACTION_3` | Gale Dash | start | 6 s | Impulse along the camera, 0.45 s untouchable |
-| **2** (hold, release) | `IA_ACTION_4` | Beacon Lance | start | 16 s | Charge 0.25–1.4 s: a piercing beam for 10–40 dmg along the crosshair, snapping onto the eye within 14° (Shardlings on the line take 60 %). Released early it fizzles (no cooldown spent); held 3 s it fires anyway |
+| **2** (hold, release) | `IA_ACTION_4` | Beacon Lance | start | 16 s | Charge 0.25–1.4 s: a piercing beam for 10–40 dmg along the crosshair, snapping onto the eye within 14° (Shardlings on the line take 60 %). Released early it fizzles (no cooldown spent); held 3 s it fires anyway (3 s of real time, also with Quickdraw) |
 | **E** (tap / hold) | `IA_PRIMARY` | Talent tray | | | Tap: highlight the next card. Hold 0.4 s: take it. (Mouse freed: click a card to highlight it, click it again to take it.) End screen: Retry (F: Back to start) |
 
 LMB and keys 3–4 are unbound and E only drives the talent tray: **you can't shoot** (the Lance is a charged ability,
@@ -198,8 +198,10 @@ deal no Sunspark damage). The end screen counts its shots and hits (**Wisp hits*
 - You spawn at a base camp at the south foot, with a short trail (four 0.8 m steps you hop up, no updraft)
   to the **Terrace gate**. The lobby title and a gold beam with the gate marker tell you what to do
   (see **Onboarding and HUD**). **Walk through the gate** (or press **Start**) and the clock starts.
-- **The first minute is fixed**: 3 s before the first move, then phase 1 always opens with **lightning**
-  (step off the red disc), then a **Storm Orb**. After that the bag is shuffled.
+- **Every phase opens with its new moves** (`OPENING_MOVES`): 3 s before the first move, then phase 1 always
+  opens with **lightning** (step off the red disc), then a **Storm Orb**; phase 2 with a **Prism Sweep**, then
+  **Shardlings**; phase 3 with a **Skyfall**, then a **Thunderclap**. After that the bag is shuffled. A phase's first
+  gust comes a full gust period after it starts.
 - **The eye attacks in moves** drawn from a shuffled bag for the current phase, with a gap
   after each one resolves. **Every move starts with a cast bar** (see **The cast bar** below): its name, what to
   do, and a bar that fills in the attack's colour. The attack fires the moment the bar is full. Every attack is
@@ -218,7 +220,8 @@ deal no Sunspark damage). The end screen counts its shots and hits (**Wisp hits*
   from where you stand, so staying low is never safe. Permanent vents on every charged tier lift you
   back up within a few seconds.
 - **Falling below 1 m over a lower tier washes you back** to the nearest entry pad of the fight
-  tier: black fade, a flat **15 HP**, and a 3 s cooldown before the next wash-back.
+  tier: black fade, a flat **15 HP**, and a 3 s cooldown before the next wash-back. Standing on the camp trail's
+  steps for 1.5 s during the fight does the same (the approach is never charged, so it would be a safe spot).
 - **Level-ups** raise your HP, damage and cooldown speed, heal you a little, and
   open the **talent tray** (1 of 3). **The fight pauses until you choose**: the clock, the Sentinel, the adds,
   the wisp and your cooldowns stop, your avatar can't move (the camera still turns) and the models hold still.
@@ -243,7 +246,7 @@ so each climbing vent lifts you 14 m (12 m plus 2 m of overshoot). The shelters 
 | 3 | Crown | y 40 | a ring around the open centre, r 5.25–10.5 | 2 **stub** walls (2.5 m high, 4.8 m wide) | – |
 
 The eye hovers 9.5 m above the fight tier (49.5 m over the Crown) and nothing goes above 81 m.
-Each tier also has 4–5 rune spots and 2–3 entry pads where a wash-back lands you.
+Each tier also has 4–5 rune spots (runes light the free ones nearest you) and 2–3 entry pads where a wash-back lands you.
 
 ### Phases (by the Sentinel's HP)
 
@@ -303,8 +306,8 @@ See **Colours** below for the world colours.
 | **Storm Orb** | P1 | A magenta orb gathers on the eye for 0.9 s, then a pulsing magenta ring under you · whoosh | **Parry with F** as it reaches you (within 2.4 m), or **run sideways** (it homes at 12°/s: a small step isn't enough). With 2 orbs they launch **one after the other** (0.8 s apart, the second gathering 1.2 m to the side), each aiming at you when it leaves, so moving between them makes them come from different angles. Where an orb lands it **blasts**: a magenta shock ring grows on the floor to 3.2 m, and you take **12** (smaller knockback) if you're inside it | 22 + knockback (a burst within 1.6 m of you counts as a hit); 12 splash |
 | **Thunderclap** | P1 | A pillar of light marks where the rings start (the eye stays put), 1.5 s: **cyan = jump, violet = double jump** · rumble | **Jump each ring twice**: it expands over the tier (11 m/s, feet 0.8 m up; the tall ring needs 1.7 m, so a double jump), rests 0.35 s at its widest, then **comes back** to where it started at 11 m/s and has to be jumped again. The boss doesn't wait for the rings: once every ring is out it casts its next move (a clap move waits at the back of the bag until the rings are back). Double rings follow 1 s apart, a cascade is 3 rings 0.6 s apart. 2 runes appear afterwards | 22 + knockback |
 | **Prism Sweep** | P2 | An orange ghost beam on the start angle with a blinking direction arrow, 1.7 s · beep, then a hum. The beam flashes white before it reverses | **Jump it** (feet 0.9 m up), or be **out of the eye's sight** behind a shelter. It starts about 1.3 s of travel behind you. Reversals are announced and brake first | 25 + knockback |
-| **Shardlings** | P2 | Little stone Titans rise out of the floor (0.7 s) · chimes | Your wisp shoots the ones within 10 m of you first; Thunderstep burns them. 12 / 15 / 16 HP in phases 2 / 3 / 4. They chase you, then **light a 1 s fuse** within 1.9 m and burst. Feet 1.6 m above them are out of reach. At most 8 alive | 15 + knockback |
-| **Gust** | P2 | Wind streaks and a bearing, 2.2 s · whoosh · `GUST from the NE in 2` | Brace or move inward. It pushes you for 3 s and can shove you off a bridge | force 14 |
+| **Shardlings** | P2 | Little stone Titans rise out of the floor (0.7 s) · chimes | Your wisp shoots the ones within 10 m of you first; Thunderstep burns them. 12 / 15 / 16 HP in phases 2 / 3 / 4. They rise 4–14 m from you (`SHARD_SPAWN_CLEAR` … `SHARD_SPAWN_FAR`) and fly straight at you, floating 0.35 m over their tier: they cross gaps and the centre pit but never change height, so they can't follow you to another tier. Within 1.9 m they **light a 1 s fuse** and burst. Feet 1.6 m above them are out of reach. At most 8 alive | 15 + knockback |
+| **Gust** | P2 | Wind streaks and a bearing, 2.2 s · whoosh · `GUST from the NE in 2` | Walk into the wind. It pushes you for 3 s and can shove you off a bridge | force 14 |
 | **Skyfall** | P3 | A lightning storm: up to 16 red circles across the fight tier (5.5 m apart), one under your feet and three more within 8 m. The first strikes after 1.8 s, the rest ripple outward over 1.1 s · warning tone, thunder | **Step out of every circle** and stand on the ground between them. Shelters don't help | 22 + knockback per strike |
 
 **The shelter rule** (one rule for the whole game): *if the eye can't see you, its beams can't hit
@@ -448,7 +451,7 @@ Beacon** (max 2, −15 % Lance cooldown and it charges 15 % faster).
 | Shatterstep | 1 | While the dash's i-frames run (0.45 s), every Shardling within 2 m of you shatters |
 | Lightning Rod | 1 | A lightning strike (a bolt disc or a Skyfall circle) that catches you **while the ward is up** is grounded: no damage, and the next wisp bolt deals **×4** (up to 3 stored; the badge shows ROD ×n) |
 | Updraft Rider | 1 | Starting to ride a live updraft in the fight fires a free fan of 6 full wisp bolts at the eye (at most every 4 s) |
-| Grounded | 1 | Charged stone no longer slows you and burns for half |
+| Grounded | 1 | Charged stone no longer slows you and burns for half (2.5 per tick, the fraction carried over) |
 
 **Risky** (wisp cards with a cost):
 

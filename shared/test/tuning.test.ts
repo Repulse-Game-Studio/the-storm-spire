@@ -117,11 +117,14 @@ test('lightning is a common attack: in every phase\'s bag, a third or more of ph
   assert.ok(p1.filter((m) => m.includes('bolts')).length * 3 >= p1.length)
 })
 
-test('first-minute pacing: a 3 s breather, phase 1 opens with bolts then orb (both in its bag)', () => {
+test('pacing: a 3 s breather, phase 1 opens with bolts then orb, and every opening move is in its phase bag', () => {
   assert.equal(T.FIRST_ATTACK_DELAY, 3)
-  assert.deepEqual(T.OPENING_MOVES, [['bolts'], ['orb']])
-  const p1 = T.STORM_PHASES[0].bag.map((m) => m.join('+'))
-  for (const m of T.OPENING_MOVES) assert.ok(p1.includes(m.join('+')))
+  assert.deepEqual(T.OPENING_MOVES[0], [['bolts'], ['orb']])
+  assert.equal(T.OPENING_MOVES.length, T.STORM_PHASES.length)
+  T.STORM_PHASES.forEach((p, i) => {
+    const bag = p.bag.map((m) => m.join('+'))
+    for (const m of T.OPENING_MOVES[i]) assert.ok(bag.includes(m.join('+')), `${p.name}: ${m.join('+')}`)
+  })
 })
 
 test('cast bar: every attack casts at least 0.5 s longer than its own telegraph; the eye attacks often', () => {

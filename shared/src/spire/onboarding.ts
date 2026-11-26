@@ -14,7 +14,7 @@ export type Tone = 'gold' | 'cyan' | 'red' | 'orange' | 'white'
 
 /** The lobby title (left of the screen): a small caption, the two title lines and the yellow tape. */
 export const LOBBY = {
-  kicker: 'A BOSS FIGHT IN A THUNDERSTORM',
+  kicker: 'YOUR WISP ATTACKS. YOU DODGE.',
   title: ['THE STORM', 'SPIRE'],
   /** The goal, on the yellow stroke under the logo. */
   goal: 'WALK THROUGH THE GATE',
@@ -54,7 +54,7 @@ export type WarnKind = 'gust' | 'overload' | 'charging' | 'cast' | 'skyfall'
 /** The longer "how to answer" line shown the first time each warning appears in a run. `cast` and `skyfall` show in
  * the tracker during the first cast / the first Skyfall of a run (the cast bar itself names the answer). */
 export const FIRST_TIME: Record<WarnKind, string> = {
-  gust: 'Wind shoves you sideways. Step inward',
+  gust: 'Walk into the wind, away from the edge',
   overload: 'Only stomps hurt it now. Stomp the runes',
   charging: 'This floor will burn. Ride an updraft up',
   cast: 'Read the attack, then dodge',
@@ -163,7 +163,7 @@ export const TRAY = {
 export const BANNERS = {
   phase: (n: number) => `PHASE ${n}`,
   /** One short line per phase under its name (the slab is one line). */
-  phaseSub: ['READ THE CAST, THEN DODGE', 'SWEEPS AND SHARDLINGS JOIN THE FIGHT', 'SKYFALL: STEP OUT OF THE RED CIRCLES', 'EVERYTHING AT ONCE. FINISH IT!'],
+  phaseSub: ['F WARDS · 1 DASHES · READ THE CAST', 'SWEEPS AND SHARDLINGS JOIN THE FIGHT', 'SKYFALL: STEP OUT OF THE RED CIRCLES', 'EVERYTHING AT ONCE. FINISH IT!'],
   overload: 'OVERLOAD',
   overloadSub: (mul: number) => `ONLY STOMPS HURT IT: x${mul} DAMAGE`,
   climbKicker: 'THE STORM CLIMBS',
