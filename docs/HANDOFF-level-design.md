@@ -1,7 +1,7 @@
 # Handoff: Storm Spire level-design review (2026-11-25)
 
 Status: **review done, nothing implemented yet.** The user has not yet chosen which fixes to build.
-Jam deadline: 2026-12-01 (Decentraland World entry).
+Jam deadline: 2026-11-30 23:59 UTC (Decentraland World `rgl3.dcl.eth`).
 
 ## Where things stand
 

@@ -5,8 +5,9 @@ before changing code.
 
 ## What this project is
 
-**The Storm Spire**, our entry for a **Decentraland game jam**, due
-**2026-12-01**. It's a 5:00 boss fight: climb a ruined observatory through a
+**The Storm Spire**, our entry for **Game Over 2026: The Final Boss Fight**
+(https://itch.io/jam/game-over-2026, hosted by DCL Regenesis Labs), due
+**2026-11-30 23:59 UTC**. It's a 5:00 boss fight: climb a ruined observatory through a
 thunderstorm while your wisp companion shoots the Stormglass Sentinel, turn its
 attacks against it, and level up and pick talents within the run. The design,
 numbers and client checklist are in [docs/GAME.md](docs/GAME.md).
@@ -311,8 +312,12 @@ files.
 - **Now:** play-test and polish the Storm Spire in the Decentraland client.
   Work through "What to check in the client" in `docs/GAME.md` and record
   findings there.
-- **Before 2026-12-01:** deploy to a Decentraland World and submit. Check the
-  jam rules, thumbnail and description first. Deploys need the team's
+- **Before 2026-11-30 23:59 UTC:** deploy to the World `rgl3.dcl.eth` and
+  submit on itch.io. Any deploy after that, before winners are announced,
+  disqualifies the entry. The entry must be beatable in 5 minutes including
+  onboarding. The submission needs a public GitHub repo with an open-source
+  licence, plus the World name, controls, team names, team wallet addresses
+  and third-party credits on the itch page. Deploys need the team's
   explicit go-ahead (see Commands).
 - **After the jam:** port the fight to three.js (see Porting to three.js).
 
@@ -344,11 +349,15 @@ Elsewhere, `npm run dcl` does both. Leave both running until the user asks to st
 | `npm run sync:dcl` | Copy assets and regenerate `scene.json` fields manually |
 | `npm run assets:placeholders` | Regenerate placeholder assets |
 
-`npm --prefix platforms/dcl run deploy` publishes to Decentraland. It needs
-a wallet with rights to the parcels in `world.json`. A World deploy also
-needs `worldConfiguration: { "name": "<name>.dcl.eth" }` in `world.json`, with
-a NAME the deploying wallet holds. Never deploy without the user's explicit
-approval.
+`npm --prefix platforms/dcl run deploy -- --target-content https://worlds-content-server.decentraland.org`
+publishes the scene to the World named in `world.json`
+(`worldConfiguration.name`, now `rgl3.dcl.eth`, an RGL World). It opens a browser
+tab where the deploying wallet signs (free, not a transaction). That wallet must
+be on the World's deploy allow-list: check it at
+`https://worlds-content-server.decentraland.org/world/rgl3.dcl.eth/permissions`.
+Each deploy replaces the World's scene. Visit it at
+`https://decentraland.org/jump?realm=rgl3.dcl.eth`. Never deploy without the
+user's explicit approval, and never after the jam deadline.
 
 CI (`.github/workflows/build.yml`) type-checks shared code, runs the tests
 and builds both platforms on every push.

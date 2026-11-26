@@ -10,7 +10,8 @@ during the run, and shatter it before the storm breaks at 0:00.
 It ships as a **Decentraland World** (SDK7). A standalone **three.js web
 game** built from the same rules, layout and assets comes after the jam.
 
-**Deadline: 2026-12-01.**
+**Jam:** [Game Over 2026: The Final Boss Fight](https://itch.io/jam/game-over-2026).
+**Deadline: 2026-11-30 23:59 UTC.** **World:** `rgl3.dcl.eth`.
 
 The design, every number, the art and the in-client checklist are in
 **[docs/GAME.md](docs/GAME.md)**.
