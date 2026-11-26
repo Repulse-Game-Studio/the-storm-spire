@@ -36,9 +36,9 @@ function Vitals() {
   const f = run.maxHp > 0 ? clamp01(run.hp / run.maxHp) : 0
   const low = f < H.lowHp
   const fill = low ? mix(C.magenta, C.white, wave() * 0.35) : C.green
-  const c = hud.hpChip
-  const chipF = c.t > 0 && run.maxHp > 0 ? clamp01(c.from / run.maxHp) : f
-  const lostTo = c.heal ? f : f + (chipF - f) * Math.min(1, c.t / H.chipDrain)
+  const lostTo = run.maxHp > 0 ? Math.max(f, clamp01(hud.hpTrail.hp / run.maxHp)) : f
+  const heal = hud.healFlash
+  const healFrom = run.maxHp > 0 ? clamp01(heal.from / run.maxHp) : f
   const max = run.level >= maxLevel()
   const xpF = max ? 1 : run.xp / Math.max(1, xpToNext())
   const hpBig = `${Math.ceil(run.hp)}`
@@ -48,9 +48,9 @@ function Vitals() {
   const pop = hud.levelPop > 0 ? 1 + 0.25 * (hud.levelPop / 0.6) : 1
   const xpLabel = max ? CHIPS.xpMax : CHIPS.xp(Math.floor(run.xp), xpToNext())
   const fills = [
-    ...(c.t > 0 && !c.heal ? [{ to: lostTo, color: C.hurt }] : []),
+    ...(lostTo > f ? [{ to: lostTo, color: C.hurt }] : []),
     { to: f, color: fill },
-    ...(c.t > 0 && c.heal ? [{ from: chipF, to: f, color: withA(C.white, 0.8) }] : [])
+    ...(heal.t > 0 && healFrom < f ? [{ from: healFrom, to: f, color: withA(C.white, 0.8) }] : [])
   ]
   const S = BRUSH.splat
   return (

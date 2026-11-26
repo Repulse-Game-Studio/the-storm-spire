@@ -5,7 +5,7 @@ import { Color4 } from './shim/math'
 import { cast } from './shim/stormkit'
 import { objectiveState } from './shim/guide'
 import { castTips } from '../../platforms/dcl/src/hud/boss'
-import { banner, hud, hurtFeed, popSkill, run, say, screen, seenWarnings, warnFor, warning } from '../../platforms/dcl/src/state'
+import { banner, bossHitFeed, hud, hurtFeed, popSkill, run, say, screen, seenWarnings, warnFor, warning } from '../../platforms/dcl/src/state'
 import { BANNERS, castLine, CastCtx, CastKind } from '../../shared/src/spire/onboarding'
 import { TIER_NAMES } from '../../shared/src/spire/layout'
 import { AbilityId, T, TalentId } from '../../shared/src/spire/tuning'
@@ -117,7 +117,7 @@ export const SCENARIOS: Scenario[] = [
     id: 'boss-hit',
     group: 'Fight',
     title: 'Boss hit during a cast (weak spot)',
-    note: 'A weak-spot hit every 2 s during a cast: the lost part shows red, holds, then drains.',
+    note: 'A weak-spot hit every 2 s during a cast: the lost part shows red, holds, then slides down.',
     plate: 'fight2',
     loop: 2,
     start: 0,
@@ -127,8 +127,28 @@ export const SCENARIOS: Scenario[] = [
     },
     hold: (t) => {
       if (t < 0.02) {
-        hud.bossChip = { from: run.bossHp + T.BOSS_HP * 0.03, t: T.CHIP_SECONDS }
-        hud.weakPop = 0.12
+        const before = run.bossHp
+        run.bossHp -= T.BOSS_HP * 0.03
+        bossHitFeed(before, true)
+      }
+    }
+  },
+  {
+    id: 'boss-wisp-stream',
+    group: 'Fight',
+    title: 'Boss under steady wisp fire',
+    note: 'A wisp hit every 0.25 s for 3 s, then a 2 s pause: the red part trails the fill as a steady strip and never restarts, then catches up.',
+    plate: 'fight',
+    loop: 5,
+    start: 0,
+    setup: () => fight({ stage: 1, boss: 0.7, level: 9, hp: 0.8 }),
+    hold: (t, dt) => {
+      if (t > 3) return
+      const tick = Math.floor(t / 0.25) !== Math.floor((t - dt) / 0.25)
+      if (tick || t < dt) {
+        const before = run.bossHp
+        run.bossHp -= T.BOSS_HP * 0.006
+        bossHitFeed(before, false)
       }
     }
   },

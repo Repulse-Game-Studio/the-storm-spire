@@ -1,6 +1,6 @@
 // Shared run state: read by the HUD, written by fight.ts / player.ts / the storm modules / climb.ts / progression.ts.
 import { Color4 } from '@dcl/sdk/math'
-import { POP, PopKind, warnSub, WarnKind } from '@shared/spire/onboarding'
+import { POP, PopKind, Trail, trailHit, trailStep, warnSub, WarnKind } from '@shared/spire/onboarding'
 import { AbilityId, T, TalentId } from '@shared/spire/tuning'
 
 export type Flow = 'lobby' | 'fight' | 'dead' | 'won'
@@ -171,8 +171,9 @@ const POP_TONE: Record<PopKind, PopTone> = { dodged: 'vital', jumped: 'vital', p
 export function freshHud() {
   return {
     pop: { text: '', tone: 'gold' as PopTone, t: 0 },
-    bossChip: { from: 0, t: 0 }, // boss HP before the hit(s), shown as a white segment that shrinks
-    hpChip: { from: 0, t: 0, heal: false }, // player HP before a hit (white segment that shrinks) or a heal
+    bossTrail: { hp: 0, hold: 0, idle: 99 } as Trail, // the red "just lost" end of the boss bar (HP); tickHud moves it
+    hpTrail: { hp: 0, hold: 0, idle: 99 } as Trail, // the same on the player's HP bar
+    healFlash: { from: 0, t: 0 }, // player HP before a heal: the gained part shows white for t seconds
     vignette: Color4.create(1, 0.1, 0.05, 1),
     vignetteT: 0,
     vignetteLen: 1,
@@ -194,29 +195,29 @@ export function popSkill(kind: PopKind) {
 
 /** A hit on the Sentinel: the chip on its HP bar and the WEAK SPOT pop. */
 export function bossHitFeed(before: number, weak: boolean) {
-  if (hud.bossChip.t <= 0) hud.bossChip.from = before
-  hud.bossChip.t = T.CHIP_SECONDS
+  trailHit(hud.bossTrail, before, T.HUD.trail)
   if (weak) hud.weakPop = 0.12
 }
 
-/** The player lost `dmg` HP (call before it's taken off): the white "just lost" segment on the HP bar. */
+/** The player lost `dmg` HP (call before it's taken off): the red "just lost" part on the HP bar. */
 export function hurtFeed(hpBefore: number, dmg: number) {
   if (dmg <= 0) return
-  if (hud.hpChip.t <= 0 || hud.hpChip.heal) hud.hpChip = { from: hpBefore, t: T.CHIP_SECONDS, heal: false }
-  else hud.hpChip.t = T.CHIP_SECONDS
+  trailHit(hud.hpTrail, hpBefore, T.HUD.trail)
+  hud.healFlash.t = 0
 }
 
 /** The player gained HP (call after it's added): the gained part shows white for a moment. */
 export function healFeed(hpBefore: number) {
-  hud.hpChip = { from: hpBefore, t: 0.3, heal: true }
+  hud.healFlash = { from: hpBefore, t: 0.3 }
 }
 
 /** Count every HUD timer down (real time). */
 export function tickHud(dt: number) {
   const dec = (v: number) => Math.max(0, v - dt)
   hud.pop.t = dec(hud.pop.t)
-  hud.bossChip.t = dec(hud.bossChip.t)
-  hud.hpChip.t = dec(hud.hpChip.t)
+  hud.healFlash.t = dec(hud.healFlash.t)
+  trailStep(hud.bossTrail, run.bossHp, T.BOSS_HP, dt, T.HUD.trail)
+  trailStep(hud.hpTrail, run.hp, run.maxHp, dt, T.HUD.trail)
   hud.vignetteT = dec(hud.vignetteT)
   hud.weakPop = dec(hud.weakPop)
   hud.levelPop = dec(hud.levelPop)

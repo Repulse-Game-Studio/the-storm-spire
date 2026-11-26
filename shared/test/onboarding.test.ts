@@ -103,3 +103,43 @@ test('castLine: every attack has a name and a few words on what to do', () => {
   assert.ok(O.castLine('clap', ctx).todo.includes('CYAN'))
   assert.ok(O.castLine('skyfall', ctx).todo.includes('RED CIRCLE'))
 })
+
+test('HP trail: a hit holds, then the trail slides down to the real HP', () => {
+  const k = T.HUD.trail
+  const tr: O.Trail = { hp: 0, hold: 0, idle: 99 }
+  O.trailStep(tr, 100, 100, 0.016, k) // lifts to full
+  assert.equal(tr.hp, 100)
+  O.trailHit(tr, 100, k)
+  O.trailStep(tr, 90, 100, k.hold / 2, k)
+  assert.equal(tr.hp, 100, 'holds')
+  for (let i = 0; i < 400; i++) O.trailStep(tr, 90, 100, 0.016, k)
+  assert.equal(tr.hp, 90, 'catches up')
+})
+
+test('HP trail: a big hit, then wisp shots every 0.25 s: the shots never restart it and it settles into a thin strip', () => {
+  const k = T.HUD.trail
+  const tr: O.Trail = { hp: 5000, hold: 0, idle: 99 }
+  let hp = 5000
+  const hit = (dmg: number) => {
+    O.trailHit(tr, hp, k)
+    hp -= dmg
+  }
+  hit(250) // a Lance: 5 % of the bar
+  assert.equal(tr.hold, k.hold)
+  let caughtUp = -1
+  for (let i = 0; i < 40; i++) {
+    hit(12)
+    for (let f = 0; f < 15; f++) O.trailStep(tr, hp, 5000, 0.25 / 15, k)
+    assert.ok(tr.hold <= k.hold - 0.25 * (i + 1) + 1e-9 || tr.hold === 0, `shot ${i} didn't restart the hold`)
+    assert.ok(tr.hp >= hp)
+    if (caughtUp < 0 && tr.hp - hp < 1.25 * (12 / 0.25) / k.ease) caughtUp = i // the steady strip: dps / ease
+  }
+  assert.ok(caughtUp >= 0 && caughtUp <= 12, `the Lance chunk drained to the steady strip within ~3 s (shot ${caughtUp})`)
+})
+
+test('HP trail: a heal lifts it to the new HP', () => {
+  const tr: O.Trail = { hp: 50, hold: 0.2, idle: 0 }
+  O.trailStep(tr, 70, 100, 0.016, T.HUD.trail)
+  assert.equal(tr.hp, 70)
+  assert.equal(tr.hold, 0)
+})
