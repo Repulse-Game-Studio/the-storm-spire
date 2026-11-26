@@ -207,10 +207,10 @@ export const T = {
 
   // ---- Attack: Thunderclap (shockwave rings) ----
   CLAP_WARN: 1.5,
-  CLAP_SPEED: 8,
+  CLAP_SPEED: 11, // m/s outwards (was 8)
   CLAP_MAX_R: 33,
   CLAP_HOLD: 0.35, // a ring rests this long at its widest …
-  CLAP_RETURN_SPEED: 8, // … then comes back to where it started: jump it again
+  CLAP_RETURN_SPEED: 11, // … then comes back to where it started: jump it again
   CLAP_START_R: 0.3, // a ring starts at this radius
   CLAP_HALF_WIDTH: 0.6,
   CLAP_CLEAR: 0.8, // feet this far above the surface = jumped it
