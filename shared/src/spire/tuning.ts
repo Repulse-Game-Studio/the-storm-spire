@@ -280,7 +280,8 @@ export const T = {
   SHARD_EMERGE: 0.7, // seconds to rise out of the stone
   SHARD_SPAWN_CLEAR: 4, // they don't rise closer than this to you …
   SHARD_SPAWN_FAR: 14, // … or farther than this, when a few re-rolls find such a spot (else the nearest one past CLEAR)
-  SHARD_STEP_EPS: 0.5, // a step may change the surface height by at most this, so they can't leave the pads
+  SHARD_HOVER: 0.35, // they float this far above their tier (and never higher, so they can't follow you up or down a tier)
+  SHARD_BOB: 0.06, // … bobbing this much up and down
 
   // ---- Potions: one green potion lies at a random spot on each tier, placed at fight start (Retry re-rolls
   // them). Walk over it to drink it; it stays if you're at full HP. There's no potion inventory. ----

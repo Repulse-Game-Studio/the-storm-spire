@@ -45,7 +45,7 @@ File and line references were correct on commit `cbfab6d` and have drifted since
 
 ### 4. Smaller issues
 
-- **Shardlings on the Ramparts:** they spawn anywhere on the tier (`platforms/dcl/src/adds.ts:142`), get stranded on
+- **Shardlings on the Ramparts** (fixed: they now rise within 14 m and fly over gaps): they spawned anywhere on the tier (`platforms/dcl/src/adds.ts:142`), get stranded on
   other platforms, and fill the 8-slot pool.
 - **Rune spots inside a vent column:** the Ramparts rune spots at 90° and 270°, and the 90° entry pad, sit inside the
   Crown vents' 1.5 m columns. Standing there when Overload 3 ends launches you.

@@ -1,6 +1,7 @@
 // Adds: Shardlings (little stone cousins of the Tempest Titan that rise out of the fight tier, chase you and burst).
-// Everything is pooled at startup and moved by our own code on fight time. Shardlings walk on the pads of the tier they spawned
-// on and can't cross a gap: a step that would leave the pads is cancelled.
+// Everything is pooled at startup and moved by our own code on fight time. Shardlings fly straight at you, hovering
+// SHARD_HOVER above their tier's height: they need no floor (they cross gaps and the centre pit) but never change
+// height, so they can't follow you to another tier.
 // Art: the "Titan Pup" (assets/models/shardling.glb, one GltfContainer each; shared/src/spire/shardlook.ts and
 // docs/concepts/shardling/titan-pup/CONTRACT.md). All its motion is in the clips: emerge -> chase (loops), a hit while
 // chasing -> hit -> chase, in range -> fuse -> burst, shot dead -> burst. The game only places it on the surface, turns
@@ -15,7 +16,6 @@ import { dclPlatform } from './adapter'
 import { climb } from './climb'
 import { glassBurst, glintBurst, pulse } from './fx'
 import { PADS } from '@shared/spire/layout'
-import { surfaceAt } from './level'
 import { cylinder, dist2d, hide, place, playerFeet, v3, V3, wrapDeg, yawTo } from './lib'
 import { ASSET_ROOT } from './paths'
 import { grantXp } from './progression'
@@ -31,6 +31,7 @@ const COL = {
   fuseDisc: alpha(HUE.lightning, 0.35)
 }
 const SPAWN_TRIES = 6
+let bobClock = 0 // fight time, for the hover bob
 
 // 'burst' = dead, playing its burst clip until it's hidden: no longer alive, can't be hit.
 export type ShardState = 'off' | 'emerge' | 'walk' | 'fuse' | 'burst'
@@ -39,7 +40,7 @@ export type Shardling = {
   disc: Entity
   state: ShardState
   x: number
-  y: number // surface it stands on
+  y: number // its tier's floor height: it hovers SHARD_HOVER above it and never leaves it
   z: number
   hp: number
   maxHp: number
@@ -47,6 +48,7 @@ export type Shardling = {
   t: number
   flashT: number
   yaw: number // degrees, 0 = facing +Z
+  bob: number // its hover bob's phase (radians), so they don't bob in step
   clip: ShardClip | ''
   clipT: number // seconds into `clip`
   glowKey: string
@@ -73,6 +75,7 @@ export function setupAdds() {
       t: 0,
       flashT: 0,
       yaw: 0,
+      bob: 0,
       clip: '',
       clipT: 0,
       glowKey: ''
@@ -94,7 +97,10 @@ function makeBody() {
 export const aliveShards = () => shardlings.filter((s) => s.state !== 'off' && s.state !== 'burst')
 /** Can a bolt hit it? Not while it rises out of the stone or once it's bursting. */
 export const hittable = (s: Shardling) => s.state === 'walk' || s.state === 'fuse'
-export const shardCenter = (s: Shardling): V3 => v3(s.x, s.y + SHARDLING.coreY, s.z)
+/** How high it floats above s.y now: it lifts off as it rises out of the stone, then bobs. */
+const lift = (s: Shardling) =>
+  s.state === 'emerge' ? T.SHARD_HOVER * Math.min(1, s.t / T.SHARD_EMERGE) : T.SHARD_HOVER + Math.sin(bobClock * 3 + s.bob) * T.SHARD_BOB
+export const shardCenter = (s: Shardling): V3 => v3(s.x, s.y + lift(s) + SHARDLING.coreY, s.z)
 
 function play(s: Shardling, clip: ShardClip) {
   s.clip = clip
@@ -164,7 +170,7 @@ export function spawnShard(x: number, y: number, z: number, hp: number, speed: n
   const s = shardlings.find((k) => k.state === 'off')
   if (!s) return false
   const f = playerFeet()
-  Object.assign(s, { state: 'emerge', x, y, z, hp, maxHp: hp, speed, t: 0, flashT: 0, yaw: yawTo(v3(x, y, z), f) })
+  Object.assign(s, { state: 'emerge', x, y, z, hp, maxHp: hp, speed, t: 0, flashT: 0, yaw: yawTo(v3(x, y, z), f), bob: Math.random() * Math.PI * 2 })
   const b = Transform.getMutable(s.body)
   b.position = v3(x, y, z)
   b.rotation = Quaternion.fromEulerDegrees(0, s.yaw, 0)
@@ -213,15 +219,6 @@ export function damageShard(s: Shardling, amount: number, crit: boolean): boolea
   return true
 }
 
-/** Move to (nx, nz) unless that step would leave the pads (a gap, an edge, another tier). */
-function tryMove(s: Shardling, nx: number, nz: number): boolean {
-  const ny = surfaceAt(nx, nz, s.y + 1)
-  if (Math.abs(ny - s.y) > T.SHARD_STEP_EPS) return false
-  s.x = nx
-  s.z = nz
-  s.y = ny
-  return true
-}
 
 function explode(s: Shardling) {
   const at = shardCenter(s)
@@ -238,6 +235,7 @@ function explode(s: Shardling) {
 
 /** Per frame (fight time). */
 export function updateAdds(dt: number, _clock: number) {
+  bobClock += dt
   const f = playerFeet()
   for (const s of shardlings) {
     if (s.state === 'off') continue
@@ -267,14 +265,18 @@ export function updateAdds(dt: number, _clock: number) {
         play(s, 'fuse')
       } else if (d > 0.01) {
         const step = Math.min(d, s.speed * dt)
-        tryMove(s, s.x + (dx / d) * step, s.z + (dz / d) * step)
+        s.x += (dx / d) * step
+        s.z += (dz / d) * step
         // Keep a little apart from each other.
         for (const o of shardlings) {
           if (o === s || o.state === 'off') continue
           const ox = s.x - o.x
           const oz = s.z - o.z
           const od = Math.hypot(ox, oz)
-          if (od > 0.01 && od < 1.1) tryMove(s, s.x + (ox / od) * (1.1 - od) * 0.5, s.z + (oz / od) * (1.1 - od) * 0.5)
+          if (od > 0.01 && od < 1.1) {
+            s.x += (ox / od) * (1.1 - od) * 0.5
+            s.z += (oz / od) * (1.1 - od) * 0.5
+          }
         }
       }
     } else if (s.state === 'fuse') {
@@ -288,12 +290,12 @@ export function updateAdds(dt: number, _clock: number) {
         continue
       }
     }
-    // Place it on its surface and turn it toward you (the hops, lean, swell and shaking are in the clips).
+    // Float it over its tier and turn it toward you (the hops, lean, swell and shaking are in the clips).
     const want = yawTo(v3(s.x, s.y, s.z), f)
     const turn = SHARDLING.turnDegPerSec * dt
     s.yaw = wrapDeg(s.yaw + Math.max(-turn, Math.min(turn, wrapDeg(want - s.yaw))))
     const b = Transform.getMutable(s.body)
-    b.position = v3(s.x, s.y, s.z)
+    b.position = v3(s.x, s.y + lift(s), s.z)
     b.rotation = Quaternion.fromEulerDegrees(0, s.yaw, 0)
     syncGlow(s)
   }
