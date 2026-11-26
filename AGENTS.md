@@ -112,6 +112,7 @@ tools/
   make-hud.mjs          Draws assets/ui/*.png (HUD shapes, glyphs, markers) from SVG with headless Chrome
   hud-preview/          The real HUD in a browser, with the SDK and game modules swapped for shims (npm run hud:preview)
   preview-art.mjs       Writes a quick three.js art preview to tools/.cache/preview.html
+  preview-wind.mjs      Writes tools/.cache/wind-preview.html: the updraft strokes (updraft.ts) in three.js from the side, 45° and above
   generate-placeholder-assets.mjs  Regenerates the placeholder floor/sky/marker
   launch-dcl-proton.sh  Opens the preview in a Windows DCL client under Proton (Linux)
 docs/

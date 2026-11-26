@@ -45,6 +45,7 @@ no Blender).
 | **The Sentinel** | The **Tempest Titan** (`tempest_titan.glb`): our own model, built in Blender from `docs/concepts/boss/tempest-titan/` and copied unchanged. A slate-plated storm giant with a cyan chest core, glowing eye slits and plate seams, its lower body a funnel of spinning rings with orbiting rocks | One GLB with 25 clips (idle, a wind-up / charge / fire per attack, hit, Overload, death). Its glow nodes (core, eyes, seams) are recoloured at runtime with `GltfNodeModifiers`; at rest in phase 1 it shows its own baked cyan. Details below |
 | **Shardlings** | The Titan Pup: a 1.2 m mini Tempest Titan (stone body, cyan core, floating fists, 3-ring funnel; `docs/concepts/shardling/titan-pup/`) | Cyan glow, white on a hit, red while the fuse burns and as it bursts |
 | **Potions** | Potion Bottle | Green, bobbing and spinning, with a thin green light above it |
+| **Updraft vents** | Our own model (`vent.glb`, built by `docs/concepts/props/vent/build_vent.py` in Blender): a ring of broken stone blocks around a bronze grate over a glowing throat | The game tints its `glow` node mint while the vent is on (`GltfNodeModifiers`); off, it shows its baked dim teal. Drawn 1.2× the updraft's radius (`T.VENT_WIND.MODEL_SCALE`, looks only). While it's on (`platforms/dcl/src/updraft.ts`, numbers in `T.VENT_WIND`): stones tumble up the column with grit and dust (`ventGrit`, `ventDust`), and a **wind sleeve** twists up round it: the `windlines` texture scrolling up two open tubes built from double-sided planes, each plane carrying its own slice of the texture coordinates (`Tween.setTextureMoveContinuous`; primitive cylinders drew their end caps as lines), mint at the foot, fading out at both ends and stopping at 75 % of the lift. A short burst of painted brush strokes rises when a vent turns on. `npm run preview:wind` shows the sleeve and strokes outside the client |
 | **Under every tier** | Rock ×2 | The Terrace stands on a rocky peak; the upper tiers have broken rock hanging under them (inside their footprint, at most 2.2 m) |
 | **Ruins** | Column ×2, Wall, Arch, Fox / Stag Statue, Mineral (as dim storm glass) | Colonnades on the Terrace and Gallery rims, wall tiles on every shelter wall and parapet, columns on the lean-to pillars, the arch is the Terrace gate |
 | **Base camp** | Bonfire, Torch, Rock Large, Fox Statue | The only lit decoration (and the gate torches) |
@@ -54,7 +55,7 @@ no Blender).
 How it fits the game:
 - **Decoration never collides** (`GltfContainer` masks 0) and never changes a rule. Where a model dresses a shelter
   or the gate, the old primitive is still there as an **invisible collider**, so cover and collisions are as before.
-- **Gameplay pieces stay primitives**: pads (they recolour when a tier charges), vents, runes, the strike discs, the
+- **Gameplay pieces stay primitives**: pads (they recolour when a tier charges), runes, the strike discs, the
   shelter roofs and their steel trim. The boss's shaped attack visuals (lightning bolts, the aim beam, the Prism
   Sweep, the Thunderclap rings and pillars, the Storm Orb and its target ring, the 0:00 sky) are **glow planes**
   (`platforms/dcl/src/glow.ts`): the Kenney effect textures on emissive planes. A bolt, beam or ring segment is a
@@ -543,7 +544,7 @@ gate · 5:00 on the clock". It shows for 6 s and goes early once you walk 2.5 m 
 
 **World cues (image markers, no text):**
 - Lobby: a soft gold beam over the gate with the gold gate marker bobbing inside it.
-- Below the fight tier: a mint light pillar and an updraft marker over every live updraft out of your tier.
+- Below the fight tier: an updraft marker over every live updraft out of your tier (the vent's own wind tunnel shows where it is).
 - Overload: a stomp marker over each active rune until your first stomp of the run.
 - Skyfall: the red circles themselves (no shelter markers: shelters don't help against it).
 
@@ -619,6 +620,9 @@ while it casts, its core and eyes glow the attack's colour, and in phase 4 they 
 | Sound | mute or unmute every effect and the music |
 | Music | mute or unmute just the music |
 | AI on/off | **AI: off** stops the eye starting attacks, so you can practise one attack at a time with the buttons above |
+| Calm | **Calm: ON** is the effects preview: no attacks, no gusts, no damage (charged stone too) and the clock stands still. Turning it on clears the attack, Shardlings and gust in progress. The attack buttons still fire anything |
+| Wind | **Wind: sleeve / sleeve+strokes / strokes** cycles the updraft presets (debris always shows); **Sleeve: pbr / cutout / unlit** redraws the sleeve with the next material (unlit draws it solid in the client) |
+| Vents | **Vents: on** turns every updraft on at once, in the lobby too, to look at the vent model and its wind tunnel. Restart turns them off |
 | From: camera / avatar | aim the Dash from the camera's ray, or from the avatar's facing (fallback if the camera Transform is wrong) |
 | Push −/+ | scales **every** impulse (dash, knockbacks, vents, gusts), because their real units are only known in the client |
 | Feet offset −/+ | the chest → feet offset for every height check. It's measured in play (stand still on a floor for 0.5 s, twice in a row: `(measured)`); pressing −/+ switches to `(manual)` and stops the measuring |
@@ -682,7 +686,7 @@ small screen.
 - `platforms/dcl/src/state.ts`: shared run state. `platforms/dcl/src/lib.ts`: helpers (`place()`, `model()`, `tuning.push`).
 - `platforms/dcl/src/ui.tsx`: HUD root. `platforms/dcl/src/hud/`: `shapes.ts` (every shape's numbers, shared with `tools/make-hud.mjs`), `theme.ts` (palette, easing), `parts.tsx` (text with hard shadow, slabs, fills, boxes, glyphs, key caps), `art.ts` (which art and fonts exist), `boss.tsx` (boss block, clock, cast slot), `player.tsx` (player block, kit), `levelup.tsx` (cards), `banner.tsx` (phase change, pops, vignette), `screens.tsx` (lobby, end screen), `debug.tsx`. The glyph atlas map is `shared/src/spire/uiatlas.ts`.
 - `shared/src/spire/onboarding.ts`: every onboarding string, plus the pure rules (`objective`, first-time lines, `castLine`).
-- `platforms/dcl/src/guide.ts`: world guidance (gate beam and marker, updraft pillars and markers, stomp markers) and the live objective state.
+- `platforms/dcl/src/guide.ts`: world guidance (gate beam and marker, updraft markers, stomp markers) and the live objective state.
 - `shared/test/`: `node --test` suites for layout (including the gate beam), rules, storm rules (including the opening bag), balance, onboarding, the art placement (`decor.test.ts`) and the boss's size and hit volume (`look.test.ts`).
 
 ## What to check in the client
@@ -757,7 +761,7 @@ Most of this hasn't been run in a client yet. Run it with the Explorer MCP or `n
 - **Onboarding, first 10 seconds**: spawn fresh. Do you get the goal, "your wisp shoots", the cast bar and the climb from the title card? Do you see the gold gate beam with its marker, and is the world free of text?
 - **Glyphs**: `*`, `<>` and `^` are ASCII placeholders. Try ✦ ◆ ▲ ↑ in `GLYPH` (`shared/src/spire/onboarding.ts`) and keep them if the font renders them. The em dash (—) and middle dot (·) are already used across the HUD; confirm they render.
 - **The cast slot when idle**: does the urgent line (charged stone, climb, stomp the runes) show at the right time, and do status lines read well in the violet slab?
-- **World markers**: the updraft pillars and their "UPDRAFT ^ Tier" labels (are they visible from across the tier?), and "STOMP" over the runes.
+- **World markers**: the "UPDRAFT ^ Tier" labels over the vents (are they visible from across the tier?), and "STOMP" over the runes.
 - **HUD at 1280×720**: does anything overflow? Check the longest cast (TALL THUNDERCLAP), the FIRST TIME warning lines in the cast slot, the kit, and the debug panel.
 
 - **Ring heights** against a single and a double jump: the cyan ring (0.8 m) and the violet tall ring (1.7 m).

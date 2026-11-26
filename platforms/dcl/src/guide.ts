@@ -2,7 +2,7 @@
 // module only gathers state and moves pooled entities. No text in the world: the cues are flat image markers
 // (docs/GAME.md, "World cues"):
 //  - lobby: a soft gold beam over the GATE with the gate marker bobbing inside it;
-//  - fight: a mint light pillar + an updraft marker over each live updraft out of the tier you stand on while you're
+//  - fight: an updraft marker over each live updraft out of the tier you stand on while you're
 //    below the fight tier; a stomp marker over active runes until you've stomped one. (Skyfall draws its own red
 //    circles: skyfall.ts.)
 // Everything is created at setup (after setupLevel: the runes and vents must exist).
@@ -19,13 +19,11 @@ import { T } from '@shared/spire/tuning'
 
 // palette.ts: gold = your path (gate, runes), mint = updrafts.
 const GOLD_SOFT = alpha(HUE.you, 0.14)
-const MINT = HUE.updraft
 const UPDRAFT_POOL = 4 // the most vents out of any one tier
 
 type Marker = { e: Entity; size: number }
 let gateBeam: Entity
 let gateMark: Marker
-const pillars: Entity[] = []
 const updraftMarks: Marker[] = []
 const stompMarks: Marker[] = []
 let textured = false
@@ -45,7 +43,6 @@ export function setupGuide() {
   gateBeam = cylinder(v3(g.x, g.y + g.h / 2, g.z), v3(g.r * 2, g.h, g.r * 2), GOLD_SOFT, { glow: true, intensity: 1.5 })
   gateMark = marker(1.6)
   for (let i = 0; i < UPDRAFT_POOL; i++) {
-    pillars.push(cylinder(v3(0, -20, 0), v3(0, 0, 0), MINT, { glow: true, intensity: 3 }))
     updraftMarks.push(marker(1.4))
   }
   runes.forEach(() => stompMarks.push(marker(1.2)))
@@ -54,7 +51,6 @@ export function setupGuide() {
 
 export function resetGuide() {
   shownUpdrafts = ''
-  for (const e of pillars) hide(e)
   for (const m of [...updraftMarks, ...stompMarks]) hide(m.e)
 }
 
@@ -96,7 +92,7 @@ export function updateGuide(dt: number) {
   })
 }
 
-/** Mint pillars + updraft markers over the live updrafts out of the tier you stand on, while you're below the fight tier. */
+/** Updraft markers over the live updrafts out of the tier you stand on, while you're below the fight tier. */
 function updateUpdrafts() {
   const tier = myTier()
   if (tier === null && run.flow === 'fight') return // mid-air (riding a column): keep what's shown
@@ -114,13 +110,9 @@ function updateUpdrafts() {
   for (let i = 0; i < UPDRAFT_POOL; i++) {
     const v = want[i]
     if (!v) {
-      hide(pillars[i])
       hide(updraftMarks[i].e)
       continue
     }
-    const h = v.h + 4
-    show(pillars[i], v3(v.x, v.y + h / 2, v.z), 1)
-    Transform.getMutable(pillars[i]).scale = v3(0.3, h, 0.3)
     showMark(updraftMarks[i], v3(v.x, v.y + 3.2, v.z))
   }
 }

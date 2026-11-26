@@ -1,0 +1,390 @@
+<title>Updraft Moodboard</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Archivo:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: a contact sheet. Short brief up top, then six live tiles in a grid, each a running sketch of the vent
+   with its notes underneath. One look on purpose: the game's night storm, so the page stays dark in both themes. */
+:root {
+  --night: #0b101b;      /* page ground: the storm sky at 0:00 */
+  --panel: #131a28;      /* tile ground */
+  --stone: #2a3242;      /* night stone, the arena's mid tone */
+  --line: #273044;       /* hairlines */
+  --fg: #dde4ee;         /* text */
+  --muted: #8794a8;      /* secondary text */
+  --mint: #33ffb3;       /* HUE.updraft: the updraft's gameplay colour */
+  --storm: #8cbfff;      /* the Titan's pale storm blue */
+  --display: "Anton", "Impact", "Arial Narrow", sans-serif;
+  --body: "Archivo", "Helvetica Neue", Arial, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+  color-scheme: dark;
+}
+body { background: var(--night); color: var(--fg); font: 15px/1.55 var(--body); }
+.wrap { max-width: 1180px; margin: 0 auto; padding-block: 40px 64px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: grid; gap: 36px; }
+header { display: grid; gap: 14px; max-width: 70ch; }
+.eyebrow { font: 500 12px/1 var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--mint); }
+h1 { font: 400 clamp(40px, 7vw, 72px)/0.95 var(--display); letter-spacing: .01em; text-transform: uppercase; margin: 0; text-wrap: balance; }
+header p { margin: 0; color: var(--muted); }
+header p strong { color: var(--fg); font-weight: 600; }
+.brief { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1px; background: var(--line); border: 1px solid var(--line); }
+.brief div { background: var(--night); padding: 14px 16px; display: grid; gap: 4px; min-width: 0; }
+.brief b { font: 500 11px/1.2 var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+.brief span { font-size: 14px; }
+.brief .no { color: #ff8a7a; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 28px 22px; }
+.tile { display: grid; gap: 12px; align-content: start; min-width: 0; }
+.stage { position: relative; aspect-ratio: 6 / 5; max-width: 100%; background: var(--panel); border: 1px solid var(--line); overflow: hidden; }
+.stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.stage .tag { position: absolute; top: 10px; left: 12px; font: 500 11px/1 var(--mono); letter-spacing: .1em; color: var(--muted); text-transform: uppercase; }
+.stage button { position: absolute; top: 6px; right: 8px; font: 500 11px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--fg); background: rgba(11,16,27,.7); border: 1px solid var(--line); padding: 6px 8px; cursor: pointer; }
+.stage button:hover { border-color: var(--mint); }
+.stage button:focus-visible { outline: 2px solid var(--mint); outline-offset: 2px; }
+.tile h2 { font: 400 28px/1 var(--display); text-transform: uppercase; letter-spacing: .02em; margin: 0; }
+.tile .pitch { margin: 0; color: var(--fg); }
+.tile dl { margin: 0; display: grid; grid-template-columns: 7.5em 1fr; gap: 6px 12px; font-size: 13.5px; }
+.tile dt { font: 500 11px/1.9 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.tile dd { margin: 0; color: var(--muted); min-width: 0; }
+.tile dd em { font-style: normal; color: var(--fg); }
+.swatches { display: flex; gap: 6px; }
+.swatches i { width: 22px; height: 22px; display: block; border: 1px solid var(--line); }
+footer { color: var(--muted); max-width: 70ch; border-top: 1px solid var(--line); padding-top: 18px; }
+footer strong { color: var(--fg); }
+@media (prefers-reduced-motion: reduce) { .stage button { display: none; } }
+</style>
+
+<div class="wrap">
+  <header>
+    <div class="eyebrow">The Storm Spire · updraft vents · round 2</div>
+    <h1>Updraft moodboard</h1>
+    <p>Six directions for what rises out of a live vent. Each tile runs a rough sketch at the game's scale: the figure is a 1.8 m avatar, the vent is 3 m across, and you see the bottom 9 m of a 14 m lift. <strong>Press Off on any tile</strong> to see the dead vent next to the live one.</p>
+  </header>
+
+  <section class="brief" aria-label="What the effect has to do">
+    <div><b>Job</b><span>Say "step in, it lifts you" from across a tier, about 20 m away.</span></div>
+    <div><b>Live vs dead</b><span>Readable at a glance while the boss is casting.</span></div>
+    <div><b>World</b><span>Night stone, storm blue, ruined observatory. Mint is the updraft's colour in play.</span></div>
+    <div><b>Rejected</b><span class="no">Rings, vortex, geyser: neon shapes drawn in the air read as UI, not weather.</span></div>
+  </section>
+
+  <section class="grid" id="grid"></section>
+
+  <footer>
+    <p>Pick one, or mix two (debris with rune rings, smoke with glass). Tell me what you like about it and I'll build that in the client, with the vent model reworked to match.</p>
+  </footer>
+</div>
+
+<script>
+(() => {
+const MINT = [51, 255, 179], STORM = [140, 191, 255];
+const rgba = (c, a) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
+const rnd = (a, b) => a + Math.random() * (b - a);
+const lerp = (a, b, t) => a + (b - a) * t;
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// ---- the shared scene: sky, far ruins, the tier's floor, the vent and a 1.8 m figure for scale ----
+function geom(w, h) {
+  const floor = h * 0.84, m = (floor - h * 0.04) / 9; // px per metre, 9 m visible
+  return { w, h, floor, m, cx: w * 0.42, rx: 1.5 * m * 1.05, ry: 1.5 * m * 0.3, top: floor - 13 * m };
+}
+function sky(ctx, g, ruins = true) {
+  const s = ctx.createLinearGradient(0, 0, 0, g.h);
+  s.addColorStop(0, '#0a0f1b'); s.addColorStop(1, '#161e2e');
+  ctx.fillStyle = s; ctx.fillRect(0, 0, g.w, g.h);
+  if (ruins) {
+    ctx.fillStyle = '#1b2332';
+    for (const [x, ww, hh] of [[0.05, 0.05, 4.2], [0.13, 0.04, 3.1], [0.78, 0.05, 5.0], [0.88, 0.04, 2.4]]) ctx.fillRect(g.w * x, g.floor - hh * g.m, g.w * ww, hh * g.m);
+    ctx.fillRect(g.w * 0.05, g.floor - 4.4 * g.m, g.w * 0.13, 0.35 * g.m);
+  }
+  ctx.fillStyle = '#232b3a'; ctx.fillRect(0, g.floor, g.w, g.h - g.floor);
+  ctx.fillStyle = '#2c3546'; ctx.fillRect(0, g.floor, g.w, 2);
+}
+function figure(ctx, g) {
+  const x = g.cx + g.rx + 1.3 * g.m, y = g.floor, u = g.m;
+  ctx.fillStyle = '#05080e';
+  ctx.beginPath(); ctx.arc(x, y - 1.62 * u, 0.13 * u, 0, 7); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(x - 0.2 * u, y - 1.45 * u); ctx.lineTo(x + 0.2 * u, y - 1.45 * u); ctx.lineTo(x + 0.15 * u, y - 0.8 * u); ctx.lineTo(x + 0.12 * u, y); ctx.lineTo(x + 0.02 * u, y); ctx.lineTo(x, y - 0.7 * u); ctx.lineTo(x - 0.02 * u, y); ctx.lineTo(x - 0.12 * u, y); ctx.lineTo(x - 0.15 * u, y - 0.8 * u); ctx.closePath(); ctx.fill();
+}
+function ventBack(ctx, g, live, glow = 0.5) {
+  const { cx, floor, rx, ry } = g;
+  ctx.fillStyle = '#121822'; ctx.beginPath(); ctx.ellipse(cx, floor, rx * 0.8, ry * 0.8, 0, 0, 7); ctx.fill();
+  if (live && glow > 0) {
+    const r = ctx.createRadialGradient(cx, floor, 1, cx, floor, rx * 0.8);
+    r.addColorStop(0, rgba(MINT, 0.55 * glow)); r.addColorStop(1, rgba(MINT, 0));
+    ctx.fillStyle = r; ctx.beginPath(); ctx.ellipse(cx, floor, rx * 0.8, ry * 0.8, 0, 0, 7); ctx.fill();
+  }
+  ctx.strokeStyle = '#3a3128'; ctx.lineWidth = 2;
+  for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; ctx.beginPath(); ctx.moveTo(cx, floor); ctx.lineTo(cx + Math.cos(a) * rx * 0.78, floor + Math.sin(a) * ry * 0.78); ctx.stroke(); }
+  // back half of the stone collar
+  stones(ctx, g, Math.PI, Math.PI * 2);
+}
+function ventFront(ctx, g) { stones(ctx, g, 0, Math.PI); }
+function stones(ctx, g, a0, a1) {
+  const { cx, floor, rx, ry, m } = g, n = 12, hgt = 0.33 * m;
+  for (let i = 0; i < n; i++) {
+    const a = (i + 0.5) / n * Math.PI * 2; if (a < a0 || a > a1) continue;
+    const b0 = a - Math.PI / n + 0.04, b1 = a + Math.PI / n - 0.04;
+    const p = (r, b, up) => [cx + Math.cos(b) * rx * r, floor + Math.sin(b) * ry * r - up];
+    const hh = hgt * (i % 5 === 2 ? 0.55 : 1);
+    const q = [p(1, b0, 0), p(1, b1, 0), p(1, b1, hh), p(1, b0, hh)];
+    ctx.fillStyle = Math.sin(a) > 0 ? '#3a4558' : '#283142';
+    ctx.beginPath(); q.forEach(([x, y], k) => k ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.closePath(); ctx.fill();
+    const t = [p(1, b0, hh), p(1, b1, hh), p(0.78, b1, hh), p(0.78, b0, hh)];
+    ctx.fillStyle = '#4a566b';
+    ctx.beginPath(); t.forEach(([x, y], k) => k ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.closePath(); ctx.fill();
+  }
+}
+function rain(ctx, g, st, dt) {
+  st.rain ??= Array.from({ length: 40 }, () => ({ x: Math.random(), y: Math.random() }));
+  ctx.strokeStyle = 'rgba(140,170,210,0.12)'; ctx.lineWidth = 1;
+  for (const r of st.rain) {
+    r.y += dt * 1.6; r.x -= dt * 0.15; if (r.y > 1) { r.y = 0; r.x = Math.random() * 1.2; }
+    const x = r.x * g.w, y = r.y * g.h; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - 3, y + 12); ctx.stroke();
+  }
+}
+// a point inside the vent's mouth
+const mouth = (g, k = 0.75) => { const a = rnd(0, 7), r = Math.sqrt(Math.random()) * k; return [g.cx + Math.cos(a) * g.rx * r, g.floor + Math.sin(a) * g.ry * r]; };
+
+// ---- the six directions ----
+const CONCEPTS = [
+  {
+    id: 'debris', name: 'Storm debris lift',
+    pitch: 'No glowing shapes at all. You see the air by what it carries: grit, pebbles and broken masonry tumbling upward, faster as they climb.',
+    reads: 'Physical and dangerous. Obviously "this throws things up".', live: 'Live: a steady stream of stones. Dead: a few pebbles settle back into the grate.',
+    built: 'Two particle emitters (grit, dust) plus 6 to 8 small rock models from the existing set, tweened up the column.', cost: 'Low. About 40 particles and 8 entities per vent.',
+    swatch: ['#4a566b', '#8794a8', '#c7b79a'],
+    draw(ctx, g, st, dt, t, live) {
+      sky(ctx, g); rain(ctx, g, st, dt);
+      const haze = ctx.createLinearGradient(0, g.floor, 0, g.top);
+      haze.addColorStop(0, `rgba(150,160,175,${live ? 0.13 : 0.02})`); haze.addColorStop(1, 'rgba(150,160,175,0)');
+      ctx.fillStyle = haze; ctx.fillRect(g.cx - g.rx * 0.9, g.top, g.rx * 1.8, g.floor - g.top);
+      ventBack(ctx, g, live, 0.25);
+      st.p ??= [];
+      if (live) for (let i = 0; i < 2; i++) if (Math.random() < 0.7) { const [x, y] = mouth(g); const big = Math.random() < 0.22; st.p.push({ x, y, vy: -rnd(1, 3) * g.m, s: big ? rnd(0.12, 0.22) * g.m : rnd(0.03, 0.07) * g.m, rot: rnd(0, 6), vr: rnd(-6, 6), ph: rnd(0, 6), big, c: big ? '#5b6679' : (Math.random() < 0.5 ? '#9aa3b2' : '#c7b79a') }); }
+      st.p = st.p.filter(p => p.y > g.top - 20 && p.y < g.floor + 4);
+      for (const p of st.p) {
+        if (live) p.vy -= dt * (p.big ? 9 : 14) * g.m; else p.vy += dt * 10 * g.m;
+        p.y += p.vy * dt; p.rot += p.vr * dt; p.x += Math.sin(t * 2 + p.ph) * 0.4 * g.m * dt;
+        ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot); ctx.fillStyle = p.c;
+        if (p.big) { ctx.beginPath(); ctx.moveTo(-p.s, -p.s * 0.4); ctx.lineTo(-p.s * 0.2, -p.s); ctx.lineTo(p.s, -p.s * 0.3); ctx.lineTo(p.s * 0.6, p.s * 0.8); ctx.lineTo(-p.s * 0.7, p.s * 0.6); ctx.closePath(); ctx.fill(); ctx.fillStyle = rgba(MINT, 0.35); ctx.fillRect(-p.s * 0.6, p.s * 0.45, p.s * 1.1, p.s * 0.18); }
+        else ctx.fillRect(-p.s / 2, -p.s / 2, p.s, p.s * (p.vy < -6 * g.m ? 2.5 : 1));
+        ctx.restore();
+      }
+      ventFront(ctx, g); figure(ctx, g);
+    }
+  },
+  {
+    id: 'smoke', name: 'Smoke chimney',
+    pitch: 'A thick churning column of storm smoke, lit mint from the grate underneath and fading to storm grey as it climbs.',
+    reads: 'Big, soft, volumetric. Visible from anywhere on the tier.', live: 'Live: billowing, lit from below. Dead: a thin grey wisp, no light.',
+    built: 'Alpha-blended smoke particles (the smoke and blast textures we already have), large and slow, with a colour ramp from mint to grey.', cost: 'Low to medium. Overdraw is the risk up close.',
+    swatch: ['#5c6c80', '#2f8c6f', '#8cbfff'],
+    draw(ctx, g, st, dt, t, live) {
+      sky(ctx, g); ventBack(ctx, g, live, 0.8);
+      st.p ??= [];
+      st.acc = (st.acc || 0) + dt * (live ? 11 : 2);
+      while (st.acc > 1) { st.acc--; const [x, y] = mouth(g, 0.5); st.p.push({ x, y, r: rnd(0.4, 0.8) * g.m, vy: -(live ? rnd(2.2, 3.2) : 0.8) * g.m, life: 0, max: live ? rnd(2.6, 3.4) : 2.2, ph: rnd(0, 6), weak: !live }); }
+      st.p = st.p.filter(p => p.life < p.max);
+      for (const p of st.p) {
+        p.life += dt; const f = p.life / p.max;
+        p.y += p.vy * dt; p.r += dt * (p.weak ? 0.2 : 0.65) * g.m; p.x += Math.sin(t * 1.3 + p.ph) * 0.5 * g.m * dt;
+        const k = Math.min(1, f * 3);
+        const c = p.weak ? [110, 120, 135] : [lerp(60, 92, k), lerp(170, 108, k), lerp(130, 128, k)];
+        const a = (p.weak ? 0.16 : 0.22) * Math.sin(Math.PI * f);
+        const r = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.r);
+        r.addColorStop(0, rgba(c, a)); r.addColorStop(1, rgba(c, 0));
+        ctx.fillStyle = r; ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 7); ctx.fill();
+      }
+      ventFront(ctx, g); figure(ctx, g);
+    }
+  },
+  {
+    id: 'strokes', name: 'Painted wind',
+    pitch: 'Hand-drawn wind: white brush strokes that curl round the column, draw on, and whip away. Cel-shaded, like an illustrated storm.',
+    reads: 'Stylised and friendly. Very clear motion, little light.', live: 'Live: strokes loop up constantly. Dead: nothing, the grate goes dark.',
+    built: 'A sprite-sheet texture of a stroke drawing on (new, made with make-fx) on glow planes laid round the column. Needs the most new art.', cost: 'Low. About 8 planes per vent.',
+    swatch: ['#f2f6fa', '#bfeee0', '#33ffb3'],
+    draw(ctx, g, st, dt, t, live) {
+      sky(ctx, g); rain(ctx, g, st, dt); ventBack(ctx, g, live, 0.35);
+      st.s ??= [];
+      if (live && Math.random() < dt * 5) st.s.push({ y: g.floor - rnd(0.6, 2) * g.m, a: rnd(0, 6.28), len: rnd(2.2, 3.6), r: rnd(0.75, 1.15), life: 0, max: rnd(0.9, 1.3), vy: rnd(3.5, 5) * g.m, curl: Math.random() < 0.5 });
+      st.s = st.s.filter(s => s.life < s.max);
+      ctx.lineCap = 'round';
+      for (const s of st.s) {
+        s.life += dt; s.y -= s.vy * dt; const f = s.life / s.max;
+        const head = Math.min(1, f * 2.2), tail = Math.max(0, f * 2.2 - 1.1);
+        const steps = 22;
+        for (let i = 0; i < steps; i++) {
+          const u0 = i / steps, u1 = (i + 1) / steps; if (u1 < tail || u0 > head) continue;
+          const pt = u => { const a = s.a + u * s.len; return [g.cx + Math.cos(a) * g.rx * s.r * (1 + u * 0.25), s.y + Math.sin(a) * g.ry * s.r * 1.4 - u * 0.9 * g.m]; };
+          const [x0, y0] = pt(u0), [x1, y1] = pt(u1);
+          const front = Math.sin(s.a + u0 * s.len) > 0;
+          const w = Math.sin(Math.PI * u0) * 0.16 * g.m + 0.6;
+          ctx.strokeStyle = front ? 'rgba(242,246,250,0.95)' : 'rgba(191,238,224,0.45)';
+          ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+        }
+        if (s.curl && head >= 1) {
+          const a = s.a + s.len, x = g.cx + Math.cos(a) * g.rx * s.r * 1.25, y = s.y + Math.sin(a) * g.ry * s.r * 1.4 - 0.9 * g.m;
+          ctx.strokeStyle = `rgba(242,246,250,${0.9 * (1 - f)})`; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y - 0.2 * g.m, 0.2 * g.m, 1.6, 6.4); ctx.stroke();
+        }
+      }
+      ventFront(ctx, g); figure(ctx, g);
+    }
+  },
+  {
+    id: 'runes', name: 'Rune lift',
+    pitch: 'The vent is an old observatory machine. Three broken stone rings hover up the shaft, runes lit mint, turning slowly. You rise through them.',
+    reads: 'Built, ancient, magical. Says "elevator" more than "wind".', live: 'Live: rings float up and glow. Dead: the rings lie stacked on the grate, unlit.',
+    built: 'One new ring model (Blender, like the vent) with a tintable rune node, 3 copies per vent bobbing on Tweens, plus a few motes.', cost: 'Low. 3 models per vent.',
+    swatch: ['#3a4558', '#33ffb3', '#c9a86a'],
+    draw(ctx, g, st, dt, t, live) {
+      sky(ctx, g); rain(ctx, g, st, dt);
+      st.lift = lerp(st.lift ?? 0, live ? 1 : 0, Math.min(1, dt * 1.8));
+      const L = st.lift;
+      if (L > 0.05) {
+        const shaft = ctx.createLinearGradient(0, g.floor, 0, g.top);
+        shaft.addColorStop(0, rgba(MINT, 0.16 * L)); shaft.addColorStop(1, rgba(MINT, 0));
+        ctx.fillStyle = shaft; ctx.fillRect(g.cx - g.rx * 0.55, g.top, g.rx * 1.1, g.floor - g.top);
+      }
+      ventBack(ctx, g, live, 0.6);
+      const rings = [2.4, 4.9, 7.4].map((hh, i) => ({ y: g.floor - lerp(0.25 + i * 0.22, hh + Math.sin(t * 1.1 + i * 1.9) * 0.18, L) * g.m, r: [0.95, 0.85, 0.75][i], spin: t * (0.4 + i * 0.15) * (i % 2 ? -1 : 1) }));
+      const ring = (R, half) => {
+        const rx = g.rx * R.r, ry = g.ry * R.r, th = 0.22 * g.m;
+        const a0 = half ? 0 : Math.PI, a1 = half ? Math.PI : Math.PI * 2;
+        ctx.lineWidth = th; ctx.strokeStyle = half ? '#566279' : '#2c3546';
+        ctx.beginPath(); ctx.ellipse(g.cx, R.y, rx, ry, 0, a0, a1); ctx.stroke();
+        ctx.lineWidth = 2; ctx.strokeStyle = '#1a202c'; ctx.beginPath(); ctx.ellipse(g.cx, R.y + th * 0.5, rx, ry, 0, a0, a1); ctx.stroke();
+        for (let k = 0; k < 10; k++) {
+          const a = R.spin + k / 10 * Math.PI * 2, front = Math.sin(a) > 0; if (front !== half) continue;
+          const x = g.cx + Math.cos(a) * rx, y = R.y + Math.sin(a) * ry;
+          ctx.fillStyle = rgba(MINT, (front ? 0.95 : 0.4) * L + 0.04);
+          ctx.fillRect(x - 2, y - 3, 4, k % 3 ? 3 : 6);
+        }
+      };
+      for (const R of rings) ring(R, false);
+      st.m ??= [];
+      if (live && Math.random() < dt * 14) { const [x, y] = mouth(g, 0.5); st.m.push({ x, y, vy: rnd(2, 3.5) * g.m, l: 0 }); }
+      st.m = st.m.filter(p => p.l < 2.6);
+      for (const p of st.m) { p.l += dt; p.y -= p.vy * dt; ctx.fillStyle = rgba(MINT, 0.7 * (1 - p.l / 2.6)); ctx.fillRect(p.x, p.y, 2, 2); }
+      for (const R of rings) ring(R, true);
+      ventFront(ctx, g); figure(ctx, g);
+    }
+  },
+  {
+    id: 'haze', name: 'Heat haze',
+    pitch: 'Almost invisible. The ruins behind the vent ripple and bend inside the column, with a faint mint light at the grate and a few sparks.',
+    reads: 'Subtle and grown-up. Great up close, weak at 20 m.', live: 'Live: the background wobbles. Dead: still, sharp ruins.',
+    built: 'Needs a refraction shader, which Decentraland does not give scenes. Faked with a few scrolling distortion-texture planes. The riskiest one to build.', cost: 'Unknown until tried in the client.',
+    swatch: ['#1b2332', '#33ffb3', '#dde4ee'],
+    init(st, g, w, h, dpr) {
+      const c = document.createElement('canvas'); c.width = w * dpr; c.height = h * dpr;
+      const x = c.getContext('2d'); x.scale(dpr, dpr);
+      const gg = geom(w, h); sky(x, gg);
+      x.fillStyle = '#2a3346';
+      for (let i = 0; i < 7; i++) { const cx = gg.cx - gg.rx * 1.4 + i * gg.rx * 0.48; x.fillRect(cx, gg.floor - 6.5 * gg.m, gg.rx * 0.2, 6.5 * gg.m); }
+      x.fillRect(gg.cx - gg.rx * 1.5, gg.floor - 6.9 * gg.m, gg.rx * 3.2, 0.4 * gg.m);
+      x.fillStyle = '#3a455a'; for (let i = 0; i < 7; i++) x.fillRect(gg.cx - gg.rx * 1.4 + i * gg.rx * 0.48, gg.floor - 6.5 * gg.m, 2, 6.5 * gg.m);
+      st.bg = c;
+    },
+    draw(ctx, g, st, dt, t, live, dpr) {
+      ctx.drawImage(st.bg, 0, 0, g.w, g.h);
+      st.k = lerp(st.k ?? 0, live ? 1 : 0, Math.min(1, dt * 2));
+      if (st.k > 0.02) {
+        const x0 = g.cx - g.rx * 0.95, cw = g.rx * 1.9, cell = 6;
+        for (let y = g.top; y < g.floor - 2; y += 3) {
+          for (let x = x0; x < x0 + cw; x += cell) {
+            const e = Math.sin(Math.PI * (x - x0) / cw);
+            const off = Math.sin(y * 0.09 - t * 6 + Math.sin(x * 0.05 + t)) * 3.2 * e * st.k;
+            ctx.drawImage(st.bg, (x) * dpr, y * dpr, cell * dpr, 3 * dpr, x + off, y, cell, 3);
+          }
+        }
+        const glow = ctx.createLinearGradient(0, g.floor, 0, g.floor - 4 * g.m);
+        glow.addColorStop(0, rgba(MINT, 0.12 * st.k)); glow.addColorStop(1, rgba(MINT, 0));
+        ctx.fillStyle = glow; ctx.fillRect(x0, g.floor - 4 * g.m, cw, 4 * g.m);
+      }
+      ventBack(ctx, g, live, 0.5);
+      st.sp ??= [];
+      if (live && Math.random() < dt * 6) { const [x, y] = mouth(g, 0.6); st.sp.push({ x, y, l: 0 }); }
+      st.sp = st.sp.filter(p => p.l < 1.2);
+      for (const p of st.sp) { p.l += dt; p.y -= 6 * g.m * dt; ctx.fillStyle = `rgba(230,255,245,${1 - p.l / 1.2})`; ctx.fillRect(p.x, p.y, 1.5, 4); }
+      ventFront(ctx, g); figure(ctx, g);
+    }
+  },
+  {
+    id: 'glass', name: 'Stormglass spiral',
+    pitch: 'Shards of the Sentinel\'s storm glass caught in the draught, spiralling up and flashing as they catch the light. Ties the vents to the boss.',
+    reads: 'Glittery and on-theme. Readable at range from the flashes.', live: 'Live: a slow spiral of glinting shards. Dead: shards lie in the grate, dim.',
+    built: 'Spark and glint particles with a spiral force, plus 6 shard models from the existing storm_glass, orbiting on a spinning parent.', cost: 'Low. About 30 particles and 6 models per vent.',
+    swatch: ['#8cbfff', '#e9f4ff', '#33ffb3'],
+    draw(ctx, g, st, dt, t, live) {
+      sky(ctx, g); rain(ctx, g, st, dt); ventBack(ctx, g, live, 0.45);
+      st.p ??= [];
+      if (live && Math.random() < dt * 9) st.p.push({ a: rnd(0, 6.28), u: 0, sp: rnd(0.16, 0.24), s: rnd(0.12, 0.26) * g.m, spin: rnd(4, 9), ph: rnd(0, 6) });
+      st.p = st.p.filter(p => p.u < 1);
+      const draw = (p, front) => {
+        const r = lerp(0.35, 1.1, p.u), a = p.a + p.u * 9;
+        if ((Math.sin(a) > 0) !== front) return;
+        const x = g.cx + Math.cos(a) * g.rx * r, y = g.floor - 0.3 * g.m - p.u * 9.5 * g.m + Math.sin(a) * g.ry * r;
+        const flip = Math.cos(t * p.spin + p.ph), glint = Math.pow(Math.max(0, flip), 12);
+        ctx.save(); ctx.translate(x, y); ctx.rotate(t * 0.8 + p.ph); ctx.scale(Math.max(0.15, Math.abs(flip)), 1);
+        ctx.fillStyle = front ? `rgba(${lerp(140, 240, glint)},${lerp(191, 250, glint)},255,${0.55 + 0.45 * glint})` : 'rgba(110,150,200,0.35)';
+        ctx.beginPath(); ctx.moveTo(0, -p.s); ctx.lineTo(p.s * 0.35, 0); ctx.lineTo(0, p.s * 0.8); ctx.lineTo(-p.s * 0.3, 0); ctx.closePath(); ctx.fill();
+        ctx.restore();
+        if (front && glint > 0.5) { ctx.strokeStyle = `rgba(255,255,255,${glint})`; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x - 7, y); ctx.lineTo(x + 7, y); ctx.moveTo(x, y - 7); ctx.lineTo(x, y + 7); ctx.stroke(); }
+      };
+      for (const p of st.p) { p.u += dt * p.sp * (0.6 + p.u); draw(p, false); }
+      for (const p of st.p) draw(p, true);
+      if (!live) { ctx.fillStyle = 'rgba(110,150,200,0.5)'; for (let i = 0; i < 5; i++) ctx.fillRect(g.cx - g.rx * 0.5 + i * g.rx * 0.22, g.floor - 3 + (i % 2) * 3, 5, 3); }
+      ventFront(ctx, g); figure(ctx, g);
+    }
+  }
+];
+
+// ---- tiles ----
+const grid = document.getElementById('grid');
+const tiles = CONCEPTS.map((c, i) => {
+  const el = document.createElement('article'); el.className = 'tile';
+  el.innerHTML = `
+    <div class="stage"><canvas aria-label="Animated sketch: ${c.name}"></canvas><span class="tag">${String.fromCharCode(65 + i)} · ${c.id}</span><button type="button" id="toggle-${c.id}" aria-pressed="true">Live</button></div>
+    <h2>${c.name}</h2>
+    <p class="pitch">${c.pitch}</p>
+    <dl>
+      <dt>Reads as</dt><dd><em>${c.reads}</em></dd>
+      <dt>On / off</dt><dd>${c.live}</dd>
+      <dt>Built from</dt><dd>${c.built}</dd>
+      <dt>Cost</dt><dd>${c.cost}</dd>
+      <dt>Colours</dt><dd><span class="swatches">${c.swatch.map(s => `<i style="background:${s}" title="${s}"></i>`).join('')}</span></dd>
+    </dl>`;
+  grid.appendChild(el);
+  const canvas = el.querySelector('canvas'), btn = el.querySelector('button');
+  const t = { c, canvas, ctx: canvas.getContext('2d'), st: {}, live: true, visible: true, time: rnd(0, 3) };
+  btn.addEventListener('click', () => { t.live = !t.live; btn.textContent = t.live ? 'Live' : 'Off'; btn.setAttribute('aria-pressed', String(t.live)); if (reduce) frame(t, 0); });
+  return t;
+});
+
+function size(t) {
+  const r = t.canvas.getBoundingClientRect(), dpr = Math.min(2, devicePixelRatio || 1);
+  t.w = r.width; t.h = r.height; t.dpr = dpr;
+  t.canvas.width = Math.round(r.width * dpr); t.canvas.height = Math.round(r.height * dpr);
+  t.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  t.g = geom(t.w, t.h); t.st = {};
+  t.c.init?.(t.st, t.g, t.w, t.h, dpr);
+}
+function frame(t, dt) {
+  t.time += dt;
+  t.ctx.setTransform(t.dpr, 0, 0, t.dpr, 0, 0);
+  t.c.draw(t.ctx, t.g, t.st, dt, t.time, t.live, t.dpr);
+}
+tiles.forEach(size);
+// warm every sketch up so the first still frame already shows a full column
+tiles.forEach(t => { for (let i = 0; i < 150; i++) frame(t, 1 / 30); });
+addEventListener('resize', () => tiles.forEach(t => { size(t); for (let i = 0; i < 90; i++) frame(t, 1 / 30); }));
+const io = new IntersectionObserver(es => es.forEach(e => { const t = tiles.find(x => x.canvas.parentElement === e.target); if (t) t.visible = e.isIntersecting; }));
+tiles.forEach(t => io.observe(t.canvas.parentElement));
+if (!reduce) {
+  let last = performance.now();
+  const loop = now => { const dt = Math.min(0.05, (now - last) / 1000); last = now; for (const t of tiles) if (t.visible) frame(t, dt); requestAnimationFrame(loop); };
+  requestAnimationFrame(loop);
+}
+})();
+</script>

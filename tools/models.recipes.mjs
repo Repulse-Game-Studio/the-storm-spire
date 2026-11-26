@@ -44,6 +44,9 @@ export const RECIPES = {
   // ---- Shardlings: the Titan Pup, our own model (docs/concepts/shardling/titan-pup/), copied unchanged. The game
   // recolours its glow nodes for the hit flash and the fuse, so it has no variants. tools/check-shardling.mjs checks it.
   shardling: { copy: 'docs/concepts/shardling/titan-pup/model/shardling.glb' },
+  // The updraft vent: our own model (docs/concepts/props/vent/build_vent.py), unit radius, copied unchanged. The game
+  // tints its `glow` node mint while the vent is on.
+  vent: { copy: 'docs/concepts/props/vent/vent.glb' },
 
   // ---- Arena (decoration only; muted so it never competes with the gameplay colours) ----
   // Rock undersides for the floating tiers: flipped upside down, 1 m wide, pivot at the top centre (hangs down).
