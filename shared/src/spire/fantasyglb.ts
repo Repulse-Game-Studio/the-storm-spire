@@ -351,5 +351,23 @@ export const FANTASY_GLB: Record<string, { size: [number, number, number]; tris:
     ],
     "tris": 466,
     "src": "docs/concepts/props/banner-pillar/banner_pillar.glb"
+  },
+  "swamp_lily_pad": {
+    "size": [
+      0.419,
+      0.036,
+      0.473
+    ],
+    "tris": 156,
+    "src": "Vegetation_01/Vegetation_01.glb"
+  },
+  "two_spiked_grass": {
+    "size": [
+      0.36,
+      0.618,
+      0.181
+    ],
+    "tris": 18,
+    "src": "Grass_03/Grass03.glb"
   }
 }

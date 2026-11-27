@@ -26,7 +26,7 @@ const MAX_Y = 81
  * Decoration for a Fantasy look: `sizes` is fantasyglb.ts FANTASY_GLB, `underDepth` looks.ts undersideDepth, `look`
  * the look itself (its stepped layers and whether crystals hang from them). Same shape as decor.ts buildDecor.
  */
-export function buildLookDecor(L: typeof Layout, key: FantasyLook, sizes: Sizes, underDepth: number, look: Pick<Look, 'under' | 'crystals'>): { decor: Deco[]; clouds: Deco[]; cloudLimit: number } {
+export function buildLookDecor(L: typeof Layout, key: FantasyLook, sizes: Sizes, underDepth: number, look: Pick<Look, 'under' | 'crystals' | 'water'>): { decor: Deco[]; clouds: Deco[]; cloudLimit: number } {
   const { CAMP_PATH, CENTER, ENTRIES, GATE, PADS, RIM_WALL_H, RUNE_SPOTS, SCENE_MIN_Z, SCENE_SIZE, SHELTERS, SPAWN, TIER_Y, VENTS } = L
   const rad = (d: number) => (d * Math.PI) / 180
   const pol = (r: number, deg: number) => ({ x: CENTER.x + r * Math.cos(rad(deg)), z: CENTER.z + r * Math.sin(rad(deg)) })
@@ -266,13 +266,25 @@ export function buildLookDecor(L: typeof Layout, key: FantasyLook, sizes: Sizes,
         : fit(i % 2 ? 'tall_turquoise_acacia_tree' : 'tall_pink_acacia_tree', x, 0, z, { h: jitter(6, 8) }, jitter(0, 360)),
       true
     )
-    beside(7, [8.5, 11], 2.2, (x, z, yaw, side, i) => fit(i % 2 ? 'tall_pink_acacia_tree' : 'tall_turquoise_acacia_tree', x, 0, z, { h: jitter(7, 9.5) }, jitter(0, 360)), true)
+    // With the swamp (look.water) the back row is thinner (every other pair: the triangle budget) and the logs and
+    // grass mounds go (they'd float); their random draws still happen, so the cliff rim below keeps its place.
+    beside(7, [8.5, 11], 2.2, (x, z, yaw, side, i) => {
+      const h = jitter(7, 9.5), turn = jitter(0, 360)
+      if (!(look.water && Math.floor(i / 2) % 2)) fit(i % 2 ? 'tall_pink_acacia_tree' : 'tall_turquoise_acacia_tree', x, 0, z, { h }, turn)
+    }, true)
     beside(
       6,
       [6.5, 8],
       1.2,
-      (x, z, yaw, side, i) =>
-        i % 2 ? fit('large_log', x, 0, z, { w: jitter(3, 4.2) }, yaw + jitter(-25, 25)) : fit('grass_mound_large', x, 0.1, z, { w: jitter(3.5, 5), h: 0.25 }, jitter(0, 360)),
+      (x, z, yaw, side, i) => {
+        if (i % 2) {
+          const w = jitter(3, 4.2), turn = yaw + jitter(-25, 25)
+          if (!look.water) fit('large_log', x, 0, z, { w }, turn)
+        } else {
+          const w = jitter(3.5, 5), turn = jitter(0, 360)
+          if (!look.water) fit('grass_mound_large', x, 0.1, z, { w, h: 0.25 }, turn)
+        }
+      },
       true
     )
   }
@@ -305,9 +317,14 @@ export function buildLookDecor(L: typeof Layout, key: FantasyLook, sizes: Sizes,
 
     // Moss carpets: flattened grass mounds whose edges sink under the floor plane (FLOOR_Y), so they read as moss
     // growing over the keystone. The first one lies low under the ring (the fire ring and seats stand on it).
-    fit('large_green_grass_mound', F.x, 0, F.z, { w: 10, h: 0.12, d: 10 }, 20)
-    const moss: [number, number, number][] = [[31.5, -7.6, 7], [30.5, -1.4, 7], [25, -5, 8], [19, -8.2, 7], [39.6, -9.9, 5.5], [34, 1.6, 6]]
-    for (const [x, z, w] of moss) fit('large_green_grass_mound', x, 0, z, { w, h: j2(0.15, 0.19), d: w * j2(0.85, 1.1) }, j2(0, 360))
+    // With the swamp (looks.ts `water`) the ground itself is painted (make-camp.mjs): no moss carpets. moss() still
+    // takes its random draws, so everything after keeps its place.
+    const moss = (x: number, z: number, dims: { w: number; h: number; d: number }, yaw: number) => {
+      if (!look.water) fit('large_green_grass_mound', x, 0, z, dims, yaw)
+    }
+    moss(F.x, F.z, { w: 10, h: 0.12, d: 10 }, 20)
+    const mossAt: [number, number, number][] = [[31.5, -7.6, 7], [30.5, -1.4, 7], [25, -5, 8], [19, -8.2, 7], [39.6, -9.9, 5.5], [34, 1.6, 6]]
+    for (const [x, z, w] of mossAt) moss(x, z, { w, h: j2(0.15, 0.19), d: w * j2(0.85, 1.1) }, j2(0, 360))
 
     // An acacia behind the ring, against the crags (one: they cost ~950 triangles each).
     fit('tall_pink_acacia_tree', 33.2, 0, -10, { h: 7.4 }, j2(0, 360))
@@ -316,6 +333,7 @@ export function buildLookDecor(L: typeof Layout, key: FantasyLook, sizes: Sizes,
     // Planting clusters: a shrub (pink-heavy, like the concept's flowering bushes), grass tufts round it, often a rock.
     const cluster = (x: number, z: number) => {
       if (!free(x, z, 0.9)) return
+      if (look.water && z > L.shoreZ(x) - 1.2) return // on dry land only
       claim(x, z, 1.1)
       // Shrubs cost 370-540 triangles, tufts 27: half the clusters are grass and rock only (the triangle budget).
       const shrub = r2() < 0.5
@@ -349,8 +367,9 @@ export function buildLookDecor(L: typeof Layout, key: FantasyLook, sizes: Sizes,
     // against its sides and corners so it stops reading as a slab dropped on the paving, and more stones so the walk
     // from the plaza into the ring is one trail. Appended after everything above so no existing id moves.
     const mossEdge: [number, number, number][] = [[40.8, -7, 4.5], [40.8, -1.8, 4.5], [42.4, 0.7, 5], [53.6, 0.7, 5], [55.8, -3, 5], [55.8, -7.6, 5], [44.5, -10.3, 5], [51.5, -10.3, 5]]
-    for (const [x, z, w] of mossEdge) fit('large_green_grass_mound', x, 0, z, { w, h: j2(0.14, 0.17), d: w * j2(0.85, 1.05) }, j2(0, 360))
+    for (const [x, z, w] of mossEdge) moss(x, z, { w, h: j2(0.14, 0.17), d: w * j2(0.85, 1.05) }, j2(0, 360))
     const edge = (x: number, z: number) => {
+      if (look.water && z > L.shoreZ(x) - 1.2) return // on dry land only
       // Low plants only (the plaza stays readable from the ring), with the tufts and rocks of the clusters above.
       at(p2(['purple_heart_plant', 'red_leaf_shrub', 'purple_heart_plant', 'purple_oyster_plant']), x, 0, z, j2(1.1, 1.5), j2(0, 360))
       for (let k = 0, n = 2 + Math.floor(r2() * 2); k < n; k++) {
@@ -363,6 +382,22 @@ export function buildLookDecor(L: typeof Layout, key: FantasyLook, sizes: Sizes,
     for (const [x, z] of [[41.2, -8.1], [41.1, -1.4], [41, 0.6], [55.1, 0.4], [55, -3.4], [55.1, -7.3], [45.4, -9.8], [50.6, -9.8]]) edge(x, z)
     // The trail: the three stones above, plus one at the ring's mouth and two more along the walk to the plaza.
     for (const [x, z, yaw] of [[39, -4.6, 60], [40.7, -5.3, 80], [41.7, -3.7, 20]]) fit('ancient_stone_path', x, 0.09, z, { w: 1.1 }, yaw)
+
+    // The swamp's shore (looks.ts `water`): reed clumps in the shallows just out from the edge stones, every few
+    // metres, and a few lily pads further out.
+    if (look.water) {
+      for (let x = 2; x < SCENE_SIZE - 2; x += j2(2.4, 3.6)) {
+        const z = L.shoreZ(x) + j2(0.5, 1.1)
+        if (toRoute(x, z) < L.CAMP_PATH_W / 2 + 1) continue
+        for (let k = 0, n = 2 + Math.floor(r2() * 2); k < n; k++) at('two_spiked_grass', x + j2(-0.5, 0.5), 0, z + j2(-0.3, 0.3), j2(1.6, 2.4), j2(0, 360))
+      }
+      for (let i = 0, tries = 0; i < 6 && tries < 300; tries++) {
+        const x = j2(6, 90), z = L.shoreZ(x) + j2(2, 9)
+        if (toRoute(x, z) < L.CAMP_PATH_W / 2 + 1.8) continue
+        at('swamp_lily_pad', x, 0.06, z, j2(2.2, 3.4), j2(0, 360))
+        i++
+      }
+    }
   }
 
   // ---------------- The cliff rim (Fantasy rock spires; decor.ts explains the rule) ----------------

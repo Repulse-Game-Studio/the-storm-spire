@@ -66,7 +66,10 @@ export const FANTASY: Record<string, FantasyModel> = {
   // Ours (docs/concepts/props/banner-pillar/build_banner_pillar.py): a mossy stone post with a wooden arm toward its
   // -Z and a bright red banner (gold leaf sprig) hanging under it, faces to +-X. The pack's Long Red Banner was maroon
   // and read as a dark strip on the post.
-  banner_pillar: { name: 'Banner Pillar', copy: 'docs/concepts/props/banner-pillar/banner_pillar.glb' }
+  banner_pillar: { name: 'Banner Pillar', copy: 'docs/concepts/props/banner-pillar/banner_pillar.glb' },
+  // The swamp (looks.ts water): lily pads on the water and reeds along the shore
+  swamp_lily_pad: { name: 'Swamp Lily Pad' },
+  two_spiked_grass: { name: 'Two-Spiked Grass' }
 }
 
 /**

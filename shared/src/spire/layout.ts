@@ -448,3 +448,59 @@ export function tierOuterR(tier: number): number {
   }
   return r
 }
+
+// ---- The swamp (looks.ts `water`): where the camp's land ends, and the stone edges you can't cross ----
+/** How far the edge stones sit out from the path's side (their middle), m. */
+export const KERB_OUT = 0.35
+/**
+ * The camp's shoreline: the z of the water's edge at x. Wavy (two sines), never closer than 1 m to the plaza's
+ * north edge line, and held back 1.8 m or more round the path's mouth so the banner pillars stand on dry land.
+ */
+export function shoreZ(x: number): number {
+  const z = 2.2 + 0.9 * Math.sin(0.21 * x + 0.7) + 0.45 * Math.sin(0.67 * x + 2.1)
+  return Math.max(Math.abs(x - CENTER.x) < 9 ? 1.8 : 1, z)
+}
+/** The walking height s m along the path: flat, then each step's top. */
+export function pathY(s: number): number {
+  if (s < STAIR_S0) return FLAG_Y
+  for (const st of APPROACH_PATH.steps) if (s < st.s1) return st.y
+  return APPROACH_PATH.steps[APPROACH_PATH.steps.length - 1].y
+}
+/** The path's arc length where its centre line leaves the camp's land (crosses the shore). */
+export const SHORE_S = (() => {
+  for (let s = 0; s < PATH_LEN; s += 0.25) {
+    const a = along(s)
+    if (a.z > shoreZ(a.x)) return s
+  }
+  return 0
+})()
+/** A point on an edge line, with the height you walk at beside it. */
+export type EdgePoint = { x: number; z: number; y: number }
+/**
+ * The swamp's edges, every ~1 m: the shore either side of the path's mouth (west, then east), and the path's left
+ * and right sides from the shore to the Terrace. The edge stones (tools/make-camp.mjs) and their colliders
+ * (platforms/dcl/src/swampwalls.ts) both follow these lines, so you bump into the stones you see.
+ */
+export const SWAMP_EDGES: EdgePoint[][] = (() => {
+  const side = (k: -1 | 1): EdgePoint[] => {
+    const out: EdgePoint[] = []
+    for (let s = SHORE_S; s <= PATH_LEN; s = Math.min(PATH_LEN, s + 1)) {
+      // On the stair the stones sit on its own edge (beside it there's only air); along the flat path, just outside it.
+      const a = along(s), c = Math.cos(rad(a.yaw)), sn = Math.sin(rad(a.yaw)), o = k * (s >= STAIR_S0 ? CAMP_PATH_W / 2 - 0.3 : CAMP_PATH_W / 2 + KERB_OUT)
+      out.push({ x: a.x + o * c, z: a.z + o * sn, y: pathY(s) })
+      if (s === PATH_LEN) break
+    }
+    return out
+  }
+  const left = side(-1), right = side(1)
+  const shore = (x0: number, x1: number): EdgePoint[] => {
+    const n = Math.max(1, Math.round(Math.abs(x1 - x0)))
+    return Array.from({ length: n + 1 }, (_, i) => {
+      const x = x0 + ((x1 - x0) * i) / n
+      return { x, z: shoreZ(x), y: 0 }
+    })
+  }
+  // The shore runs to where each path side starts, so the stones close round the path's mouth.
+  const join = (q: EdgePoint): EdgePoint => ({ x: q.x, z: q.z, y: 0 })
+  return [[...shore(0, left[0].x), join(left[0])], [join(right[0]), ...shore(right[0].x, SCENE_SIZE)], left, right]
+})()

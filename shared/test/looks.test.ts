@@ -96,7 +96,7 @@ for (const key of LOOK_KEYS) {
       }
       return tris.get(m)!
     }
-    const meshes = [...padMeshes(L, look).map((m) => m.model), pathMesh(L, look)?.model].filter((m): m is string => !!m)
+    const meshes = [...padMeshes(L, look).map((m) => m.model), pathMesh(L, look)?.model, ...(look.swamp ?? [])].filter((m): m is string => !!m)
     const models = [...decor, ...clouds].reduce((a, d) => a + trisOf(d.m), 0) + meshes.reduce((a, m) => a + trisOf(m), 0)
     const prims = parts.reduce((a, p) => a + (p.kind === 'box' ? 12 : 4), 0)
     // The fight's own models and primitives (the Titan, 8 Shardlings, potions, discs, rings, the wisp): ~35k.

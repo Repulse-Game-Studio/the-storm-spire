@@ -2,7 +2,7 @@
 // sides, edge bands, stepped undersides, roof tops), its decoration and clouds, sky and fog, and repaints the boxes
 // level.ts owns (pad bodies, roofs, trims, ground, cliff). applyLook() tears any old look down and builds the new
 // one (the game builds DEFAULT_LOOK at setup). Colliders never change: level.ts keeps them.
-import { engine, Entity, EnvironmentFog, GltfNodeModifiers, Material, MeshRenderer, SkyboxTime, TextureWrapMode, Transform, TransitionMode } from '@dcl/sdk/ecs'
+import { engine, Entity, EnvironmentFog, GltfNodeModifiers, Material, MaterialTransparencyMode, MeshRenderer, SkyboxTime, TextureWrapMode, Transform, TransitionMode } from '@dcl/sdk/ecs'
 import { Color3, Color4, Quaternion } from '@dcl/sdk/math'
 import { Assets } from '@shared'
 import * as Layout from '@shared/spire/layout'
@@ -64,6 +64,11 @@ function pbrOf(s: Surface, tint?: Tint): Pbr {
   const k = tint?.k ?? 0
   const col = tint ? [0, 1, 2].map((i) => base[i] * (1 - k) + [tint.color.r, tint.color.g, tint.color.b][i] * k) : base
   const mat: Pbr = { albedoColor: Color4.create(col[0], col[1], col[2], 1), roughness: s.rough ?? 0.85, emissiveIntensity: 0 }
+  if (s.metallic !== undefined) mat.metallic = s.metallic
+  if (s.alpha !== undefined && s.alpha < 1) {
+    mat.albedoColor = Color4.create(col[0], col[1], col[2], s.alpha)
+    mat.transparencyMode = MaterialTransparencyMode.MTM_ALPHA_BLEND
+  }
   if (s.floor) mat.texture = Material.Texture.Common({ src: ASSET_ROOT + Assets.floor(s.floor), wrapMode: TextureWrapMode.TWM_REPEAT })
   const glow = tint ? tint.glow : (s.glow ?? 0)
   if (glow > 0) {
@@ -158,6 +163,8 @@ export function applyLook(key: LookKey) {
   // The approach path and its stair: one generated model, its vertices in world space.
   const path = pathMesh(Layout, look)
   if (path) built.push(model(path.model, v3(0, 0, 0), v3(1, 1, 1)))
+  // The swamp's ground and edge stones (tools/make-camp.mjs): world-space models at the origin, like the path.
+  for (const m of look.swamp ?? []) built.push(model(m, v3(0, 0, 0), v3(1, 1, 1)))
 
   // Decoration and the turning cloud ring.
   const generated = key === 'classic' ? buildDecor(Layout) : buildLookDecor(Layout, key, FANTASY_GLB, undersideDepth(look, SLAB), look)
