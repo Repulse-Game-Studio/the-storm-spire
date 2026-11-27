@@ -375,8 +375,6 @@ function buildFlagstones() {
     for (let z = P.z0 - PAD + CELL / 2; z < P.z1 + PAD; z += CELL) {
       const inside = plazaDist(x, z) === 0
       if (rnd() > (inside ? 0.96 : 0.45)) continue
-      // Off the path where it leaves the plaza: its own mesh draws that.
-      if (z > P.z1 - 0.3 && Math.abs(x - L.SPAWN.x) < L.CAMP_PATH_W / 2 + 0.2) continue
       const cx = x + jit(-0.14, 0.14), cz = z + jit(-0.14, 0.14), r = jit(0.44, 0.54), turn = jit(0, Math.PI)
       const top = TOP + jit(-0.012, 0.012)
       const ring = Array.from({ length: 6 }, (_, k) => {
@@ -391,6 +389,28 @@ function buildFlagstones() {
       for (let k = 0; k < 6; k++) quad(m, B[k], B[(k + 1) % 6], T[(k + 1) % 6], T[k], side, mid)
       count++
     }
+  // The path's first stretch, from the plaza to the water: a lane of the same stones, three abreast, so the plaza runs
+  // on into the path. The brick causeway starts where the water does (make-pads.mjs drawFrom).
+  for (const sp of L.routeSpots(1.1, 0.6, 0)) {
+    if (sp.i * 1.1 + 0.6 > L.SHORE_S - 0.25) break
+    const c = Math.cos((sp.yaw * Math.PI) / 180), sn = Math.sin((sp.yaw * Math.PI) / 180)
+    for (const o of [-1.45, 0, 1.45]) {
+      if (rnd() > 0.93) continue
+      const ox = o + jit(-0.18, 0.18), cx = sp.x + ox * c + jit(-0.1, 0.1), cz = sp.z + ox * sn + jit(-0.1, 0.1)
+      if (plazaDist(cx, cz) < 0.2) continue // the plaza's own stones are there
+      const r = jit(0.46, 0.55), turn = jit(0, Math.PI), top = TOP + jit(-0.01, 0.01)
+      const ring = Array.from({ length: 6 }, (_, q) => {
+        const a = turn + (q / 6) * Math.PI * 2 + jit(-0.32, 0.32), rr = r * jit(0.75, 1.1)
+        return [cx + rr * Math.cos(a), cz + rr * Math.sin(a)]
+      })
+      const uv = cell(rnd() < 0.15 ? pick([0x5c7039, 0x4f6431], rnd()) : pick([0x8b8b95, 0x848488, 0x91929d, 0x6e6f7a], rnd()))
+      const T = ring.map(([px, pz]) => [px, top, pz]), B = ring.map(([px, pz]) => [px, BOT, pz]), mid = [cx, (top + BOT) / 2, cz]
+      for (let q = 1; q < 5; q++) tri(m, T[0], T[q], T[q + 1], uv)
+      const side = cell(pick([0x5f5f5f, 0x656565], rnd()))
+      for (let q = 0; q < 6; q++) quad(m, B[q], B[(q + 1) % 6], T[(q + 1) % 6], T[q], side, mid)
+      count++
+    }
+  }
   // A trail of the same stones from the plaza's west edge into the ring's open side.
   for (let x = P.x0 - 0.7, k = 0; x > F.x + 2.2; x -= jit(0.85, 1.0), k++) { // into the open side, short of the pit
     const cx = x, cz = F.z + (k % 2 ? 0.32 : -0.28) + jit(-0.1, 0.1), r = jit(0.36, 0.44), turn = jit(0, Math.PI)

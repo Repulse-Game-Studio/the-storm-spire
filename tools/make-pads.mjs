@@ -118,7 +118,7 @@ function along(line, s) {
  * stair's walls stop at its underside, a slant from the ground at its foot up to P.stair.under (the Terrace slab's
  * underside) at the top, so the stair joins the platform as a slab as thick as the platform's, not a block to the ground.
  */
-function buildPath(P, look) {
+function buildPath(P, look, drawFrom = 0) {
   const T = look.top, S = look.side ?? look.top
   const R = look.under[0] ? look.under[0].mesh ?? look.under[0].s : S
   const tT = T.tile ?? 4, tS = S.tile ?? 4, tR = R.tile ?? 4
@@ -135,7 +135,8 @@ function buildPath(P, look) {
     return st ? st.y - 0.005 : P.flatY + 0.03
   }
   // Stations: every centre-line sample, plus each step's start (a riser stands there).
-  const stations = [...new Set([...P.line.map((p) => p.s), ...P.steps.map((k) => k.s0), P.length].map((v) => Math.round(v * 1e4) / 1e4))].sort((a, b) => a - b)
+  // From `drawFrom` on (the swamp look starts the brick at the water's edge: the plaza's flagstones lead up to it).
+  const stations = [...new Set([drawFrom, ...P.line.map((p) => p.s), ...P.steps.map((k) => k.s0), P.length].filter((v) => v >= drawFrom).map((v) => Math.round(v * 1e4) / 1e4))].sort((a, b) => a - b)
   for (let i = 0; i + 1 < stations.length; i++) {
     const s0 = stations[i], s1 = stations[i + 1]
     if (s1 - s0 < 1e-4) continue
@@ -168,6 +169,14 @@ function buildPath(P, look) {
       side.quad(v[0], v[1], v[2], v[3])
     }
   }
+  // A drawn-late start gets a front face: the head of the causeway, from its top down to the ground.
+  if (drawFrom > 0) {
+    const a = along(P.line, drawFrom), y = yAt(drawFrom + 0.01)
+    const aL = { x: a.x - w * a.rx, z: a.z - w * a.rz }, aR = { x: a.x + w * a.rx, z: a.z + w * a.rz }
+    const n = N(-a.dx, 0, -a.dz)
+    const v = [[aL, y], [aR, y], [aR, 0], [aL, 0]].map(([p, yy], j) => side.vert(V(p.x, yy, p.z), n, [(j === 0 || j === 3 ? -w : w) / tS, yy / tS]))
+    side.quad(v[0], v[1], v[2], v[3])
+  }
   // The end face at the Terrace edge, down to the stair's underside (inside the platform's slab: it closes the mesh).
   const e = along(P.line, P.length), y = yAt(P.length - 0.01)
   const eL = { x: e.x - w * e.rx, z: e.z - w * e.rz }, eR = { x: e.x + w * e.rx, z: e.z + w * e.rz }
@@ -184,7 +193,7 @@ function buildPath(P, look) {
 export function pathGlb(look, textureFile = (floor) => join(floors, `${floor}.jpg`)) {
   const spec = pathMesh(L, look)
   if (!spec) return null
-  const parts = buildPath(L.APPROACH_PATH, look)
+  const parts = buildPath(L.APPROACH_PATH, look, look.water ? L.SHORE_S - 0.3 : 0)
   const surfaces = Object.fromEntries(spec.nodes.map((n) => [n.path.split('/')[1], n.s]))
   return { spec, bytes: glb(spec.root, parts, surfaces, textureFile), tris: Object.values(parts).reduce((t, m) => t + m.idx.length / 3, 0), parts: Object.keys(parts) }
 }
