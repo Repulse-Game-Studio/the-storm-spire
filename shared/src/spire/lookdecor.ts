@@ -137,21 +137,27 @@ export function buildLookDecor(L: typeof Layout, key: FantasyLook, sizes: Sizes,
       const c = pol(R - (w / 2) ** 2 / (4 * R), deg)
       fit(m, c.x, y0(t) + 0.02, c.z, { w, h }, deg + 90)
     }
+    // Every other spot only (half the vines: the triangle budget); the random draws are still made for every spot, so
+    // everything placed after keeps its place.
     for (const t of [0, 1, 2, 3]) {
       along(t, rOut(t), 5, 0.8, 0, (_x, _z, deg, i) => {
-        const w = jitter(5, 7)
-        hug(t, rOut(t) + 0.02, deg, w, Math.min(TIER_Y[t] - 0.4, jitter(3.4, 4.8)), i % 2 ? 'vines' : 'low_hanging_vines')
+        const w = jitter(5, 7), h = Math.min(TIER_Y[t] - 0.4, jitter(3.4, 4.8))
+        if (i % 2 === 0) hug(t, rOut(t) + 0.02, deg, w, h, (i / 2) % 2 ? 'vines' : 'low_hanging_vines')
       }, 0)
-      along(t, rIn(t), 14, 0.8, 0, (_x, _z, deg) => {
-        const w = jitter(3.5, 4.5)
-        hug(t, rIn(t) - 0.02, deg, w, jitter(2, 2.8), 'vines')
+      along(t, rIn(t), 14, 0.8, 0, (_x, _z, deg, i) => {
+        const w = jitter(3.5, 4.5), h = jitter(2, 2.8)
+        if (i % 2 === 0) hug(t, rIn(t) - 0.02, deg, w, h, 'vines')
       }, 0)
     }
     role = 'ruin'
-    // Blossoming acacias on the outer rims of the wide tiers.
-    along(3, rOut(3) - 1.6, 13, 0, 2.2, (x, z, deg, i) => fit(i % 2 ? 'tall_turquoise_acacia_tree' : 'tall_pink_acacia_tree', x, y0(3), z, { h: jitter(9, 11.5) }, deg + jitter(-30, 30)))
-    along(2, rOut(2) - 1.6, 15, 3, 2.2, (x, z, deg, i) => fit(i % 2 ? 'tall_pink_acacia_tree' : 'tall_turquoise_acacia_tree', x, y0(2), z, { h: jitter(6.5, 8) }, deg))
-    along(1, rOut(1) - 1.4, 18, 3, 2, (x, z, deg, i) => fit(i % 2 ? 'tall_turquoise_acacia_tree' : 'tall_pink_acacia_tree', x, y0(1), z, { h: jitter(5.5, 6.5) }, deg))
+    // Turquoise acacias on the outer rims of the wide tiers, every other spot (the pink ones between were taken out;
+    // their spots still draw their random numbers, so everything placed after keeps its place).
+    const acacia = (m: string, x: number, y: number, z: number, dims: { h: number }, yaw: number) => {
+      if (m !== 'tall_pink_acacia_tree') fit(m, x, y, z, dims, yaw)
+    }
+    along(3, rOut(3) - 1.6, 13, 0, 2.2, (x, z, deg, i) => acacia(i % 2 ? 'tall_turquoise_acacia_tree' : 'tall_pink_acacia_tree', x, y0(3), z, { h: jitter(9, 11.5) }, deg + jitter(-30, 30)))
+    along(2, rOut(2) - 1.6, 15, 3, 2.2, (x, z, deg, i) => acacia(i % 2 ? 'tall_pink_acacia_tree' : 'tall_turquoise_acacia_tree', x, y0(2), z, { h: jitter(6.5, 8) }, deg))
+    along(1, rOut(1) - 1.4, 18, 3, 2, (x, z, deg, i) => acacia(i % 2 ? 'tall_turquoise_acacia_tree' : 'tall_pink_acacia_tree', x, y0(1), z, { h: jitter(5.5, 6.5) }, deg))
     // Grass mounds and plants along the rims; mushrooms and logs between them.
     for (const t of [0, 1, 2, 3]) {
       along(t, rOut(t) - 1.8, 7, 1.5, 2.4, (x, z, deg, i) => {
@@ -402,6 +408,7 @@ export function buildLookDecor(L: typeof Layout, key: FantasyLook, sizes: Sizes,
   // pads Genesis City's (lighter); on the camp's land, the acacias become Genesis City trees with real leaf textures.
   // Each keeps its spot, turn and height. Then grass tufts across the camp's land. Own random; the tiers keep theirs.
   if (look.water) {
+    const TERRACE_CLEAR = L.TERRACE_R.rOut + 4 // the Terrace's edge and the earth under it, with room for a crown
     let s4 = 31337
     const r4 = () => ((s4 = (Math.imul(s4, 1103515245) + 12345) & 0x7fffffff) / 0x7fffffff)
     const inWater = (d: Deco) => d.z > L.shoreZ(d.x) + 0.3 && toRoute(d.x, d.z) > L.CAMP_PATH_W / 2 + 0.4
@@ -422,10 +429,43 @@ export function buildLookDecor(L: typeof Layout, key: FantasyLook, sizes: Sizes,
           if (roll < 0.45) swap(d, 'green_birch_tree', h * 1.15)
           else if (roll < 0.8) swap(d, 'round_green_tree', Math.min(h * 0.8, 5.5))
           else swap(d, 'stylized_autumn_tree', h * 1.1)
-        } else if (toRoute(d.x, d.z) < 8) swap(d, r4() < 0.5 ? 'blue_weeping_willow_tree' : 'violet_weeping_willow_tree', Math.min(h, 7.2))
-        else swap(d, r4() < 0.6 ? 'scary_dead_tree' : 'ominous_dead_tree', Math.min(h * 0.85, 6.5))
+        } else {
+          r4() // (was the willow-or-dead roll: kept so the draws after stay the same)
+          swap(d, r4() < 0.6 ? 'scary_dead_tree' : 'ominous_dead_tree', Math.min(h * 0.85, 6.5))
+        }
       } else if (shrubs.has(m) && inWater(d)) swap(d, 'shore_grass', 1.7 + r4() * 0.8)
       else if (m === 'swamp_lily_pad') swap(d, 'lily_pads', 0.09 * (1.6 + r4()))
+    }
+    // Dead trees all round the swamp, well apart (TREE_GAP m): first the ones above that crowd an earlier one go, then
+    // more are dropped in at random spots out in the water, clear of the causeway, the Terrace and the scene's edge.
+    const TREE_GAP = 11
+    const isDead = (d: Deco) => d.m === 'fantasy/scary_dead_tree' || d.m === 'fantasy/ominous_dead_tree'
+    const trees: Deco[] = []
+    for (let i = 0; i < out.length; i++) {
+      const d = out[i]
+      if (!isDead(d)) continue
+      if (trees.some((t) => Math.hypot(t.x - d.x, t.z - d.z) < TREE_GAP)) out.splice(i--, 1)
+      else trees.push(d)
+    }
+    const openWater = (x: number, z: number, path: number, tower: number) =>
+      z > L.shoreZ(x) + 2.5 && toRoute(x, z) > L.CAMP_PATH_W / 2 + path && Math.hypot(x - CENTER.x, z - CENTER.z) > tower
+    for (let tries = 0, n = 0; n < 12 && tries < 600; tries++) {
+      const x = 7 + r4() * (SCENE_SIZE - 14), z = 4 + r4() * (SCENE_SIZE - 11)
+      if (!openWater(x, z, 3.5, TERRACE_CLEAR) || trees.some((t) => Math.hypot(t.x - x, t.z - z) < TREE_GAP)) continue
+      const m = r4() < 0.6 ? 'scary_dead_tree' : 'ominous_dead_tree'
+      at(m, x, 0, z, (4.6 + r4() * 1.9) / size(m)[1], r4() * 360)
+      trees.push(out[out.length - 1])
+      n++
+    }
+    // Lily pads in little clusters all over the open water (20 triangles each).
+    for (let tries = 0, n = 0; n < 34 && tries < 800; tries++) {
+      const x = 5 + r4() * (SCENE_SIZE - 10), z = 3 + r4() * (SCENE_SIZE - 9)
+      if (!openWater(x, z, 1.2, TERRACE_CLEAR - 2.5)) continue
+      for (let k = 0, c = 2 + Math.floor(r4() * 3); k < c; k++) {
+        const px = x + (r4() - 0.5) * 2.4, pz = z + (r4() - 0.5) * 2.4
+        if (openWater(px, pz, 1.2, TERRACE_CLEAR - 2.5)) at('lily_pads', px, 0.06, pz, (0.09 * (1.6 + r4())) / size('lily_pads')[1], r4() * 360)
+      }
+      n++
     }
     // Grass tufts over the camp's land: clear of the plaza, the ring and its trail, the path and the crags' feet.
     for (let x = 2.5; x < SCENE_SIZE - 2.5; x += 2.6)
