@@ -396,6 +396,31 @@ export function buildLookDecor(L: typeof Layout, key: FantasyLook, sizes: Sizes,
     }
   }
 
+  // ---------------- The swamp's edge stones (looks.ts `water`; layout.ts SWAMP_EDGES) ----------------
+  // One decoration per stone (make-camp.mjs edge_stone_<k>: unit stones, scaled here), so each moves on its own in the
+  // Creator Hub; platforms/dcl/src/swampwalls.ts puts a collider on each stone where it ends up. Along the shore and the
+  // flat path they rise from the swamp's bed past the walking height; on the stair they sit on its edge. Own random.
+  if (look.water) {
+    role = 'edge'
+    let s3 = 9173
+    const r3 = () => ((s3 = (Math.imul(s3, 1103515245) + 12345) & 0x7fffffff) / 0x7fffffff)
+    const j3 = (lo: number, hi: number) => lo + r3() * (hi - lo)
+    for (const line of L.SWAMP_EDGES) {
+      const acc = [0]
+      for (let i = 1; i < line.length; i++) acc.push(acc[i - 1] + Math.hypot(line[i].x - line[i - 1].x, line[i].z - line[i - 1].z))
+      const total = acc[acc.length - 1]
+      for (let s = 0.4; s < total; s += j3(1.15, 1.45)) {
+        const i = Math.max(1, acc.findIndex((a) => a >= s)), a = line[i - 1], b = line[i]
+        const t = (s - acc[i - 1]) / Math.max(1e-6, acc[i] - acc[i - 1])
+        const x = a.x + (b.x - a.x) * t + j3(-0.08, 0.08), z = a.z + (b.z - a.z) * t + j3(-0.08, 0.08), y = a.y + (b.y - a.y) * t
+        const onStair = y > L.APPROACH_PATH.flatY + 0.01
+        const len = j3(0.85, 1.25), wid = j3(0.45, 0.62), h = (onStair ? 0 : y) + j3(0.32, 0.55), k = Math.floor(r3() * 6) % 6
+        if (x < 0.9 || x > SCENE_SIZE - 0.9) continue // inside the scene, its ends included
+        put(`edge_stone_${k}`, x, onStair ? y - 0.05 : 0, z, len, h, wid, (Math.atan2(b.z - a.z, b.x - a.x) * 180) / Math.PI)
+      }
+    }
+  }
+
   // ---------------- The cliff rim (Fantasy rock spires; decor.ts explains the rule) ----------------
   role = 'crag'
   const RIM_STEP = 7

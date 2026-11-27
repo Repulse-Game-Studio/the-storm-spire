@@ -52,7 +52,7 @@ export type Look = {
   floor?: Surface | null
   /**
    * A swamp instead of the textured floor: the `swamp` models (tools/make-camp.mjs: the camp's land, the bank and the
-   * swamp's bed, and the edge stones) under a see-through `water` surface at WATER_Y. `floor` is then unused.
+   * swamp's bed, the plaza's flagstones; the edge stones are decoration, lookdecor.ts) under a see-through `water` surface at WATER_Y. `floor` is then unused.
    */
   water?: Surface
   swamp?: string[]
@@ -98,7 +98,7 @@ export const LOOKS: Record<LookKey, Look> = {
     floor: { color: [0.55, 0.62, 0.5], floor: 'mossy_keystone', tile: 6 },
     // Swamp water over a bed that darkens away from land (make-camp.mjs): see-through, a little sheen.
     water: { color: hex(0x0f201c), rough: 0.85, metallic: 0, alpha: 0.5 },
-    swamp: ['fantasy/swamp_ground', 'fantasy/swamp_kerb', 'fantasy/camp_flagstones'],
+    swamp: ['fantasy/swamp_ground', 'fantasy/camp_flagstones'],
     crystals: true
   }
 }

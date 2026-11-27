@@ -11,8 +11,9 @@
 //                     as depth, not as tiles (flat-coloured, flat-shaded bed triangles did).
 //   camp_flagstones.glb  The plaza at spawn: irregular grey flagstones with grass in the gaps and a ragged edge, on
 //                     the plaza's (invisible) walking box (layout.ts APPROACH, mesh 'camp').
-//   swamp_kerb.glb    Chunky edge stones along the shore and both sides of the path (layout.ts SWAMP_EDGES), where the
-//                     colliders are (platforms/dcl/src/swampwalls.ts): you bump into the stones you see.
+//   edge_stone_<k>.glb  Chunky edge stones (a few shapes, unit size): lookdecor.ts places them along the shore and both
+//                     sides of the path (layout.ts SWAMP_EDGES), one decoration each, movable in the Creator Hub;
+//                     platforms/dcl/src/swampwalls.ts puts a collider on each, where it stands.
 //
 // Flat shaded, world coordinates with the model at the origin, glTF x = -world x (Decentraland mirrors glTF X on
 // import; see make-pads.mjs). Git-ignored like the other generated models: npm run fantasy and every sync rebuild them.
@@ -338,27 +339,15 @@ function stone(m, x, z, dx, dz, len, wid, y0, h) {
   for (let k = 0; k < 4; k++) quad(m, B[k], B[(k + 1) % 4], T[(k + 1) % 4], T[k], grey(), mid)
 }
 
-function buildKerb() {
+/**
+ * The edge stones as separate models (EDGE_STONES variants, each a unit stone: 1 m along its local X, 1 m tall, 1 m
+ * across, its base at the origin), so lookdecor.ts places each stone as its own decoration, movable in the Creator Hub,
+ * and swampwalls.ts puts each one's collider where it stands.
+ */
+const EDGE_STONES = 6
+function buildEdgeStone() {
   const m = mesh()
-  let count = 0
-  for (const line of L.SWAMP_EDGES) {
-    // Arc length along the line; a stone every 1-1.3 m, set across the waterline (shore) or on the path's walking height.
-    const acc = [0]
-    for (let i = 1; i < line.length; i++) acc.push(acc[i - 1] + Math.hypot(line[i].x - line[i - 1].x, line[i].z - line[i - 1].z))
-    const total = acc[acc.length - 1]
-    for (let s = 0.4; s < total; s += jit(1.15, 1.45)) {
-      const i = Math.max(1, acc.findIndex((a) => a >= s)), a = line[i - 1], b = line[i]
-      const t = (s - acc[i - 1]) / Math.max(1e-6, acc[i] - acc[i - 1])
-      const x = a.x + (b.x - a.x) * t, z = a.z + (b.z - a.z) * t, y = a.y + (b.y - a.y) * t
-      const onStair = y > L.APPROACH_PATH.flatY + 0.01
-      // Shore and flat path: from the bed up past the walking height. Stair: sitting on the step.
-      const y0 = onStair ? y - 0.05 : 0
-      const h = (onStair ? 0 : y) + jit(0.32, 0.55)
-      stone(m, x + jit(-0.08, 0.08), z + jit(-0.08, 0.08), b.x - a.x, b.z - a.z, jit(0.85, 1.25), jit(0.45, 0.62), y0, h)
-      count++
-    }
-  }
-  console.log(`  ${count} edge stones`)
+  stone(m, 0, 0, 1, 0, 1, 1, 0, 1)
   return m
 }
 
@@ -451,5 +440,5 @@ function buildFlagstones() {
 writeBedTexture()
 writeLandTexture()
 glb('swamp_ground', buildGround())
-glb('swamp_kerb', [{ m: buildKerb(), material: 'atlas' }])
+for (let k = 0; k < EDGE_STONES; k++) glb(`edge_stone_${k}`, [{ m: buildEdgeStone(), material: 'atlas' }])
 glb('camp_flagstones', [{ m: buildFlagstones(), material: 'atlas' }])

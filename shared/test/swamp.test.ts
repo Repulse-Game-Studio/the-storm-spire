@@ -40,3 +40,35 @@ test('swamp: the path\'s edges run beside it, never on it', () => {
   for (const line of SWAMP_EDGES.slice(2))
     for (const p of line) assert.ok(toRoute(p.x, p.z) > CAMP_PATH_W / 2 - 0.35, `edge point (${p.x.toFixed(1)}, ${p.z.toFixed(1)}) on the path`)
 })
+
+test('swamp: the edge stones, one decoration each, leave no gap an avatar fits through', async () => {
+  const L = await import('../src/spire/layout.ts')
+  const { buildLookDecor } = await import('../src/spire/lookdecor.ts')
+  const { FANTASY_GLB } = await import('../src/spire/fantasyglb.ts')
+  const { LOOKS, undersideDepth } = await import('../src/spire/looks.ts')
+  const stones = buildLookDecor(L, 'garden', FANTASY_GLB, undersideDepth(LOOKS.garden, 1), LOOKS.garden).decor.filter((d) => d.m.startsWith('fantasy/edge_stone_'))
+  assert.ok(stones.length > 80, `${stones.length} edge stones`)
+  assert.ok(stones.every((d) => d.role === 'edge'))
+  // Each collider is the stone's length + 0.5 m (platforms/dcl/src/swampwalls.ts): along every edge line, neighbours'
+  // colliders must overlap or leave under 0.4 m (an avatar is ~0.7 m wide).
+  for (const line of SWAMP_EDGES) {
+    const near = stones
+      .map((d) => {
+        let best = { s: 0, d: Infinity }, acc = 0
+        for (let i = 1; i < line.length; i++) {
+          const a = line[i - 1], b = line[i], len = Math.hypot(b.x - a.x, b.z - a.z)
+          const t = Math.max(0, Math.min(1, ((d.x - a.x) * (b.x - a.x) + (d.z - a.z) * (b.z - a.z)) / (len * len)))
+          const dd = Math.hypot(d.x - a.x - (b.x - a.x) * t, d.z - a.z - (b.z - a.z) * t)
+          if (dd < best.d) best = { s: acc + t * len, d: dd }
+          acc += len
+        }
+        return { s: best.s, d: best.d, half: (d.sx + 0.5) / 2 }
+      })
+      .filter((q) => q.d < 0.3)
+      .sort((a, b) => a.s - b.s)
+    for (let i = 1; i < near.length; i++) {
+      const gap = near[i].s - near[i].half - (near[i - 1].s + near[i - 1].half)
+      assert.ok(gap < 0.4, `a ${gap.toFixed(2)} m gap between edge stones at ${near[i - 1].s.toFixed(1)} m along a line`)
+    }
+  }
+})

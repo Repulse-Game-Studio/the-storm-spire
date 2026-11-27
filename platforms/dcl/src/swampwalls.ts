@@ -1,6 +1,7 @@
-// The swamp's edges (looks.ts `water`): a collider along every edge line (layout.ts SWAMP_EDGES), the shore either
-// side of the path's mouth and both sides of the path, exactly where the edge stones stand (tools/make-camp.mjs). You
-// walk into the stones you see; the collider only goes on up above them so nobody jumps the edge into the water.
+// The swamp's edges (looks.ts `water`): a collider on every edge stone (lookdecor.ts role 'edge', along layout.ts
+// SWAMP_EDGES), read from the decoration as placed, so a stone moved in the Creator Hub takes its collider with it. Each
+// is a little longer than its stone, so neighbours overlap and close the gaps; it goes on up above the stone so nobody
+// jumps the edge into the water.
 //
 // Two bands per stretch, because of the third-person camera: a box blocks the camera only when it carries both the
 // physics and the pointer layer (the default), and in the desktop client a physics-only box didn't stop a walking
@@ -11,29 +12,31 @@
 import { ColliderLayer, engine, MeshCollider } from '@dcl/sdk/ecs'
 import { movePlayerTo } from '~system/RestrictedActions'
 import { Quaternion } from '@dcl/sdk/math'
-import { CAMP_PATH_W, CAMP_ROUTE, shoreZ, SWAMP_EDGES } from '@shared/spire/layout'
+import { CAMP_PATH_W, CAMP_ROUTE, shoreZ } from '@shared/spire/layout'
+import { decoYaw } from '@shared/spire/campfire'
 import { DEFAULT_LOOK, LOOKS } from '@shared/spire/looks'
 import { place, playerFeet, v3 } from './lib'
 import { run } from './state'
+import { placedDecor } from './looks'
 
 const LOW = 1.7 // the walking band's top over the walking height: above a jump, below the camera (~2.5 m up)
 const H = 6 // the jump band's top: more than any jump
 const T = 0.55 // about a stone's width
 
-function band(a: { x: number; z: number }, b: { x: number; z: number }, y0: number, y1: number, layers?: ColliderLayer) {
-  const dx = b.x - a.x, dz = b.z - a.z, len = Math.hypot(dx, dz)
+/** One band of a stone's collider: a box `len` along layout yaw `yaw`, `wid` across, from y0 to y1, at (x, z). */
+function band(x: number, z: number, yaw: number, len: number, wid: number, y0: number, y1: number, layers?: ColliderLayer) {
   const e = engine.addEntity()
-  const yaw = (Math.atan2(dz, dx) * 180) / Math.PI // layout yaw: local +X along the wall
-  place(e, v3((a.x + b.x) / 2, (y0 + y1) / 2, (a.z + b.z) / 2), v3(len + T * 0.5, y1 - y0, T), undefined, Quaternion.fromEulerDegrees(0, -yaw, 0))
+  place(e, v3(x, (y0 + y1) / 2, z), v3(len, y1 - y0, wid), undefined, Quaternion.fromEulerDegrees(0, -yaw, 0))
   if (layers === undefined) MeshCollider.setBox(e)
   else MeshCollider.setBox(e, layers)
 }
 
-function wall(a: { x: number; z: number; y: number }, b: { x: number; z: number; y: number }) {
-  if (Math.hypot(b.x - a.x, b.z - a.z) < 0.05) return
-  const y = Math.min(a.y, b.y), top = Math.max(a.y, b.y)
-  band(a, b, y - 0.1, top + LOW)
-  band(a, b, top + LOW, y + H, ColliderLayer.CL_PHYSICS)
+/** A stone's collider: 0.5 m longer than the stone (closing the gap to its neighbours), at least T across. */
+function stoneWall(d: { x: number; y: number; z: number; sx: number; sz: number }, yaw: number) {
+  const len = d.sx + 0.5, wid = Math.max(T, d.sz)
+  const walk = d.y + 0.15 // the walking height beside it (the bed at the shore, the step on the stair)
+  band(d.x, d.z, yaw, len, wid, d.y - 0.1, walk + LOW)
+  band(d.x, d.z, yaw, len, wid, walk + LOW, d.y + H, ColliderLayer.CL_PHYSICS)
 }
 
 /** The nearest point on the path's centre line to (x, z), and how far it is. */
@@ -67,6 +70,7 @@ function keepOutOfWater(dt: number) {
 
 export function setupSwampWalls() {
   if (!LOOKS[DEFAULT_LOOK].water) return
-  for (const line of SWAMP_EDGES) for (let i = 0; i + 1 < line.length; i++) wall(line[i], line[i + 1])
+  // Every edge stone as placed (generated, moved or added by hand in the Creator Hub).
+  for (const d of placedDecor()) if (d.m.startsWith('fantasy/edge_stone_')) stoneWall(d, decoYaw(d))
   engine.addSystem(keepOutOfWater)
 }

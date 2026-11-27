@@ -14,7 +14,7 @@ import type { Pad, Shelter } from './layout'
 import type { Quat } from '../types'
 
 /** What a placement is for: tests check each role's rules. `placed`: added by hand in the Creator Hub (placements.ts). */
-export type DecoRole = 'peak' | 'under' | 'hang' | 'ruin' | 'shelter' | 'gate' | 'camp' | 'crag' | 'cloud' | 'placed'
+export type DecoRole = 'peak' | 'under' | 'hang' | 'ruin' | 'shelter' | 'gate' | 'camp' | 'edge' | 'crag' | 'cloud' | 'placed'
 /**
  * `flip`: upside down (180 deg about the model's local X), so a base-pivot model hangs down from (x, y, z).
  * `q`: a hand-placed rotation (world space, placements.ts) that replaces yaw and flip.
