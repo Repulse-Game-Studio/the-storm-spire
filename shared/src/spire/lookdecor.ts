@@ -277,6 +277,78 @@ export function buildLookDecor(L: typeof Layout, key: FantasyLook, sizes: Sizes,
     )
   }
 
+  // ---------------- Camp dressing round the Hearth Ring (docs/concepts/camp-hub, concept A) ----------------
+  // Moss underfoot, a planted edge between the ring and the crags (south) and to the west, two acacias behind the
+  // ring, stepping stones out of its open east side and banner pillars at the path mouth. Its own random, so the
+  // draws above and below (the forest path, the cliff rim) and every existing id keep their places.
+  {
+    role = 'camp'
+    let s2 = 4111
+    const r2 = () => {
+      s2 = (Math.imul(s2, 1103515245) + 12345) & 0x7fffffff
+      return s2 / 0x7fffffff
+    }
+    const j2 = (lo: number, hi: number) => lo + r2() * (hi - lo)
+    const p2 = <X>(list: X[]) => list[Math.floor(r2() * list.length) % list.length]
+    const F = ring.fire
+    // What's already there (the ring's props, the mushrooms, the path-mouth trees), then what this block adds.
+    const taken: Spot[] = out.filter((d) => d.role === 'camp' && !d.m.includes('grass_mound')).map((d) => ({ x: d.x, z: d.z, y: 0, r: d.m.includes('acacia') ? 1.2 : 0.9 }))
+    const free = (x: number, z: number, r: number) => {
+      const dx = x - F.x, dz = z - F.z, d = Math.hypot(dx, dz)
+      if (d < ring.r + 1.2 + r) return false // the seats and the fire
+      if (d < 8 && Math.abs((Math.atan2(dz, dx) * 180) / Math.PI) < 60) return false // the ring's open east mouth
+      if (inPlaza(x, z, r + 0.5) || toRoute(x, z) < L.CAMP_PATH_W / 2 + r + 0.5) return false
+      if (x < r + 10 || z < -11 + r * 0.5) return false // the west and south crags' feet
+      return taken.every((t) => Math.hypot(t.x - x, t.z - z) > t.r + r)
+    }
+    const claim = (x: number, z: number, r: number) => taken.push({ x, z, y: 0, r })
+
+    // Moss carpets: flattened grass mounds whose edges sink under the floor plane (FLOOR_Y), so they read as moss
+    // growing over the keystone. The first one lies low under the ring (the fire ring and seats stand on it).
+    fit('large_green_grass_mound', F.x, 0, F.z, { w: 10, h: 0.12, d: 10 }, 20)
+    const moss: [number, number, number][] = [[31.5, -7.6, 7], [30.5, -1.4, 7], [25, -5, 8], [19, -8.2, 7], [18.5, -1, 7], [39.6, -9.9, 5.5], [34, 1.6, 6], [13, -4.5, 6]]
+    for (const [x, z, w] of moss) fit('large_green_grass_mound', x, 0, z, { w, h: j2(0.15, 0.19), d: w * j2(0.85, 1.1) }, j2(0, 360))
+
+    // Two acacias behind the ring, against the crags.
+    fit('tall_pink_acacia_tree', 33.2, 0, -10, { h: 7.4 }, j2(0, 360))
+    fit('tall_turquoise_acacia_tree', 40.8, 0, -10.2, { h: 6.6 }, j2(0, 360))
+    claim(33.2, -10, 1.4)
+    claim(40.8, -10.2, 1.4)
+
+    // Planting clusters: a shrub (pink-heavy, like the concept's flowering bushes), grass tufts round it, often a rock.
+    const cluster = (x: number, z: number) => {
+      if (!free(x, z, 0.9)) return
+      claim(x, z, 1.1)
+      if (r2() < 0.85) {
+        const m = p2(['purple_oyster_plant', 'purple_oyster_plant', 'red_leaf_shrub', 'purple_heart_plant', 'cyan_leaf_shrub', 'dracaena'])
+        at(m, x, 0, z, m === 'dracaena' || m === 'cyan_leaf_shrub' ? j2(1, 1.4) : j2(1.3, 1.9), j2(0, 360))
+      }
+      for (let k = 0, n = 2 + Math.floor(r2() * 3); k < n; k++) {
+        const a = j2(0, 360), d = j2(0.8, 1.5)
+        at('tri_spike_grass', x + d * Math.cos(rad(a)), 0, z + d * Math.sin(rad(a)), j2(0.9, 1.5), j2(0, 360))
+      }
+      const roll = r2()
+      if (roll < 0.5) {
+        const a = j2(0, 360), d = j2(0.9, 1.4)
+        at(roll < 0.15 ? 'pete_rock' : p2(['rocky_balboa', 'rock_with_you']), x + d * Math.cos(rad(a)), 0, z + d * Math.sin(rad(a)), roll < 0.15 ? j2(0.55, 0.8) : j2(0.8, 1.4), j2(0, 360))
+      }
+    }
+    for (let x = 12.5; x < 41; x += j2(2.8, 3.6)) cluster(x, j2(-10.4, -8.8)) // the south edge, at the crags' feet
+    for (let z = -6.5; z < 3; z += j2(3, 3.8)) cluster(j2(11.5, 14), z) // the west edge
+    for (const [x, z] of [[22, -4.2], [26.5, -9], [24, 1.6], [17, -5.5]]) cluster(x + j2(-1, 1), z + j2(-0.8, 0.8)) // between
+    for (let x = 26; x < 38; x += j2(3.6, 4.4)) cluster(x, j2(1.2, 3)) // framing the north-west side
+
+    // Stepping stones out of the ring's open east side to the plaza, just above the floor plane (looks.ts FLOOR_Y 0.08).
+    for (const [x, z, yaw] of [[40.1, -4.1, 10], [41.3, -4.8, 40], [42.5, -4.3, 75]]) fit('ancient_stone_path', x, 0.09, z, { w: 1.2 }, yaw)
+
+    // Banner pillars flanking the path mouth, outside the torches, the banners hung on their south (spawn) faces.
+    for (const side of [-1, 1]) {
+      const x = cx + side * 4.6, z = -0.6
+      fit('small_stone_pillar', x, 0, z, { h: 3.2 }, 0)
+      fit('long_red_banner', x, 1.05, z - 0.36, { h: 2 }, 180) // its front faces the model's -Z (scenes cull back faces)
+    }
+  }
+
   // ---------------- The cliff rim (Fantasy rock spires; decor.ts explains the rule) ----------------
   role = 'crag'
   const RIM_STEP = 7

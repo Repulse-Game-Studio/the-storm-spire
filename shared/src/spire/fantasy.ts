@@ -52,7 +52,19 @@ export const FANTASY: Record<string, FantasyModel> = {
   rock_hudson: { name: 'Rock Hudson' },
   chris_rock: { name: 'Chris Rock' },
   el_cap_stone: { name: 'El Cap Stone' },
-  dog_mountain: { name: 'Dog Mountain' }
+  dog_mountain: { name: 'Dog Mountain' },
+  // Camp dressing round the Hearth Ring (lookdecor.ts): moss carpets, planting, small rocks, stepping stones and the
+  // banner pillars at the path mouth. All on the shared atlas, so no new textures.
+  large_green_grass_mound: { name: 'Large Green Grass Mound', swatch: [0.8, 0.856] }, // olive #74903f read mustard: moss #448034
+  purple_oyster_plant: { name: 'Purple Oyster Plant' },
+  red_leaf_shrub: { name: 'Red Leaf Shrub' },
+  tri_spike_grass: { name: 'Tri-Spike Grass' },
+  rocky_balboa: { name: 'Rocky Balboa' },
+  pete_rock: { name: 'Pete Rock' },
+  rock_with_you: { name: 'Rock With You' },
+  ancient_stone_path: { name: 'Ancient Stone Path' },
+  small_stone_pillar: { name: 'Small Stone Pillar' },
+  long_red_banner: { name: 'Long Red Banner' }
 }
 
 /**
