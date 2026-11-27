@@ -96,6 +96,11 @@ const TERRACE_SOUTH_Z = CENTER.z - TERRACE_R.rOut // the Terrace's outer edge, d
 const AZ = TERRACE_SOUTH_Z - 9 // where the old straight trail started: the practice crystals still sit by it
 const CAMP_Z = SCENE_MIN_Z + 11 // the base camp's centre: a 12 x 8 m flagged plaza (the cliff rim behind it)
 const FLAG_Y = 0.15 // clear of the ground box (top 0.05) and a look's textured floor (looks.ts FLOOR_Y 0.08)
+/**
+ * The plaza's walking height: just over the camp's grass (looks.ts FLOOR_Y 0.08, where the swamp look's floor collider
+ * is), so its flagstones (tools/make-camp.mjs, tops here) sit 2 cm proud and stepping on and off them is level.
+ */
+export const PLAZA_Y = 0.1
 const PATH_Z0 = CAMP_Z + 4 // the path runs from the plaza's north edge …
 /** The path's width (m). */
 export const CAMP_PATH_W = 4.5
@@ -242,7 +247,7 @@ export function routeSpots(every: number, from = 1, to = 0.5): { x: number; z: n
   return out
 }
 // The plaza (mesh 'camp': a textured look draws it as tools/make-camp.mjs's flagstones, the box only walks), then the path.
-const APPROACH: Pad[] = [{ tier: -1, kind: 'box', y: FLAG_Y, x: CENTER.x, z: CAMP_Z, w: 12, d: 8, yawDeg: 0, mesh: 'camp' }, ...pathPads()]
+const APPROACH: Pad[] = [{ tier: -1, kind: 'box', y: PLAZA_Y, x: CENTER.x, z: CAMP_Z, w: 12, d: 8, yawDeg: 0, mesh: 'camp' }, ...pathPads()]
 
 export const PADS: Pad[] = [...APPROACH, ...TERRACE, ...GALLERY, ...RAMPARTS, ...CROWN]
 

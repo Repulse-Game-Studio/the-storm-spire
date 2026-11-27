@@ -12,9 +12,9 @@
 import { ColliderLayer, engine, MeshCollider } from '@dcl/sdk/ecs'
 import { movePlayerTo } from '~system/RestrictedActions'
 import { Quaternion } from '@dcl/sdk/math'
-import { CAMP_PATH_W, CAMP_ROUTE, shoreZ } from '@shared/spire/layout'
+import { CAMP_PATH_W, CAMP_ROUTE, SCENE_MIN_Z, SCENE_SIZE, shoreZ } from '@shared/spire/layout'
 import { decoYaw } from '@shared/spire/campfire'
-import { DEFAULT_LOOK, LOOKS } from '@shared/spire/looks'
+import { DEFAULT_LOOK, FLOOR_Y, LOOKS } from '@shared/spire/looks'
 import { place, playerFeet, v3 } from './lib'
 import { run } from './state'
 import { placedDecor } from './looks'
@@ -68,8 +68,23 @@ function keepOutOfWater(dt: number) {
   void movePlayerTo({ newRelativePosition: v3(to.x, 0.3, to.z) })
 }
 
+/**
+ * The camp's land floor: an invisible box whose top is the grass (looks.ts FLOOR_Y), from the crags to past the shore
+ * (the edge stones keep you out of the water beyond). Without it you stood on the parcel's own floor at y 0 and your
+ * feet sank 8 cm into the grass. Default layers: the walls showed a physics-only box doesn't hold the avatar.
+ */
+function landFloor() {
+  let far = 0
+  for (let x = 0; x <= SCENE_SIZE; x += 0.5) far = Math.max(far, shoreZ(x))
+  const z0 = SCENE_MIN_Z, z1 = far + 0.5
+  const e = engine.addEntity()
+  place(e, v3(SCENE_SIZE / 2, FLOOR_Y - 0.25, (z0 + z1) / 2), v3(SCENE_SIZE, 0.5, z1 - z0))
+  MeshCollider.setBox(e)
+}
+
 export function setupSwampWalls() {
   if (!LOOKS[DEFAULT_LOOK].water) return
+  landFloor()
   // Every edge stone as placed (generated, moved or added by hand in the Creator Hub).
   for (const d of placedDecor()) if (d.m.startsWith('fantasy/edge_stone_')) stoneWall(d, decoYaw(d))
   engine.addSystem(keepOutOfWater)

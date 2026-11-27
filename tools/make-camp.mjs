@@ -408,13 +408,18 @@ function buildEdgeStone() {
  */
 function buildFlagstones() {
   const m = mesh()
-  const TOP = L.APPROACH_PATH.flatY, BOT = LAND_Y - 0.03
+  // Tops at the plaza's walking height (layout.ts PLAZA_Y), 2 cm over the grass: level underfoot, on or off a stone.
+  const TOP = L.PLAZA_Y, BOT = LAND_Y - 0.03
   let count = 0
   /**
    * One flagstone: an irregular slab of 5-8 sides, stretched along a random direction, about `r` m across its middle,
    * its top at `top`. Mostly the cool greys, now and then mossy.
    */
+  // Where the path's own walking boxes lie (from 1 m inside the plaza on, at FLAG_Y + 1-3 cm), a stone's top is theirs,
+  // so you stand on the stone there too; everywhere else the plaza's height.
+  const onPath = (x, z) => z > P.z1 - 1.3 && toLine(x, z, L.CAMP_ROUTE) < L.CAMP_PATH_W / 2 + 0.1
   const slab = (cx, cz, r, top) => {
+    if (onPath(cx, cz)) top = L.APPROACH_PATH.flatY + 0.02
     const sides = 5 + Math.floor(rnd() * 4), turn = rnd() * Math.PI * 2, stretch = jit(0.75, 1.3), dir = rnd() * Math.PI
     const cd = Math.cos(dir), sd = Math.sin(dir)
     const ring = Array.from({ length: sides }, (_, k) => {
@@ -464,7 +469,7 @@ function buildFlagstones() {
   }
   // A trail of the same stones from the plaza's west edge into the ring's open side.
   for (let x = P.x0 - 0.7, k = 0; x > F.x + 2.2; x -= jit(0.85, 1.0), k++) { // into the open side, short of the pit
-    slab(x, F.z + (k % 2 ? 0.32 : -0.28) + jit(-0.1, 0.1), jit(0.34, 0.48), LAND_Y + 0.04)
+    slab(x, F.z + (k % 2 ? 0.32 : -0.28) + jit(-0.1, 0.1), jit(0.34, 0.48), TOP)
   }
   console.log(`  ${count} flagstones`)
   return m
