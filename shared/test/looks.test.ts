@@ -9,7 +9,7 @@ import { buildDecor } from '../src/spire/decor.ts'
 import { buildLookDecor } from '../src/spire/lookdecor.ts'
 import { FANTASY_GLB } from '../src/spire/fantasyglb.ts'
 import { FANTASY, FANTASY_FLOORS } from '../src/spire/fantasy.ts'
-import { buildLookParts, DEFAULT_LOOK, LOOK_KEYS, LOOKS, skyAt, undersideDepth } from '../src/spire/looks.ts'
+import { buildLookParts, DEFAULT_LOOK, LOOK_KEYS, LOOKS, padMeshes, pathMesh, skyAt, undersideDepth } from '../src/spire/looks.ts'
 import type { LookKey } from '../src/spire/looks.ts'
 // @ts-ignore: plain JS tool module
 import { readGlb } from '../../tools/glb.mjs'
@@ -36,11 +36,13 @@ for (const key of LOOK_KEYS) {
 
   test(`${key}: parts cover every pad, tile at real size and stay off the ground`, () => {
     if (!look.top) return assert.equal(parts.length, 0)
-    const segs = L.PADS.reduce((a, p) => a + (p.kind === 'box' ? 1 : Math.max(1, Math.ceil(Math.min(360, p.a1 - p.a0) / ARC_STEP))), 0)
+    // Meshed pads (the Terrace ring) are one model, not parts: see the next test.
+    const parted = L.PADS.filter((p) => !(p.mesh && look.top))
+    const segs = parted.reduce((a, p) => a + (p.kind === 'box' ? 1 : Math.max(1, Math.ceil(Math.min(360, p.a1 - p.a0) / ARC_STEP))), 0)
     const tops = parts.filter((p) => p.role === 'top')
     assert.equal(tops.length, segs, 'a top for every pad segment')
     // No two overlapping tops share a plane (they'd flicker): neighbouring segments are staggered in height.
-    for (const p of L.PADS) if (p.kind === 'arc' && p.tier >= 0) assert.ok(tops.some((t) => Math.abs(t.y - p.y - 0.02) < 1e-6) && tops.some((t) => Math.abs(t.y - p.y - 0.045) < 1e-6), 'two heights per ring')
+    for (const p of parted) if (p.kind === 'arc' && p.tier >= 0) assert.ok(tops.some((t) => Math.abs(t.y - p.y - 0.02) < 1e-6) && tops.some((t) => Math.abs(t.y - p.y - 0.045) < 1e-6), 'two heights per ring')
     for (const p of parts) {
       if (p.s.floor) {
         assert.ok(p.uv, `${p.role} part with a texture has UVs`)
@@ -53,6 +55,31 @@ for (const key of LOOK_KEYS) {
     // The stepped underside is under floating tiers only.
     assert.ok(parts.filter((p) => p.role === 'under').every((p) => p.tier >= 0))
     assert.ok(undersideDepth(look, SLAB) < L.TIER_Y[0], 'the Terrace still floats over the ground')
+  })
+  test(`${key}: every platform model is built (npm run pads), the size of its arc, with a node per surface`, () => {
+    // One model per platform: every arc of every tier is meshed (none left to the parts).
+    if (look.top) assert.equal(padMeshes(L, look).length, L.PADS.filter((p) => p.tier >= 0).length, 'a model per platform')
+    for (const spec of padMeshes(L, look)) {
+      const p = spec.arc
+      const file = asset(`models/${spec.model}.glb`)
+      assert.ok(existsSync(file), `missing ${spec.model}.glb: run npm run pads`)
+      const { json, bin } = readGlb(new Uint8Array(readFileSync(file)))
+      const root = json.nodes[json.scenes[0].nodes[0]]
+      assert.equal(root.name, spec.root)
+      const kids = (root.children ?? []).map((i: number) => json.nodes[i].name)
+      for (const n of spec.nodes) assert.ok(kids.includes(n.path.split('/')[1]), `${spec.model} has no ${n.path}`)
+      // The top runs from the arcs' inner to their outer radius round CENTER (the model's origin) at y 0; the stepped
+      // underside stops at undersideDepth (npm run pads after a change).
+      const pos = (name: string) => json.accessors[json.meshes[json.nodes.find((x: any) => x.name === name).mesh].primitives[0].attributes.POSITION]
+      const top = pos('top'), view = json.bufferViews[top.bufferView]
+      const xyz = new Float32Array(bin.buffer.slice(bin.byteOffset + (view.byteOffset ?? 0) + (top.byteOffset ?? 0), bin.byteOffset + (view.byteOffset ?? 0) + (top.byteOffset ?? 0) + top.count * 12))
+      const radii = Array.from({ length: top.count }, (_, k) => Math.hypot(xyz[k * 3], xyz[k * 3 + 2]))
+      assert.ok(Math.abs(Math.max(...radii) - p.rOut) < 1e-3 && Math.abs(Math.min(...radii) - p.rIn) < 1e-3 && Math.abs(top.max[1]) < 1e-6, `${spec.model}: top spans r ${Math.min(...radii)}-${Math.max(...radii)}, not ${p.rIn}-${p.rOut}`)
+      const deepest = Math.min(...spec.nodes.map((n) => pos(n.path.split('/')[1]).min[1]))
+      // undersideDepth allows for the parts' 2.5 cm stagger, which one mesh doesn't need: within 3 cm, never deeper.
+      const depth = undersideDepth(look, SLAB)
+      assert.ok(-deepest <= depth + 1e-3 && depth + deepest < 0.03, `${spec.model}: ${-deepest} m deep, the look says ${depth}: run npm run pads`)
+    }
   })
 
   test(`${key}: the level fits the scene's triangle budget with room for the fight`, () => {
@@ -69,7 +96,8 @@ for (const key of LOOK_KEYS) {
       }
       return tris.get(m)!
     }
-    const models = [...decor, ...clouds].reduce((a, d) => a + trisOf(d.m), 0)
+    const meshes = [...padMeshes(L, look).map((m) => m.model), pathMesh(L, look)?.model].filter((m): m is string => !!m)
+    const models = [...decor, ...clouds].reduce((a, d) => a + trisOf(d.m), 0) + meshes.reduce((a, m) => a + trisOf(m), 0)
     const prims = parts.reduce((a, p) => a + (p.kind === 'box' ? 12 : 4), 0)
     // The fight's own models and primitives (the Titan, 8 Shardlings, potions, discs, rings, the wisp): ~35k.
     const total = models + prims + 35_000

@@ -46,6 +46,9 @@ export const PRACTICE = {
   shattered: (xp: number) => `Crystal shattered: +${xp} XP`
 }
 
+/** The hover text on a Hearth Ring sit spot (platforms/dcl/src/hearth.ts): free, or another avatar is on it. */
+export const HEARTH_HOVER = { sit: 'Sit', taken: 'Taken' }
+
 // ---------------- The urgent status line ----------------
 
 export type ObjectiveState = {

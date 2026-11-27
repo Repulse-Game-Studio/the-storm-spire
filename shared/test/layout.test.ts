@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  PADS, SHELTERS, BLOCKERS, VENTS, RUNE_SPOTS, ENTRIES, SPAWN, GATE, TERRACE_START, GATE_BEAM,
+  PADS, SHELTERS, BLOCKERS, VENTS, ventLanding, RUNE_SPOTS, ENTRIES, SPAWN, GATE, TERRACE_START, GATE_BEAM,
   TIER_Y, TIER_NAMES, CENTER, SCENE_SIZE, SCENE_MIN_Z, RIM_WALL_H, tierInnerR, tierOuterR, PRACTICE_CRYSTALS, CAMP_ROUTE, CAMP_PATH_W, VENT_LIDS,
 } from '../src/spire/layout.ts'
 import { TITAN, titanHover, titanScale } from '../src/spire/look.ts'
@@ -53,13 +53,9 @@ test('the Bowl: each tier starts further out than the one below ends, so no tier
   assert.ok(tierInnerR(0) >= 6, 'the Terrace rings a pit the Titan hangs in')
 })
 
-test('shelters per tier', () => {
-  const n = [0, 1, 2, 3].map((t) => SHELTERS.filter((s) => s.tier === t).length)
-  const min = [3, 3, 2, 2]
-  n.forEach((c, i) => assert.ok(c >= min[i], `tier ${i} has ${c}`))
-  // Shelters are the only cover: each one's shape, plus a back wall for every lean-to (arch, slab).
-  assert.equal(BLOCKERS.length, SHELTERS.length + SHELTERS.filter((s) => s.back).length)
-  for (const s of SHELTERS) assert.equal(!!s.back, s.look === 'arch' || s.look === 'slab', `${s.look} back wall`)
+test('no shelters: nothing on the tiers blocks the eye (removed by design, layout.ts)', () => {
+  assert.equal(SHELTERS.length, 0)
+  assert.equal(BLOCKERS.length, 0)
 })
 
 test('vents sit on their tier', () => {
@@ -69,6 +65,19 @@ test('vents sit on their tier', () => {
     for (const e of v) assert.ok(onTier(i, e.x, e.z), `vent ${i} at ${e.x},${e.z}`)
   }
   assert.ok(!VENTS.some((x) => x.tier < 0), 'no base-camp vent: the trail is walked')
+})
+
+test('a vent sits in the middle of its platform: across its width, and along its arc', () => {
+  const off = (a: number, b: number) => Math.abs((((a - b) % 360) + 540) % 360 - 180)
+  for (const v of VENTS) {
+    const own = PADS.find((p) => p.tier === v.tier && p.kind === 'arc')!
+    if (own.kind === 'arc') assert.ok(Math.abs(Math.hypot(v.x - CENTER.x, v.z - CENTER.z) - (own.rIn + own.rOut) / 2) < 1e-6, `tier ${v.tier} vent off its platform's middle radius`)
+    const arcs = PADS.filter((p): p is Extract<(typeof PADS)[number], { kind: 'arc' }> => p.tier === v.tier && p.kind === 'arc' && p.a1 - p.a0 < 360)
+    if (!arcs.length) continue // a full ring has no middle
+    const deg = (Math.atan2(v.z - CENTER.z, v.x - CENTER.x) * 180) / Math.PI
+    const near = Math.min(...arcs.map((p) => off(deg, (p.a0 + p.a1) / 2)))
+    assert.ok(near < 0.01, `the tier ${v.tier} vent at ${deg.toFixed(1)} deg is ${near.toFixed(1)} deg off its arc's middle`)
+  }
 })
 
 test('entries and runes are on pads of their tier', () => {
@@ -114,7 +123,19 @@ test('approach leads from SPAWN to GATE', () => {
   assert.ok(seen.has(last), 'the top step is reachable from the spawn, a single jump at a time')
   assert.ok(seen.size === boxes.length, `every approach pad is on the walk (${seen.size} of ${boxes.length})`)
   assert.ok(TIER_Y[0] - last.y <= 0.8 + 1e-9, 'last step to terrace is a single jump')
-  const edge = { x: last.x, z: last.z + last.d / 2 - 0.2 }
+  // The stair is walked: from any approach pad, the next pad up that it really meets is a step the avatar walks up
+  // (0.4 m at most; 0.25 m is comfortable). On a curve a step's box reaches on under the one after next at the inner
+  // edge (the treads narrow there, like a spiral stair's), so only the next one up counts.
+  const meet = (a: (typeof boxes)[0], b: (typeof boxes)[0]) => outline(a).some((q) => padContains(b, q.x, q.z, 0.02)) || outline(b).some((q) => padContains(a, q.x, q.z, 0.02))
+  for (const p of boxes) {
+    const up = boxes.filter((q) => q.y > p.y + 1e-9 && meet(p, q))
+    if (!up.length) continue
+    const next = Math.min(...up.map((q) => q.y))
+    assert.ok(next - p.y <= 0.25 + 1e-9, `a ${(next - p.y).toFixed(2)} m step up from (${p.x.toFixed(1)}, ${p.z.toFixed(1)})`)
+  }
+  // Its far end (along its own heading: the path curves), just inside.
+  const yaw = (last.yawDeg * Math.PI) / 180
+  const edge = { x: last.x - Math.sin(yaw) * (last.d / 2 - 0.2), z: last.z + Math.cos(yaw) * (last.d / 2 - 0.2) }
   assert.ok(onTier(0, edge.x, edge.z), 'last approach pad overlaps terrace')
 })
 
@@ -149,9 +170,10 @@ test('the practice crystals stand beside the path, off it, within the wisp\'s re
     assert.ok(d < T.PRACTICE_RANGE - 3, `crystal at ${c.x},${c.z} is out of the wisp's reach from the path`)
     assert.equal(padUnder(PADS, { x: c.x, y: 0.2, z: c.z }, 0.3), null, 'on the ground, not on a pad')
   }
-  // The route is the forest walk: long enough to read the kit card.
+  // The route is the forest walk and the stair: long enough to read the kit card (the 12 m stair is climbed slower
+  // than the flat path, so 36 m takes about as long as the old 43 m flat walk).
   const len = route.slice(1).reduce((t, b, k) => t + Math.hypot(b.x - route[k].x, b.z - route[k].z), 0)
-  assert.ok(len >= 38, `the camp path is ${len.toFixed(1)} m`)
+  assert.ok(len >= 36, `the camp route is ${len.toFixed(1)} m`)
 })
 
 test('vent lids stop the overshoot without blocking a lift or the tier above', () => {
@@ -192,7 +214,7 @@ test('no vent column intersects a shelter footprint in its y-span', () => {
   }
 })
 
-test('every climbing vent clears its destination pads but sits within 2 m of one', () => {
+test('every climbing vent clears its destination pads, and its toss lands on one', () => {
   for (const v of VENTS) {
     for (let a = 0; a < 360; a += 15) {
       for (const k of [0.3, 0.7, 0.98]) {
@@ -201,7 +223,10 @@ test('every climbing vent clears its destination pads but sits within 2 m of one
         assert.ok(!hit, `vent ${v.tier}->${v.to} at ${v.x.toFixed(1)},${v.z.toFixed(1)} overlaps a destination pad at ${x.toFixed(1)},${z.toFixed(1)}`)
       }
     }
-    assert.ok(PADS.some((p) => p.tier === v.to && padContains(p, v.x, v.z, v.r + 2)), `vent ${v.tier}->${v.to} too far from tier ${v.to}`)
+    // The toss at the top sets you down on the next tier, a little past its inner edge, with room to spare.
+    const land = ventLanding(v)
+    assert.ok(PADS.some((p) => p.tier === v.to && padContains(p, land.x, land.z, -1)), `vent ${v.tier}->${v.to} lands off tier ${v.to} at ${land.x.toFixed(1)},${land.z.toFixed(1)}`)
+    assert.ok(land.dist > 0 && land.dist < 10, `vent ${v.tier}->${v.to}: a ${land.dist.toFixed(1)} m toss`)
   }
 })
 
@@ -216,21 +241,6 @@ const boxLocal = (b: Extract<(typeof BLOCKERS)[number], { kind: 'box' }>, x: num
   const dx = x - b.x, dz = z - b.z
   return { lx: dx * c + dz * sn, lz: -dx * sn + dz * c }
 }
-
-test('with the eye over the centre, every tier has sheltered standing room', () => {
-  // A 0.5 m grid over each tier's pads; a cell counts if a shelter blocks the eye -> chest line (the shelter rule)
-  // and you can stand there (not inside a wall).
-  const step = 0.5
-  const min = [30, 30, 16, 16] // m^2
-  for (let t = 0; t < 4; t++) {
-    let safe = 0
-    for (let x = 0; x < SCENE_SIZE; x += step) for (let z = 0; z < SCENE_SIZE; z += step) {
-      if (padUnder(PADS, { x, y: TIER_Y[t] + 0.1, z }, 0.3)?.tier !== t || inWall(t, x, z)) continue
-      if (segmentBlocked(eyeOver(t), { x, y: TIER_Y[t] + T.FEET_OFFSET, z }, BLOCKERS)) safe += step * step
-    }
-    assert.ok(safe >= min[t], `tier ${t}: only ${safe} m^2 sheltered`)
-  }
-})
 
 test('every point under an arch or slab roof is hidden from the eye (feet + 1 m chest)', () => {
   for (const s of SHELTERS) {

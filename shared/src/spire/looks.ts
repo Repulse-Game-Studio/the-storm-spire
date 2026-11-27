@@ -34,8 +34,12 @@ export type Look = {
   side: Surface | null
   /** A strip along the top of every side face (h m tall), drawn over the side. */
   band: { h: number; s: Surface } | null
-  /** Stepped layers under every floating pad, top to bottom: each is `inset` m in from the pad's edges, `h` m tall. */
-  under: { inset: number; h: number; s: Surface }[]
+  /**
+   * Stepped layers under every floating pad, top to bottom: each is `inset` m in from the pad's edges, `h` m tall.
+   * `mesh`: the layer's surface on a meshed pad (padMesh), which can carry a texture (its UVs tile it); the parts
+   * under other pads are plain boxes, so they keep `s`.
+   */
+  under: { inset: number; h: number; s: Surface; mesh?: Surface }[]
   /** Shelter roofs: the roof box and a textured plane on top. */
   roof: { body: RGB; top: Surface | null; trim: RGB }
   sky: { time: number; fog: RGB; density: number; ground: RGB; cliff: RGB }
@@ -72,11 +76,13 @@ export const LOOKS: Record<LookKey, Look> = {
     body: hex(0x5a4532),
     top: { color: [0.95, 1, 0.92], floor: 'mossy_keystone', tile: 4 },
     side: { color: [0.62, 0.55, 0.45], floor: 'mossy_keystone', tile: 3 },
-    band: { h: 0.18, s: { color: hex(0x4f8a3a), rough: 0.9 } },
+    band: { h: 0.07, s: { color: hex(0x35502a), rough: 0.95 } }, // a thin dark-moss lip, not a painted line
+    // On the Terrace mesh the layers are grey Flagstone rock, each a shade darker going down, so the walkable mossy
+    // top reads apart from what holds it up.
     under: [
-      { inset: 0.3, h: 1.1, s: { color: hex(0x4a3726) } },
-      { inset: 1.2, h: 0.9, s: { color: hex(0x3b2b1e) } },
-      { inset: 2.3, h: 0.6, s: { color: hex(0x2e2218) } }
+      { inset: 0.3, h: 1.1, s: { color: hex(0x4a3726) }, mesh: { color: [0.78, 0.78, 0.8], floor: 'grey_flagstone', tile: 3 } },
+      { inset: 1.2, h: 0.9, s: { color: hex(0x3b2b1e) }, mesh: { color: [0.58, 0.58, 0.61], floor: 'grey_flagstone', tile: 3 } },
+      { inset: 2.3, h: 0.6, s: { color: hex(0x2e2218) }, mesh: { color: [0.42, 0.42, 0.45], floor: 'grey_flagstone', tile: 3 } }
     ],
     roof: { body: hex(0x4a3a2c), top: { color: [0.9, 1, 0.88], floor: 'mossy_keystone', tile: 3 }, trim: hex(0x6fa34f) },
     // Late afternoon (16:00): bright enough to read the art, the glows still show. A light haze, not night fog.
@@ -173,6 +179,7 @@ export function buildLookParts(L: typeof Layout, look: Look, slab: number, step:
     out.push({ kind: 'plane', flat: true, x: L.SCENE_SIZE / 2, y: FLOOR_Y, z: L.SCENE_MIN_Z + depth / 2, w: L.SCENE_SIZE, h: depth, d: 0, yaw: 0, s: look.floor, uv: uv(look.floor, L.SCENE_SIZE, depth), tier: -2, role: 'ground' })
   }
   for (const p of L.PADS) {
+    if (p.mesh && look.top) continue // one generated model draws it (padMesh, pathMesh)
     let k = 0
     for (const g of segments(p, L.CENTER, slab, step)) {
       const top = g.y + slab / 2
@@ -226,6 +233,80 @@ export function buildLookParts(L: typeof Layout, look: Look, slab: number, step:
     }
   }
   return out
+}
+
+// ---------------- Pad meshes ----------------
+
+/** One part of a pad mesh: its node under the model's root, its surface, and whether it tints when its tier charges. */
+export type PadMeshNode = { path: string; s: Surface; tint: boolean }
+
+/**
+ * A meshed pad (layout.ts `mesh`, a full ring) in look `look`: the model tools/make-pads.mjs builds for it
+ * (Assets.model(model), its origin at the ring's centre on the pad's top) and the surface of each of its nodes. The
+ * model bakes each surface in (colour, texture, one repeat every `tile` m in its UVs), so a node override needs no
+ * tiling. Null for a look without textured tops (the pad stays its boxes).
+ */
+export function padMesh(p: Pad, look: Look): { model: string; root: string; nodes: PadMeshNode[] } | null {
+  if (p.kind !== 'arc' || !p.mesh || !look.top) return null
+  return meshSpec(p.mesh, look)
+}
+
+/**
+ * Every platform of look `look` drawn as a model: one entry per meshed pad (a ring, or one arc of a tier), with its
+ * model (shared by all the arcs with the same `mesh` name: they are the same shape), the turn round CENTER that puts it
+ * in place (`yaw`, layout degrees: the model's arc is built centred on angle 0) and the arc it draws. The model's origin
+ * is CENTER at the pad's top (y). Empty for a look without textured tops.
+ */
+export function padMeshes(L: typeof Layout, look: Look): { model: string; root: string; nodes: PadMeshNode[]; tier: number; y: number; yaw: number; arc: Extract<Pad, { kind: 'arc' }>; span: number }[] {
+  if (!look.top) return []
+  const out: ReturnType<typeof padMeshes> = []
+  for (const p of L.PADS) {
+    if (p.kind !== 'arc' || !p.mesh) continue
+    const span = Math.min(360, p.a1 - p.a0)
+    out.push({ ...meshSpec(p.mesh, look), tier: p.tier, y: p.y, yaw: span >= 360 ? 0 : (p.a0 + p.a1) / 2, arc: p, span })
+  }
+  // One shape per model: every arc that shares a `mesh` must be the same arc (radii and span), only turned.
+  const shape = new Map<string, string>()
+  for (const m of out) {
+    const k = `${m.arc.rIn}/${m.arc.rOut}/${m.span.toFixed(4)}`
+    if ((shape.get(m.model) ?? k) !== k) throw new Error(`${m.model}: arcs of different shapes share one mesh name`)
+    shape.set(m.model, k)
+  }
+  return out
+}
+
+function meshSpec(mesh: string, look: Look): { model: string; root: string; nodes: PadMeshNode[] } {
+  if (!look.top) throw new Error('a pad mesh needs a textured look')
+  const T = look.top, S = look.side ?? look.top
+  const root = `${mesh}_${look.key}`
+  const nodes: PadMeshNode[] = [
+    { path: `${root}/top`, s: T, tint: true },
+    { path: `${root}/side`, s: S, tint: true }
+  ]
+  if (look.band) nodes.push({ path: `${root}/band`, s: look.band.s, tint: false })
+  look.under.forEach((u, i) => nodes.push({ path: `${root}/under${i}`, s: u.mesh ?? u.s, tint: false }))
+  return { model: `pads/${root}`, root, nodes }
+}
+
+/**
+ * The approach path (layout.ts APPROACH_PATH: the curved path and its stair) in look `look`: the model
+ * tools/make-pads.mjs builds for it, placed at the world origin (its vertices are world positions), with a textured top
+ * (treads), side (walls, risers) and under (the stair's slanted underside, in the Terrace's rock). Null for a look
+ * without textured tops (the path stays its boxes).
+ */
+export function pathMesh(L: typeof Layout, look: Look): { model: string; root: string; nodes: PadMeshNode[] } | null {
+  if (!look.top) return null
+  const root = `${L.APPROACH_PATH.mesh}_${look.key}`
+  const rock = look.under[0] ? look.under[0].mesh ?? look.under[0].s : look.side ?? look.top
+  return {
+    model: `pads/${root}`,
+    root,
+    nodes: [
+      { path: `${root}/top`, s: look.top, tint: false },
+      { path: `${root}/side`, s: look.side ?? look.top, tint: false },
+      { path: `${root}/under`, s: rock, tint: false } // the stair's slanted underside: the Terrace's rock
+    ]
+  }
 }
 
 /**

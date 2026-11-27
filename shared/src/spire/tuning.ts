@@ -414,6 +414,10 @@ export const T = {
   // Tier vents: sized for 12 m between tiers (14 m columns); client units, to tune in the client.
   VENT_IMPULSE: 18, // scaled by Push
   VENT_FORCE: 45, // scaled by Push
+  // The toss at the top of a vent's lift (level.ts): vents sit mid-platform, so you leave the lift 5-7 m short of the
+  // next tier and are thrown out onto it (layout.ts ventLanding). Horizontal impulse = OUT_PER_M x the landing distance,
+  // plus UP; it fires when you leave the lift with your feet within TOP_BAND m of its top. Tuned in-world.
+  VENT_TOSS: { OUT_PER_M: 1.8, UP: 4, TOP_BAND: 3 },
 
   // ---- Runes (stomp weak points) ----
   RUNE_RADIUS: 1.5,
@@ -879,6 +883,8 @@ export const T = {
     STYLE: 'sleeve' as 'sleeve' | 'sleeve+strokes' | 'strokes',
     MODEL_SCALE: 1.2, // the vent model is drawn this much wider than the updraft's radius (looks only)
     GLOW_ON: 4, // the grate's emissive strength while the vent is on
+    SPIN_SPEED: 1, // the grate's `spin` clip speed (1 = one turn every 4 s, tools/models.recipes.mjs)
+    LIFT: 0.05, // m the vent model sits above its pad, so the look's floor planes (up to 4.5 cm) don't cut its glass
     // debris: stones tumbling up the column, faster as they climb (plus the ventGrit / ventDust particles)
     DEBRIS: {
       ROCKS: 7, // rock models in flight at once
@@ -1012,4 +1018,28 @@ export const T = {
 export const AUDIO = {
   BOSS_VOLUME: 0.3, // the fight (music/boss): under the telegraphs, not over them
   FADE_SECONDS: 1.5, // fade in when the fight starts; on a win or death it fades out so the stinger reads
+} as const;
+
+/**
+ * The Hearth Ring at base camp (layout.ts CAMPFIRE; platforms/dcl/src/hearth.ts). Sitting: click a sit spot within
+ * `reach` m, the avatar is moved in front of it facing the fire and plays a looping sitting emote; walking stands it
+ * up. The fire: flames, embers and smoke (fx.ts hearth*) plus one warm point light, lobby only.
+ */
+export const HEARTH = {
+  reach: 6, // m from the avatar: how far a sit spot answers a click
+  takenR: 0.5, // m: another avatar this close to a spot's standing point shows it "Taken"
+  takenEvery: 0.25, // s between "Taken" checks
+  // Where the avatar root stands for its hips to land on the seat: `hipBack` m in front of the sit spot (toward the
+  // fire). Measured in the client with an empty entity on AAPT_HIP during sittingChair1/2 (hearth.ts SIT_PROBE).
+  hipBack: 0.37,
+  arriveR: 0.2, // m: the move counts as arrived this close (x/z) to its target …
+  arriveMax: 1.5, // … or after this many seconds, whichever comes first; then the emote plays
+  emotes: ["sittingChair1", "sittingChair2"] as const, // logs take the first, stumps the second
+  // The light: warm, no shadow, an accent only (the flames carry the fire on Low / mobile, where lights are off).
+  light: { color: [1, 0.69, 0.4] as [number, number, number], intensity: 3000, range: 8, y: 1.1 },
+  flickerHz: 8, // the light's flicker is written at most this often
+  flicker: 0.18, // ± fraction of the intensity
+  flameModel: "campfire_flame", // the flame (models.recipes.mjs), with a looping `burn` clip
+  // The company flare: 2+ avatars inside CAMPFIRE.company m of the fire (flames: the flame model's scale).
+  flare: { light: 1.6, flames: 1.3, embers: 2.5 },
 } as const;

@@ -5,9 +5,11 @@
 // them as `fantasy/<slug>` (Assets.model).
 //
 // `pivot`: 'base' = the bottom centre is the origin (stands on a floor); 'top' = the top centre (hangs from a slab).
+// `id`: the catalog asset id, for an item from another Creator Hub pack (Genesis City, Western, …) or when names repeat.
+// `copy`: our own model in the pack's style (a repo path, textures embedded), placed like the rest; no download.
 // No runtime imports (tests and tools load this with node --test).
 
-export type FantasyModel = { name: string; pivot?: 'base' | 'top' }
+export type FantasyModel = { name: string; pivot?: 'base' | 'top'; id?: string; copy?: string }
 
 export const FANTASY: Record<string, FantasyModel> = {
   // Shelters and the gate
@@ -32,8 +34,17 @@ export const FANTASY: Record<string, FantasyModel> = {
   mysterious_mushroom: { name: 'Mysterious Mushroom' },
   witches_mushroom: { name: 'Witches Mushroom' },
   large_log: { name: 'Large Log' },
-  // The base camp
+  // The base camp, and its Hearth Ring (docs/concepts/camp-hub, concept A; layout.ts CAMPFIRE)
   fairy_fountain: { name: 'Fairy Fountain' },
+  // The fire ring is ours (docs/concepts/props/fire-ring/build_fire_ring.py): mossy stones, ash and a charred tepee, no
+  // flames (hearth.ts adds the animated flame model in the lobby). It replaced Genesis City's Round Fire Pit, whose
+  // bright orange rim clashed with the pack.
+  fire_ring: { name: 'Fire Ring', copy: 'docs/concepts/props/fire-ring/fire_ring.glb' },
+  medium_log: { name: 'Medium Log', id: '36180844-9b8c-49dd-866f-d5c48e9fdf6f' },
+  tree_stump: { name: 'Tree Stump', id: 'd3cf58bc-16df-4c4c-9c3a-74f659164363' }, // Genesis City
+  woodpile: { name: 'Logs 1', id: '2448c426-7745-4014-965f-1608b7ef90f4' }, // Western
+  fairy_dust_barrel: { name: 'Fairy Dust Barrel', id: 'ed8aa130-1fbe-435a-9d79-4c4316639fc6' },
+  magic_gemstone_torch: { name: 'Magic Gemstone Torch', id: 'e53ae6eb-9c7e-447d-a7fe-a95329a05233' },
   // Rock for the cliff rim and the far mountains (never under the tiers)
   rock_hudson: { name: 'Rock Hudson' },
   chris_rock: { name: 'Chris Rock' },
@@ -43,9 +54,11 @@ export const FANTASY: Record<string, FantasyModel> = {
 
 /**
  * The Creator Hub's tileable ground textures (the "Ground" items), copied to assets/textures/fantasy/<key>.jpg. The
- * garden tiles Mossy Keystone over the pads and the scene floor.
+ * garden tiles Mossy Keystone over the pads and the scene floor, and Grey Flagstone on the stepped rock under a
+ * meshed pad (the Terrace).
  */
 export const FANTASY_FLOORS = {
-  mossy_keystone: { name: 'Mossy Keystone', file: 'Floor_Rock_04.jpg' }
+  mossy_keystone: { name: 'Mossy Keystone', file: 'Floor_Rock_04.jpg' },
+  grey_flagstone: { name: 'Grey Flagstone', file: 'Floor_Rock_03.jpg' }
 } as const
 export type FloorKey = keyof typeof FANTASY_FLOORS

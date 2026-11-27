@@ -8,7 +8,7 @@ import { spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { compact, normalise, readGlb, recolour, writeGlb } from './glb.mjs'
+import { addSpin, compact, normalise, readGlb, recolour, writeGlb } from './glb.mjs'
 import { RECIPES, SOURCES } from './models.recipes.mjs'
 import { clipLengths, loadGlb, nodePaths } from './titan.mjs'
 
@@ -38,10 +38,12 @@ async function source(key) {
 let total = 0
 for (const [name, r] of wanted) {
   if (r.copy) {
-    const out = readFileSync(join(repo, r.copy))
+    // `spin`: add a looping clip that turns one node (the vent's grate), so the source model stays as authored.
+    const raw = readFileSync(join(repo, r.copy))
+    const out = r.spin ? writeGlb(addSpin(readGlb(new Uint8Array(raw)), r.spin)) : raw
     writeFileSync(join(outDir, `${name}.glb`), out)
     total += out.length
-    console.log(`${name}.glb  ${(out.length / 1024).toFixed(1)} KB  copied from ${r.copy}`)
+    console.log(`${name}.glb  ${(out.length / 1024).toFixed(1)} KB  copied from ${r.copy}${r.spin ? ` (+ '${r.spin.clip}' clip on ${r.spin.node})` : ''}`)
     if (name === 'tempest_titan') writeTitanModule(join(outDir, `${name}.glb`))
     if (name === 'shardling') checkCopy('check-shardling.mjs', join(outDir, `${name}.glb`))
     if (name.startsWith('wisp_')) checkCopy('check-wisps.mjs', join(outDir, `${name}.glb`))

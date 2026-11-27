@@ -5,12 +5,12 @@
 // shelter or the gate, the primitive underneath is an invisible collider, so cover and collisions are unchanged.
 // Box yaw convention (layout.ts): local +X = world (cos yaw, sin yaw). SDK Quaternion.fromEulerDegrees(0, a, 0)
 // maps local +X to (cos a, -sin a), so the SDK angle is -yaw (see `rot`).
-import { CameraModeArea, CameraType, ColliderLayer, engine, EnvironmentFog, Entity, GltfNodeModifiers, MeshCollider, Physics, SkyboxTime, Transform } from '@dcl/sdk/ecs'
+import { Animator, CameraModeArea, CameraType, ColliderLayer, engine, EnvironmentFog, Entity, GltfNodeModifiers, MeshCollider, Physics, SkyboxTime, Transform } from '@dcl/sdk/ecs'
 import { padBoxes, shelterParts, SLAB } from '@shared/spire/arena'
 import { Color3, Color4, Quaternion } from '@dcl/sdk/math'
 import { glassBurst, shardBurst } from './fx'
 import {
-  BLOCKERS, CENTER, GATE, PADS, RIM_WALL_H, RUNE_SPOTS, SCENE_MIN_Z, SCENE_SIZE, SHELTERS, TIER_Y, VENT_LIDS, VENTS
+  BLOCKERS, CENTER, GATE, PADS, RIM_WALL_H, RUNE_SPOTS, SCENE_MIN_Z, SCENE_SIZE, SHELTERS, TIER_Y, VENT_LIDS, VENTS, ventLanding
 } from '@shared/spire/layout'
 import type { Pad } from '@shared/spire/layout'
 import { box, cylinder, hide, isMe, model, paint, place, playerChest, playerFeet, rand, rgb, shuffle, tuning, v3, V3, zone } from './lib'
@@ -21,6 +21,7 @@ import { sfx } from './sfx'
 import { applyLook, lookState, lookTargets, setupLookSpin, tintTier } from './looks'
 import { setWindTunnel, windTunnel } from './updraft'
 import { T } from '@shared/spire/tuning'
+import { World } from '@shared'
 
 // ---------------- Colours ----------------
 
@@ -173,7 +174,7 @@ export function updateFeetCalibration(dt: number) {
 /** Set by companion.ts: you started riding a live updraft (Updraft Rider's free volley). */
 export const ventHooks = { ride: () => {} }
 
-type VentRt = { base: Entity; wind: number; trigger: Entity; to: number; x: number; z: number; y: number; h: number; r: number; active: boolean; inside: boolean }
+type VentRt = { base: Entity; wind: number; trigger: Entity; to: number; x: number; z: number; y: number; h: number; r: number; active: boolean; inside: boolean; land: ReturnType<typeof ventLanding> }
 const vents: VentRt[] = []
 
 function setupVents() {
@@ -181,9 +182,12 @@ function setupVents() {
     const h = TIER_Y[d.to] - d.y + 2
     // The model (docs/concepts/props/vent/) is unit radius; updraft.ts draws what rises out of it while it's on.
     const m = d.r * T.VENT_WIND.MODEL_SCALE
-    const base = model('vent', v3(d.x, d.y, d.z), v3(m, m, m), { rotation: Quaternion.fromEulerDegrees(0, (vents.length * 47) % 360, 0) })
+    // LIFT: just above the look's floor planes, which would otherwise slice through its glass. The grate turns (the
+    // model's `spin` clip, tools/models.recipes.mjs).
+    const base = model('vent', v3(d.x, d.y + T.VENT_WIND.LIFT, d.z), v3(m, m, m), { rotation: Quaternion.fromEulerDegrees(0, (vents.length * 47) % 360, 0) })
+    Animator.create(base, { states: [{ clip: 'spin', playing: true, loop: true, speed: T.VENT_WIND.SPIN_SPEED, shouldReset: false }] })
     const wind = windTunnel(d.x, d.y, d.z, h, d.r)
-    const vent = { base, wind, trigger: base, to: d.to, x: d.x, z: d.z, y: d.y, h, r: d.r, active: false, inside: false } as VentRt
+    const vent = { base, wind, trigger: base, to: d.to, x: d.x, z: d.z, y: d.y, h, r: d.r, active: false, inside: false, land: ventLanding(d) } as VentRt
     // Its lid (layout.ts VENT_LIDS): a collider only while you ride this vent, so the lift can't overshoot your tier.
     const L = VENT_LIDS[vents.length]
     const lid = engine.addEntity()
@@ -203,11 +207,15 @@ function setupVents() {
         vent.inside = false
         Physics.removeForceFromPlayer(vent.trigger)
         armLid(vents.indexOf(vent), LID_HOLD) // still rising: keep the lid a moment longer
+        // Out of the top of a live lift: toss outward onto the next tier (the vent sits mid-platform, 5-7 m short).
+        if (vent.active && playerFeet().y >= vent.y + vent.h - T.VENT_TOSS.TOP_BAND) tossVent(vent)
       }
     })
     vents.push(vent)
   }
   engine.addSystem(updateLids)
+  // Debug (world.json debug.ventsOn): every vent on, outside the fight too, to try the lifts and their tosses.
+  if (VENTS_ON) for (const v of vents) setVent(v, true)
 }
 
 // ---------------- Vent lids ----------------
@@ -240,7 +248,20 @@ function pushVent(v: VentRt, kick: boolean) {
   Physics.applyForceToPlayer(v.trigger, v3(0, 1, 0), T.VENT_FORCE * tuning.push)
 }
 
+/** The toss at the top of a lift: outward (from CENTER through the vent) toward its ventLanding spot, and a little up. */
+function tossVent(v: VentRt) {
+  const out = T.VENT_TOSS.OUT_PER_M * v.land.dist
+  const dir = v3(v.land.dir.x * out, T.VENT_TOSS.UP, v.land.dir.z * out)
+  const mag = Math.hypot(dir.x, dir.y, dir.z)
+  Physics.applyImpulseToPlayer(v3(dir.x / mag, dir.y / mag, dir.z / mag), mag * tuning.push)
+  console.log(`[vent] toss to tier ${v.to}: ${v.land.dist.toFixed(1)} m out, impulse ${mag.toFixed(1)} (feet y ${playerFeet().y.toFixed(1)})`)
+}
+
+/** Debug (world.json debug.ventsOn): every vent stays on whatever the fight asks. */
+const VENTS_ON = !!(World.debug as { ventsOn?: boolean }).ventsOn
+
 function setVent(v: VentRt, on: boolean) {
+  if (VENTS_ON) on = true
   if (v.active === on) return
   v.active = on
   if (on) sfx('vent')

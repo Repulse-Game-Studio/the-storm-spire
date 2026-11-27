@@ -45,8 +45,12 @@ export const RECIPES = {
   // recolours its glow nodes for the hit flash and the fuse, so it has no variants. tools/check-shardling.mjs checks it.
   shardling: { copy: 'docs/concepts/shardling/titan-pup/model/shardling.glb' },
   // The updraft vent: our own model (docs/concepts/props/vent/build_vent.py), unit radius, copied unchanged. The game
-  // tints its `glow` node mint while the vent is on.
-  vent: { copy: 'docs/concepts/props/vent/vent.glb' },
+  // tints its `glow` node mint while the vent is on. make-models adds a looping `spin` clip turning the `grate` (one
+  // turn per `seconds`; the game sets the speed with T.VENT_WIND.SPIN_SPEED).
+  vent: { copy: 'docs/concepts/props/vent/vent.glb', spin: { node: 'grate', clip: 'spin', seconds: 4 } },
+  // The Hearth Ring's flame: our own model (docs/concepts/props/flame/build_flame.py), emissive tongues with a looping
+  // `burn` clip, origin on the ground at the fire ring's centre. platforms/dcl/src/hearth.ts shows it in the lobby only.
+  campfire_flame: { copy: 'docs/concepts/props/flame/flame.glb' },
   // The wisp's models (docs/concepts/wisp/): the Ember Bud until level 2, then the path's, hatched out of the bud.
   // Each bakes its path's colours and has `idle` and `fire` clips. tools/check-wisps.mjs checks them.
   wisp_base: { copy: 'docs/concepts/wisp/d-ember-bud/model/ember_bud.glb' }, // the Ember Bud, level 1 (has `open` too)

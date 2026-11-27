@@ -181,6 +181,60 @@ export const FANTASY_GLB: Record<string, { size: [number, number, number]; tris:
     "tris": 388,
     "src": "Fountain_01/Fountain_01.glb"
   },
+  "fire_ring": {
+    "size": [
+      2,
+      0.497,
+      2
+    ],
+    "tris": 662,
+    "src": "docs/concepts/props/fire-ring/fire_ring.glb"
+  },
+  "medium_log": {
+    "size": [
+      3.049,
+      0.496,
+      0.494
+    ],
+    "tris": 408,
+    "src": "Log_Medium_01/Log_Medium_01.glb"
+  },
+  "tree_stump": {
+    "size": [
+      1.809,
+      0.482,
+      1.61
+    ],
+    "tris": 318,
+    "src": "TreeStump_01/TreeStump_01.glb"
+  },
+  "woodpile": {
+    "size": [
+      3.026,
+      0.563,
+      0.947
+    ],
+    "tris": 248,
+    "src": "Logs 1.glb"
+  },
+  "fairy_dust_barrel": {
+    "size": [
+      0.885,
+      1.046,
+      0.885
+    ],
+    "tris": 872,
+    "src": "Barrel_01/Barrel_01.glb"
+  },
+  "magic_gemstone_torch": {
+    "size": [
+      0.404,
+      1.178,
+      0.459
+    ],
+    "tris": 538,
+    "src": "Torch_01/Torch_01.glb"
+  },
   "rock_hudson": {
     "size": [
       1.369,

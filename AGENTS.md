@@ -68,6 +68,7 @@ shared/
       decor.ts            Where every decoration model goes in the classic look (built from layout.ts)
       looks.ts            The level looks (the game's Overgrown Garden, from Creator Hub Fantasy assets; classic, for the web build): surfaces, sky by tier, the visual-only pad parts
       lookdecor.ts        Where the decoration goes in the Fantasy looks
+      placements.ts       Applies the Creator Hub hand edits (moved, removed, added decoration) on top of decor/lookdecor; handplaced.ts is GENERATED (the edits)
       fantasy.ts          The Creator Hub Fantasy models and ground textures the looks use; fantasyglb.ts is GENERATED (sizes)
       look.ts             The boss model (Tempest Titan): scale, clips, glow nodes, colour plan, silhouette
       shardlook.ts        The Shardling model (Titan Pup): clips, glow nodes, colour plan, budget
@@ -97,7 +98,7 @@ platforms/
     src/adapter.ts        Platform implemented with Decentraland ECS (for mechanics moved to shared/)
     src/paths.ts          ASSET_ROOT: where the synced shared assets live in the scene
     scene.json            Partly GENERATED: title/parcels/spawn come from shared/world.json
-    assets/scene/         Creator Hub composite (main.composite). Don't hand-edit
+    assets/scene/         Creator Hub composite (main.composite). Don't hand-edit; npm run hub:export writes the decoration into it (never commit it)
     assets/shared/        GENERATED copy of /assets (git-ignored). Never edit
   dcl-fxlab/            A Decentraland test scene (never shipped) showing every fx.ts effect in each texture set side by side.
                         npm run fxlab -- --no-client --port 8001, then DCL_PORT=8001 npm run dcl:proton
@@ -121,6 +122,8 @@ tools/
   make-fx.mjs           Builds assets/textures/fx (draws the gen set, imports the Kenney set); png.mjs is its PNG reader/writer
   make-hud.mjs          Draws assets/ui/*.png (HUD shapes, glyphs, markers) from SVG with headless Chrome
   preview-art.mjs       Writes a quick three.js art preview to tools/.cache/preview.html
+  make-pads.mjs         Builds assets/models/pads/<mesh>_<look>.glb: one model per tier (all its arcs) and the curved approach path + stair (layout.ts `mesh`, APPROACH_PATH) as one textured model each, embedding their Fantasy textures (git-ignored; npm run fantasy and every sync rebuild them)
+  hub.mjs               Moving decoration by hand in the Creator Hub: export writes it into main.composite, import reads the edits into handplaced.ts
   preview-wind.mjs      Writes tools/.cache/wind-preview.html: the updraft strokes (updraft.ts) in three.js from the side, 45° and above
   generate-placeholder-assets.mjs  Regenerates the placeholder floor/sky/marker
   launch-dcl-proton.sh  Opens the preview in a Windows DCL client under Proton (Linux)
@@ -142,6 +145,9 @@ docs/
 | A fight mechanic (attack, add, ability) today | `platforms/dcl/src/*.ts`, reading its rules and numbers from `shared/src/spire/` | Keep the logic that decides things in `shared/src/spire/` so the port can reuse it |
 | A mechanic ported to both builds | `shared/src/mechanics/*.ts`, called from `game.ts` | Use only `Platform` methods and plain TS |
 | Static level pieces | `shared/src/spire/layout.ts` (gameplay) or `decor.ts` (decoration) | Both builds build them from this data |
+| A pad drawn as one real mesh (not parts over its boxes) | Arcs in `layout.ts` with `mesh: '<name>'` (every tier has one: `terrace`, `gallery`, `ramparts`, `crown`; all the arcs with one name make ONE model), then `npm run pads` | `looks.ts` `padMeshes` lists the models, their nodes and surfaces; the model bakes its materials and textures in (UVs repeat each texture every `tile` m), and the game only overrides them to tint a charging tier. Colliders stay the arc's boxes |
+| The approach path's route or stair | `layout.ts` (`PATH_CONTROL` / `PATH_SWAY` for the curved path, `STEPS` / `STEP_TREAD` for the straight stair up to the gate), then `npm run pads` | One mesh (`looks.ts` `pathMesh`); its walking surface is one invisible box per path stretch and per step (tier -1). Steps stay under 0.25 m so they're walked, not jumped; the path's tightest bend must stay wider than half its width |
+| A decoration moved, removed or added by hand | Drag it in the Creator Hub: `npm run hub:export`, edit, `npm run hub:import` (see [Creator Hub editing](#creator-hub-editing)) | Lands in `shared/src/spire/handplaced.ts`; both builds apply it |
 | A model | A recipe in `tools/models.recipes.mjs`, then `npm run models` | Reference it by name with `Assets.model(name)` |
 | A sound | A recipe in `tools/audio.recipes.mjs` (or a synth voice in `tools/make-sfx.mjs`), then `npm run audio`; give it a volume and voices in `platforms/dcl/src/sfx.ts` | `Assets.sfx(name)`, `Assets.music(name)`. The music volume is `AUDIO` in `tuning.ts` |
 | A particle effect | A recipe in `shared/src/spire/fx.ts` (a new texture: `FX_TEXTURES` + `tools/make-fx.mjs`, then `npm run fx`), fired from `platforms/dcl/src/vfx.ts` | Try it in `platforms/dcl-fxlab` first |
@@ -389,9 +395,41 @@ The allow-listed wallet is a Decentraland social-login wallet, which the CLI's
 MetaMask signing page can't use, so in practice the team publishes from the
 Decentraland Creator Hub (open `platforms/dcl`, Publish, Publish to World). Run
 `npm run sync:dcl` first: the Creator Hub's build skips our sync step. Don't
-place anything in the Creator Hub's visual editor (the game is built in code),
-and don't commit the editor files it writes (`main.composite`, `main.crdt`,
-`.editor/`).
+place anything in the Creator Hub's visual editor except through the
+round trip below (the game is built in code), and don't commit the editor files
+it writes (`main.composite`, `main.crdt`, `.editor/`; the Hub's own copies of the
+SDK skills in `.claude/`, `.agents/` and `skills-lock.json` are git-ignored).
+
+### Creator Hub editing
+
+The decoration can be moved by hand in the Creator Hub, with the code staying the
+source of truth:
+
+1. Close the scene in the Creator Hub (back to the scene list): an open scene
+   autosaves over `main.composite`. `npm run hub:export` refuses while one is open.
+2. `npm run hub:export` writes every decoration of `DEFAULT_LOOK` (`--look classic`
+   for the web look), with the edits so far, into `main.composite` as
+   `hub/deco/<look>/<id>` models in one collapsed group per role, plus `hub/ref/…`
+   copies of everything else the code builds, as the game shows it: the look's
+   textured pad tops and sides, stepped undersides, roof tops and floor, the
+   shelter roofs, the cliff wall, the vents and the Sentinel. A backup of the old
+   file goes to `tools/.cache/hub-backups/`.
+3. Open the scene and move, rotate, scale, delete or duplicate (Ctrl+D) the
+   `hub/deco` models. You can also move or delete a vent (`hub/ref/vent.<i>`).
+   Moving any other `hub/ref` piece does nothing.
+4. `npm run hub:import` (the scene can stay open) writes the decoration edits into
+   `shared/src/spire/handplaced.ts`, which both builds apply through
+   `applyPlacements`, and rewrites the `VENTS` list in `layout.ts` if a vent
+   moved (same tier and height, new radius and angle). Run `npm test` after a
+   vent change: a vent must sit 1.5-2 m short of the next tier's inner edge and
+   clear of shelters, or its lift goes nowhere. Commit those files, not `main.composite`.
+
+The runtime deletes every `hub/…` entity at startup (`platforms/dcl/src/index.ts`),
+so a preview or a publish never shows the copies twice; you see the edits in
+**Play** only after `hub:import`. A decoration's id is `<role>.<model>.<n>`, so
+changing the generator in `decor.ts`/`lookdecor.ts` can re-target or drop old
+edits (an edit whose model no longer matches is ignored). Clouds aren't exported.
+Other gameplay pieces (pads, shelters, runes) still move only in code.
 
 After each deploy Decentraland converts the models and textures into asset
 bundles; until that finishes the client loads raw files, which is slower. Check
@@ -432,7 +470,7 @@ and builds both platforms on every push.
   model colours are only known once tried in the Decentraland client.
 - SDK7 is an ECS: entities are IDs, components are data, systems run every
   frame. The adapter hides this from shared code.
-- The SDK version is pinned in `platforms/dcl/package.json` (7.33.0). Upgrade
+- The SDK version is pinned in `platforms/dcl/package.json` (7.35.0). Upgrade
   with `npm --prefix platforms/dcl run upgrade-sdk`, then run `npm run build`.
 - `@shared` resolves through `paths` in `platforms/dcl/tsconfig.json`, and
   the SDK's esbuild honours it. Shared JSON is bundled, so `resolveJsonModule`

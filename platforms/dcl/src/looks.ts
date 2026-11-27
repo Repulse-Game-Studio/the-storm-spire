@@ -2,7 +2,7 @@
 // sides, edge bands, stepped undersides, roof tops), its decoration and clouds, sky and fog, and repaints the boxes
 // level.ts owns (pad bodies, roofs, trims, ground, cliff). applyLook() tears any old look down and builds the new
 // one (the game builds DEFAULT_LOOK at setup). Colliders never change: level.ts keeps them.
-import { engine, Entity, EnvironmentFog, Material, MeshRenderer, SkyboxTime, TextureWrapMode, Transform, TransitionMode } from '@dcl/sdk/ecs'
+import { engine, Entity, EnvironmentFog, GltfNodeModifiers, Material, MeshRenderer, SkyboxTime, TextureWrapMode, Transform, TransitionMode } from '@dcl/sdk/ecs'
 import { Color3, Color4, Quaternion } from '@dcl/sdk/math'
 import { Assets } from '@shared'
 import * as Layout from '@shared/spire/layout'
@@ -10,7 +10,9 @@ import { ARC_STEP, SLAB } from '@shared/spire/arena'
 import { buildDecor } from '@shared/spire/decor'
 import { buildLookDecor } from '@shared/spire/lookdecor'
 import { FANTASY_GLB } from '@shared/spire/fantasyglb'
-import { buildLookParts, DEFAULT_LOOK, LookKey, LookPart, LOOKS, RGB, skyAt, Surface, undersideDepth } from '@shared/spire/looks'
+import { HAND_PLACED } from '@shared/spire/handplaced'
+import { applyPlacements } from '@shared/spire/placements'
+import { buildLookParts, DEFAULT_LOOK, LookKey, LookPart, LOOKS, padMeshes, PadMeshNode, pathMesh, RGB, skyAt, Surface, undersideDepth } from '@shared/spire/looks'
 import type { TierCharge } from '@shared/spire/rules'
 import { model, paint, place, v3 } from './lib'
 import { ASSET_ROOT } from './paths'
@@ -33,6 +35,9 @@ export type ChargeColors = { crackleA: Color4; crackleB: Color4; chargedA: Color
 
 type Skin = { e: Entity; s: Surface }
 let skins: Skin[][] = [[], [], [], []]
+/** A meshed pad (looks.ts padMesh): one model whose nodes get their materials through GltfNodeModifiers. */
+type MeshSkin = { e: Entity; nodes: PadMeshNode[] }
+let meshSkins: MeshSkin[][] = [[], [], [], []]
 let built: Entity[] = []
 let ring: Entity | null = null
 let ringAngle = 0
@@ -47,8 +52,10 @@ const planeUvs = ([u, v]: [number, number]) => [0, 0, u, 0, u, v, 0, v, 0, 0, u,
 
 type Pbr = Parameters<typeof Material.setPbrMaterial>[1]
 
+type Tint = { color: Color4; k: number; glow: number }
+
 /** A surface's material, optionally tinted toward `tint` (by `k`) and glowing `glow` (the tier charge). */
-function surface(e: Entity, s: Surface, tint?: { color: Color4; k: number; glow: number }) {
+function pbrOf(s: Surface, tint?: Tint): Pbr {
   const base = s.color
   const k = tint?.k ?? 0
   const col = tint ? [0, 1, 2].map((i) => base[i] * (1 - k) + [tint.color.r, tint.color.g, tint.color.b][i] * k) : base
@@ -60,7 +67,20 @@ function surface(e: Entity, s: Surface, tint?: { color: Color4; k: number; glow:
     mat.emissiveColor = Color3.create(g.r, g.g, g.b)
     mat.emissiveIntensity = glow
   }
-  Material.setPbrMaterial(e, mat)
+  return mat
+}
+function surface(e: Entity, s: Surface, tint?: Tint) {
+  Material.setPbrMaterial(e, pbrOf(s, tint))
+}
+/**
+ * A meshed pad's look: its own baked materials (no override) while its tier is safe; its tintable nodes (top, side)
+ * tinted toward `tint` while it charges (the same textures; the model's UVs already repeat them at the right size).
+ */
+function meshSurface(m: MeshSkin, tint?: Tint) {
+  if (!tint) return GltfNodeModifiers.deleteFrom(m.e)
+  GltfNodeModifiers.createOrReplace(m.e, {
+    modifiers: m.nodes.filter((n) => n.tint).map((n) => ({ path: n.path, material: { material: { $case: 'pbr' as const, pbr: pbrOf(n.s, tint) } } }))
+  })
 }
 
 function partEntity(p: LookPart): Entity {
@@ -86,11 +106,10 @@ export function tintTier(tier: number, c: TierCharge, flick: boolean, cols: Char
     else if (c === 'crackle') paint(e, flick ? cols.crackleA : cols.crackleB, true, flick ? 0.9 : 0.4)
     else paint(e, flick ? cols.chargedA : cols.chargedB, true, flick ? 2.2 : 1.3)
   }
-  for (const sk of skins[tier]) {
-    if (c === 'safe') surface(sk.e, sk.s)
-    else if (c === 'crackle') surface(sk.e, sk.s, { color: flick ? cols.crackleA : cols.crackleB, k: 0.55, glow: flick ? 0.9 : 0.4 })
-    else surface(sk.e, sk.s, { color: flick ? cols.chargedA : cols.chargedB, k: 0.7, glow: flick ? 2.2 : 1.3 })
-  }
+  const tint: Tint | undefined =
+    c === 'safe' ? undefined : c === 'crackle' ? { color: flick ? cols.crackleA : cols.crackleB, k: 0.55, glow: flick ? 0.9 : 0.4 } : { color: flick ? cols.chargedA : cols.chargedB, k: 0.7, glow: flick ? 2.2 : 1.3 }
+  for (const sk of skins[tier]) surface(sk.e, sk.s, tint)
+  for (const m of meshSkins[tier]) meshSurface(m, tint)
 }
 
 /** Switch the level to look `key`: tear down the old look's parts and decoration, build the new one. */
@@ -100,6 +119,7 @@ export function applyLook(key: LookKey) {
   for (const e of built) engine.removeEntity(e)
   built = []
   skins = [[], [], [], []]
+  meshSkins = [[], [], [], []]
 
   // Sky and fog (for the tier the fight is on now: setSkyTier moves it as the fight climbs).
   showSky(skyTier, true)
@@ -122,9 +142,24 @@ export function applyLook(key: LookKey) {
     if ((p.role === 'top' || p.role === 'side') && p.tier >= 0) skins[p.tier].push({ e, s: p.s })
   }
 
+  // The platforms: one entity each (a ring, or one arc of a tier, turned into place: tools/make-pads.mjs builds each
+  // shape once), origin on CENTER at its top.
+  for (const spec of padMeshes(Layout, look)) {
+    const m: MeshSkin = { e: model(spec.model, v3(Layout.CENTER.x, spec.y, Layout.CENTER.z), v3(1, 1, 1), { rotation: rot(spec.yaw) }), nodes: spec.nodes }
+    built.push(m.e)
+    meshSurface(m)
+    if (spec.tier >= 0) meshSkins[spec.tier].push(m)
+  }
+
+  // The approach path and its stair: one generated model, its vertices in world space.
+  const path = pathMesh(Layout, look)
+  if (path) built.push(model(path.model, v3(0, 0, 0), v3(1, 1, 1)))
+
   // Decoration and the turning cloud ring.
-  const { decor, clouds } = key === 'classic' ? buildDecor(Layout) : buildLookDecor(Layout, key, FANTASY_GLB, undersideDepth(look, SLAB), look)
-  for (const d of decor) built.push(model(d.m, v3(d.x, d.y, d.z), v3(d.sx, d.sy, d.sz), { rotation: rot(d.yaw, false, d.flip) }))
+  const generated = key === 'classic' ? buildDecor(Layout) : buildLookDecor(Layout, key, FANTASY_GLB, undersideDepth(look, SLAB), look)
+  const { clouds } = generated
+  const decor = applyPlacements(generated.decor, HAND_PLACED[key]) // the Creator Hub edits (npm run hub:import)
+  for (const d of decor) built.push(model(d.m, v3(d.x, d.y, d.z), v3(d.sx, d.sy, d.sz), { rotation: d.q ? Quaternion.create(d.q.x, d.q.y, d.q.z, d.q.w) : rot(d.yaw, false, d.flip) }))
   ring = engine.addEntity()
   built.push(ring)
   place(ring, v3(Layout.CENTER.x, 0, Layout.CENTER.z), v3(1, 1, 1))

@@ -187,10 +187,28 @@ export function buildLookDecor(L: typeof Layout, key: FantasyLook, sizes: Sizes,
   // ---------------- The base camp ----------------
   role = 'camp'
   const cx = SPAWN.x, cz = SPAWN.z
-  fit('fairy_fountain', cx - 9.5, 0, cz, { h: 1.6 })
+  const ring = L.CAMPFIRE
+  fit('fairy_fountain', ring.fountain.x, 0, ring.fountain.z, { h: 1.6 })
   fit('large_log', cx + 9, 0, cz - 2, { w: 4 }, 80)
   fit('tall_turquoise_acacia_tree', cx + 11, 0, cz + 3, { h: 7 })
-  for (let i = 0; i < 6; i++) at(pick(['mysterious_mushroom', 'wild_long_mushrooms', 'cyan_leaf_shrub']), cx - 8 + jitter(-2, 2), 0, cz + jitter(-3, 3), jitter(1.4, 2), jitter(0, 360))
+  // The mushroom patch west of the plaza, pushed out to the Hearth Ring's back edge (two of six kept out). The same
+  // random draws as before, so everything after this keeps its place (and its hand edits).
+  for (let i = 0; i < 6; i++) {
+    const m = pick(['mysterious_mushroom', 'wild_long_mushrooms', 'cyan_leaf_shrub'])
+    const u = jitter(-2, 2), v = jitter(-3, 3), k = jitter(1.4, 2), yaw = jitter(0, 360)
+    if (i % 3 === 2) continue
+    // Spread round the back of the ring (west), clear of the barrel (~143 deg) and the open east mouth.
+    const deg = [165, 120, 0, 200, 245][i] + u * 4, r = ring.r + 1.5 + Math.abs(v) * 0.15
+    at(m, ring.fire.x + r * Math.cos(rad(deg)), 0, ring.fire.z + r * Math.sin(rad(deg)), k, yaw)
+  }
+  // The Hearth Ring itself (layout.ts CAMPFIRE): the fire ring, three logs and four stumps at seat height round it,
+  // a woodpile, a barrel and the two torches at the path mouth. No random draws here (see above).
+  fit('fire_ring', ring.fire.x, 0, ring.fire.z, { w: 2.07 })
+  for (const l of ring.logs) fit('medium_log', l.x, 0, l.z, { w: 3.05, h: ring.seatH.log }, l.yaw)
+  for (const s of ring.stumps) fit('tree_stump', s.x, 0, s.z, { h: ring.seatH.stump }, s.yaw)
+  fit('woodpile', ring.woodpile.x, 0, ring.woodpile.z, { w: 3 }, ring.woodpile.yaw)
+  fit('fairy_dust_barrel', ring.barrel.x, 0, ring.barrel.z, { h: 1.05 }, 30)
+  for (const t of ring.torches) fit('magic_gemstone_torch', t.x, 0, t.z, { h: 1.6 }, t.x < cx ? 0 : 180)
   // ---------------- The path from the camp to the trail (CAMP_ROUTE, an S-bend) ----------------
   // Spots beside the path, `off` m from its centre line, on the left (-1) or right (+1). They must stay off the path's
   // other legs (the S-bend doubles back), the plaza, the practice crystals and the scene edge.

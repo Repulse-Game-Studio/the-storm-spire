@@ -86,6 +86,7 @@
   "debug": {
     "orientationMarkers": false,
     "hud": false,
-    "mobile": false
+    "mobile": false,
+    "ventsOn": false
   }
 }

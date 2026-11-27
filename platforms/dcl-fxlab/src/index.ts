@@ -11,6 +11,9 @@ import { box, cylinder, paint, place, rgb, sphere, v3, V3 } from '../../dcl/src/
 import { HUE } from '../../dcl/src/palette'
 import { decal, emitter, fire, FX_HUE, playDecal, setHue, setPlaying } from '../../dcl/src/particles'
 
+/** true: only the campfire station, in the lobby's afternoon light (no other emitters eating the particle budget). */
+const HEARTH_ONLY = false
+
 const COLUMNS: { set: FxSet; x: number; title: string }[] = [
   { set: 'gen', x: 20, title: 'make-fx (generated)' },
   { set: 'kenney', x: 44, title: 'Kenney CC0' }
@@ -48,7 +51,7 @@ engine.addSystem((dt) => {
 
 // ---- The room --------------------------------------------------------------------------------------------------
 function room() {
-  SkyboxTime.createOrReplace(engine.RootEntity, { fixedTime: 79200 }) // the game's night
+  SkyboxTime.createOrReplace(engine.RootEntity, { fixedTime: HEARTH_ONLY ? 57600 : 79200 }) // the lobby's afternoon / the game's night
   const floor = box(v3(32, -0.05, 48), v3(64, 0.1, 96), rgb(0.09, 0.1, 0.14))
   MeshCollider.setBox(floor)
   box(v3(AISLE, 0.01, 48), v3(1.2, 0.02, 96), rgb(0.2, 0.24, 0.32)) // the aisle you walk up
@@ -219,9 +222,23 @@ function death(i: number) {
   }
 }
 
+// ---- 8. The Hearth Ring campfire (base camp, lobby only): embers and smoke over a fire-pit stand-in -------------
+// The game's flames are a model (campfire_flame), not particles: see fx.ts.
+function hearth(i: number) {
+  const z = station(i, 'HEARTH CAMPFIRE', 'embers + smoke (the flames are a model in the game)')
+  for (const c of COLUMNS) {
+    cylinder(at(c.x, 0.15, z), v3(1.8, 0.3, 1.8), rgb(0.35, 0.33, 0.3))
+    emitter('hearthEmbers', c.set, at(c.x, 0.5, z))
+    emitter('hearthSmoke', c.set, at(c.x, 1.2, z))
+    const flare = emitter('hearthFlare', c.set, at(c.x, 0.6, z))
+    every(3, [[0, () => fire(flare)]])
+  }
+}
+
 export function main() {
   room()
-  ;[lightning, charge, aura, clap, orb, overload, death].forEach((f, i) => f(i))
+  if (HEARTH_ONLY) hearth(0)
+  else [lightning, charge, aura, clap, orb, overload, death, hearth].forEach((f, i) => f(i))
   const peak = (Object.keys(FX) as FxName[]).reduce((s, n) => s + peakParticles(FX[n]), 0) * COLUMNS.length
   console.log(`[fxlab] ${COLUMNS.length} sets x ${Object.keys(FX).length} emitters; peak particles if everything fired at once: ${peak}`)
 }

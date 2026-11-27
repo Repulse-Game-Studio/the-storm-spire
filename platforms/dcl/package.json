@@ -15,8 +15,8 @@
     "upgrade-sdk": "npm install --save-dev @dcl/sdk@latest @dcl/js-runtime@latest"
   },
   "devDependencies": {
-    "@dcl/js-runtime": "7.33.0",
-    "@dcl/sdk": "7.33.0"
+    "@dcl/js-runtime": "7.35.0",
+    "@dcl/sdk": "7.35.0"
   },
   "engines": {
     "node": ">=20"
