@@ -2,4 +2,414 @@
 // Don't edit by hand; see shared/src/spire/placements.ts.
 import type { Placements } from './placements'
 
-export const HAND_PLACED: Placements = {}
+export const HAND_PLACED: Placements = {
+  "garden": {
+    "moved": {
+      "gate.stone_archway.0": {
+        "m": "fantasy/stone_archway",
+        "p": [
+          48,
+          4,
+          32.6362
+        ],
+        "q": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "s": [
+          1.4,
+          1.4,
+          1.4
+        ]
+      },
+      "gate.swamp_vine_tree_lamp.0": {
+        "m": "fantasy/swamp_vine_tree_lamp",
+        "p": [
+          45.4439,
+          4,
+          32.0886
+        ],
+        "q": [
+          0,
+          -0.6728,
+          0,
+          0.7398
+        ],
+        "s": [
+          0.8059,
+          0.8059,
+          0.8059
+        ]
+      },
+      "gate.swamp_vine_tree_lamp.1": {
+        "m": "fantasy/swamp_vine_tree_lamp",
+        "p": [
+          50.9979,
+          4,
+          32.3358
+        ],
+        "q": [
+          0,
+          -0.9848,
+          0,
+          0.1735
+        ],
+        "s": [
+          0.8059,
+          0.8059,
+          0.8059
+        ]
+      },
+      "ruin.grass_mound_small.1": {
+        "m": "fantasy/grass_mound_small",
+        "p": [
+          46.15,
+          4,
+          62.8
+        ],
+        "q": [
+          0,
+          -0.9753,
+          0,
+          -0.221
+        ],
+        "s": [
+          0.9379,
+          0.9728,
+          0.9553
+        ]
+      },
+      "ruin.cyan_leaf_shrub.0": {
+        "m": "fantasy/cyan_leaf_shrub",
+        "p": [
+          46.65,
+          4,
+          63
+        ],
+        "q": [
+          0,
+          -0.9427,
+          0,
+          0.3336
+        ],
+        "s": [
+          1.4242,
+          1.4242,
+          1.4242
+        ]
+      },
+      "ruin.purple_heart_plant.1": {
+        "m": "fantasy/purple_heart_plant",
+        "p": [
+          45.25,
+          4,
+          62.3
+        ],
+        "q": [
+          0,
+          -0.0488,
+          0,
+          -0.9988
+        ],
+        "s": [
+          1.5069,
+          1.5069,
+          1.5069
+        ]
+      },
+      "camp.large_log.0": {
+        "m": "fantasy/large_log",
+        "p": [
+          56.8642,
+          0,
+          -7.6917
+        ],
+        "q": [
+          0,
+          -0.6428,
+          0,
+          0.766
+        ],
+        "s": [
+          0.8,
+          0.8,
+          0.8
+        ]
+      },
+      "camp.medium_log.0": {
+        "m": "fantasy/medium_log",
+        "p": [
+          38,
+          0,
+          -2.25
+        ],
+        "q": [
+          0,
+          -0.9914,
+          0,
+          0.1305
+        ],
+        "s": [
+          1.0003,
+          1.0081,
+          1.0042
+        ]
+      },
+      "camp.medium_log.1": {
+        "m": "fantasy/medium_log",
+        "p": [
+          35,
+          0,
+          -4.5
+        ],
+        "q": [
+          0,
+          -0.7071,
+          0,
+          -0.7071
+        ],
+        "s": [
+          0.8,
+          1,
+          1
+        ]
+      },
+      "camp.medium_log.2": {
+        "m": "fantasy/medium_log",
+        "p": [
+          38.25,
+          0,
+          -6.25
+        ],
+        "q": [
+          0,
+          -0.2588,
+          0,
+          0.9659
+        ],
+        "s": [
+          1.0003,
+          1.0081,
+          1.0042
+        ]
+      },
+      "camp.tree_stump.1": {
+        "m": "fantasy/tree_stump",
+        "p": [
+          35.25,
+          0,
+          -2.25
+        ],
+        "q": [
+          0,
+          -0.9239,
+          0,
+          0.3827
+        ],
+        "s": [
+          1.0373,
+          1.0373,
+          1.0373
+        ]
+      },
+      "camp.tree_stump.2": {
+        "m": "fantasy/tree_stump",
+        "p": [
+          35.5,
+          0,
+          -7
+        ],
+        "q": [
+          0,
+          -0.9239,
+          0,
+          -0.3827
+        ],
+        "s": [
+          1.0373,
+          1.0373,
+          1.0373
+        ]
+      },
+      "camp.magic_gemstone_torch.0": {
+        "m": "fantasy/magic_gemstone_torch",
+        "p": [
+          45.4026,
+          1.95,
+          -0.15
+        ],
+        "q": [
+          0,
+          1,
+          0,
+          0
+        ],
+        "s": [
+          1.3582,
+          1.3582,
+          1.3582
+        ]
+      },
+      "camp.magic_gemstone_torch.1": {
+        "m": "fantasy/magic_gemstone_torch",
+        "p": [
+          53.15,
+          1.95,
+          0
+        ],
+        "q": [
+          0,
+          -1,
+          0,
+          0
+        ],
+        "s": [
+          1.3582,
+          1.3582,
+          1.3582
+        ]
+      },
+      "camp.dracaena.0": {
+        "m": "fantasy/dracaena",
+        "p": [
+          45.25,
+          0,
+          -0.75
+        ],
+        "q": [
+          0,
+          -0.8313,
+          0,
+          0.5558
+        ],
+        "s": [
+          1.3713,
+          1.3713,
+          1.3713
+        ]
+      },
+      "camp.cyan_leaf_shrub.1": {
+        "m": "fantasy/cyan_leaf_shrub",
+        "p": [
+          52.597,
+          0,
+          -0.3245
+        ],
+        "q": [
+          0,
+          -0.7901,
+          0,
+          0.613
+        ],
+        "s": [
+          1.5931,
+          1.5931,
+          1.5931
+        ]
+      },
+      "camp.banner_pillar.0": {
+        "m": "fantasy/banner_pillar",
+        "p": [
+          45.8526,
+          0,
+          0.5
+        ],
+        "q": [
+          0,
+          -0.7071,
+          0,
+          0.7071
+        ],
+        "s": [
+          1,
+          1,
+          1
+        ]
+      },
+      "camp.banner_pillar.1": {
+        "m": "fantasy/banner_pillar",
+        "p": [
+          52.75,
+          0,
+          0.65
+        ],
+        "q": [
+          0,
+          0.7071,
+          0,
+          0.7071
+        ],
+        "s": [
+          1,
+          1,
+          1
+        ]
+      },
+      "camp.purple_heart_plant.3": {
+        "m": "fantasy/purple_heart_plant",
+        "p": [
+          39.75,
+          0,
+          -1.5
+        ],
+        "q": [
+          0,
+          -0.8646,
+          0,
+          -0.5025
+        ],
+        "s": [
+          1.184,
+          1.184,
+          1.184
+        ]
+      },
+      "camp.tri_spike_grass.26": {
+        "m": "fantasy/tri_spike_grass",
+        "p": [
+          40,
+          0,
+          -2
+        ],
+        "q": [
+          0,
+          -0.7324,
+          0,
+          0.6809
+        ],
+        "s": [
+          1.0637,
+          1.0637,
+          1.0637
+        ]
+      },
+      "camp.tri_spike_grass.27": {
+        "m": "fantasy/tri_spike_grass",
+        "p": [
+          39.25,
+          0,
+          -1.25
+        ],
+        "q": [
+          0,
+          -0.994,
+          0,
+          0.1089
+        ],
+        "s": [
+          1.3601,
+          1.3601,
+          1.3601
+        ]
+      }
+    },
+    "removed": [
+      "ruin.large_log.0",
+      "ruin.large_log.1",
+      "camp.tree_stump.0",
+      "camp.tree_stump.3"
+    ]
+  }
+}
