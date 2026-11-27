@@ -100,6 +100,22 @@ export const BRUSH = {
 export const INKTILE = { sq: 96, inset: 6, shadow: 8, tex: 128 }
 /** The clock: an inked box like the ability slots, `w` x `h`, same two layers (`inkclock`, `inkclock_rim`). */
 export const INKCLOCK = { w: 176, h: 86, inset: 6, shadow: 8, tex: [256, 128] as [number, number] }
+/**
+ * The lobby's fight timer (on the kit card's bottom right corner): the painted badge (`src`: an inked clock face with a
+ * lightning-bolt hand over the end of an empty slanted violet plate, 3:1) drawn `badge` px, with YOU HAVE in the `label`
+ * box (between the yellow dashes) and the fight length in the `time` box (badge px), the whole thing turned `tilt`
+ * degrees. The client can't turn text, so make-hud bakes the words in: the texture is the `w` x `h` box around it.
+ */
+export const LOBBYCLOCK = {
+  w: 380,
+  h: 164,
+  tilt: -6,
+  badge: { w: 360, h: 120 },
+  tex: [1024, 512] as [number, number],
+  src: 'ui-src/lobby_clock.png',
+  label: { x: 161, y: 22, w: 114, h: 22, size: 16 },
+  time: { x: 129, y: 40, w: 164, h: 52, size: 48 }
+}
 /** The phase under the clock: a brush stroke (white, tinted; its ink shadow stays dark) `w` x `h` in a `tex` box. */
 export const STROKE = { w: 200, h: 36, pad: 10, shadow: 5, tex: [256, 64] as [number, number] }
 /**

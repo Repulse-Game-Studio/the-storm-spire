@@ -1,5 +1,4 @@
-// The lobby title (left: the caption on a white brush stroke, the inked logo struck by the bolt, the call to action
-// on a yellow stroke) and the end screen (win or death): a violet slab with the rim and the hard shadow, heavy italic, yellow accents.
+// The lobby title (left: the inked logo struck by the bolt, alone; the rest of the lobby is on the kit card) and the end screen (win or death): a violet slab with the rim and the hard shadow, heavy italic, yellow accents.
 import ReactEcs, { UiEntity } from '@dcl/sdk/react-ecs'
 import { END, LOBBY } from '@shared/spire/onboarding'
 import { hitsShare, RANKS, rankIndex, SCORE, ScoreRow } from '@shared/spire/score'
@@ -14,33 +13,13 @@ import { C, clamp01, fmt, hex, withA } from './theme'
 export function Lobby() {
   if (run.flow !== 'lobby' || screen.titleT <= 0) return null
   const a = clamp01(screen.titleT / 0.6)
-  const kickW = Math.ceil(textW(LOBBY.kicker, 20, 'archivo') + 90)
-  const goalW = Math.ceil(textW(LOBBY.goal, 32, 'anton') + 120)
-  const time = fmt(T.FIGHT_SECONDS)
-  const rule = [
-    { v: LOBBY.rule, color: C.white },
-    { v: time, color: C.yel }
-  ]
-  // Everything lines up with the logo's letters (LOGO.inkLeft), not the edge of its image.
-  const x = LOGO.inkLeft
   return (
-    <UiEntity uiTransform={{ positionType: 'absolute', position: { top: 270, left: 100 }, width: LOGO.w, height: LOGO.h + 130, opacity: a }}>
+    <UiEntity uiTransform={{ positionType: 'absolute', position: { top: 270, left: 100 }, width: LOGO.w, height: LOGO.h, opacity: a }}>
       {ui('logo') ? (
         <Img name="logo" w={LOGO.w} h={LOGO.h} abs={{ top: 0, left: 0 }} />
       ) : (
-        <Txt v={LOBBY.title.join(' ')} size={110} w={LOGO.w} h={LOGO.h} face="anton" align="middle-left" shadow={8} abs={{ top: 0, left: x }} />
+        <Txt v={LOBBY.title.join(' ')} size={110} w={LOGO.w} h={LOGO.h} face="anton" align="middle-left" shadow={8} abs={{ top: 0, left: LOGO.inkLeft }} />
       )}
-      <StrokeBox w={kickW} h={42} tint={C.white} abs={{ top: 8, left: x }}>
-        <Txt v={LOBBY.kicker} size={20} w={kickW - 60} h={42} face="archivo" color={C.ink} />
-      </StrokeBox>
-      <StrokeBox w={goalW} h={62} tint={C.yel} abs={{ top: LOGO.h + 12, left: x }}>
-        <Txt v={LOBBY.goal} size={32} w={goalW - 80} h={62} face="anton" color={C.ink} />
-      </StrokeBox>
-      <UiEntity uiTransform={{ positionType: 'absolute', position: { top: LOGO.h + 88, left: x + 6 }, height: 34, flexDirection: 'row', alignItems: 'center' }}>
-        {rule.map((r) => (
-          <Txt key={r.v} v={r.v} size={26} w={Math.ceil(textW(r.v, 26, 'archivo') + 12)} h={34} face="archivo" color={r.color} outline={2} shadow={3} />
-        ))}
-      </UiEntity>
     </UiEntity>
   )
 }
@@ -65,7 +44,7 @@ function Btn(props: { key?: string; v: string; k: string; yellow?: boolean; x: n
   const w = btnW(props.v, props.k)
   return (
     <UiEntity uiTransform={{ positionType: 'absolute', position: { top: 960, left: props.x }, width: w, height: 60 }} onMouseDown={props.onClick}>
-      <StrokeBox w={w} h={60} tint={props.yellow ? C.yel : LILAC} abs={{ top: 0, left: 0 }}>
+      <StrokeBox w={w} h={60} tint={props.yellow ? C.yel : LILAC} drop={0.02} abs={{ top: 0, left: 0 }}>
         <Txt v={label} size={28} w={w - 60} h={60} face="archivo" color={C.ink} />
       </StrokeBox>
     </UiEntity>
