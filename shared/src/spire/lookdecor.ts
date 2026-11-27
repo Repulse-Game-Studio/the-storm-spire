@@ -404,7 +404,7 @@ export function buildLookDecor(L: typeof Layout, key: FantasyLook, sizes: Sizes,
 
   // ---------------- The swamp pass (looks.ts `water`) ----------------
   // What the forest and the camp put down before the swamp existed, made to fit it: in the water, the acacias become
-  // weeping willows (by the causeway) and dead trees (further out), the shrubs and mushrooms become cattails, the lily
+  // dead trees, the shrubs and mushrooms become cattails, the lily
   // pads Genesis City's (lighter); on the camp's land, the acacias become Genesis City trees with real leaf textures.
   // Each keeps its spot, turn and height. Then grass tufts across the camp's land. Own random; the tiers keep theirs.
   if (look.water) {
@@ -426,9 +426,9 @@ export function buildLookDecor(L: typeof Layout, key: FantasyLook, sizes: Sizes,
         const h = heightOf(d)
         if (!inWater(d)) {
           const roll = r4()
-          if (roll < 0.45) swap(d, 'green_birch_tree', h * 1.15)
-          else if (roll < 0.8) swap(d, 'round_green_tree', Math.min(h * 0.8, 5.5))
-          else swap(d, 'stylized_autumn_tree', h * 1.1)
+          // (No autumn trees: their own textures cost more than they add.)
+          if (roll < 0.5) swap(d, 'green_birch_tree', h * 1.15)
+          else swap(d, 'round_green_tree', Math.min(h * 0.8, 5.5))
         } else {
           r4() // (was the willow-or-dead roll: kept so the draws after stay the same)
           swap(d, r4() < 0.6 ? 'scary_dead_tree' : 'ominous_dead_tree', Math.min(h * 0.85, 6.5))

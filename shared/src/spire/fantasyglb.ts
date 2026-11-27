@@ -352,24 +352,6 @@ export const FANTASY_GLB: Record<string, { size: [number, number, number]; tris:
     "tris": 466,
     "src": "docs/concepts/props/banner-pillar/banner_pillar.glb"
   },
-  "blue_weeping_willow_tree": {
-    "size": [
-      7.241,
-      7.198,
-      7.23
-    ],
-    "tris": 1355,
-    "src": "Tree_Leafs_02/Tree_Leafs_02.glb"
-  },
-  "violet_weeping_willow_tree": {
-    "size": [
-      6.999,
-      6.888,
-      6.72
-    ],
-    "tris": 1555,
-    "src": "Tree_Leafs_03/Tree_Leafs_03.glb"
-  },
   "scary_dead_tree": {
     "size": [
       4.543,
@@ -405,15 +387,6 @@ export const FANTASY_GLB: Record<string, { size: [number, number, number]; tris:
     ],
     "tris": 592,
     "src": "round_green_tree/round_green_tree.glb"
-  },
-  "stylized_autumn_tree": {
-    "size": [
-      10.239,
-      16.068,
-      10.231
-    ],
-    "tris": 728,
-    "src": "stylized_autumn_tree/stylized_autumn_tree.glb"
   },
   "shore_grass": {
     "size": [
