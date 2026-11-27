@@ -397,7 +397,7 @@ function buildFlagstones() {
       if (rnd() > 0.93) continue
       const ox = o + jit(-0.18, 0.18), cx = sp.x + ox * c + jit(-0.1, 0.1), cz = sp.z + ox * sn + jit(-0.1, 0.1)
       if (plazaDist(cx, cz) < 0.2) continue // the plaza's own stones are there
-      if (cz > L.PATH_HEAD_Z - 0.45) continue // the brick causeway starts here (make-pads.mjs)
+      if (cz > L.PATH_HEAD_Z + 0.05) continue // the brick causeway starts here (make-pads.mjs); its edge overlaps them
       const r = jit(0.46, 0.55), turn = jit(0, Math.PI), top = TOP + jit(-0.01, 0.01)
       const ring = Array.from({ length: 6 }, (_, q) => {
         const a = turn + (q / 6) * Math.PI * 2 + jit(-0.32, 0.32), rr = r * jit(0.75, 1.1)
@@ -408,6 +408,24 @@ function buildFlagstones() {
       for (let q = 1; q < 5; q++) tri(m, T[0], T[q], T[q + 1], uv)
       const side = cell(pick([0x5f5f5f, 0x656565], rnd()))
       for (let q = 0; q < 6; q++) quad(m, B[q], B[(q + 1) % 6], T[(q + 1) % 6], T[q], side, mid)
+      count++
+    }
+  }
+  // One row right along the causeway's head, tucked under its edge (the brick sits higher), so no earth shows between.
+  {
+    const z = L.PATH_HEAD_Z - 0.3, half = L.CAMP_PATH_W / 2 + 0.3
+    const mid = L.SHORE_S > 0 ? L.routeSpots(0.25, 0, 0).find((p) => p.z >= z) ?? { x: L.SPAWN.x } : { x: L.SPAWN.x }
+    for (let x = mid.x - half + 0.45; x <= mid.x + half - 0.4; x += jit(0.95, 1.1)) {
+      const cx = x + jit(-0.06, 0.06), cz = z + jit(-0.06, 0.06), r = jit(0.44, 0.52), turn = jit(0, Math.PI), top = TOP + jit(-0.01, 0.005)
+      const ring = Array.from({ length: 6 }, (_, q) => {
+        const a = turn + (q / 6) * Math.PI * 2 + jit(-0.3, 0.3), rr = r * jit(0.8, 1.1)
+        return [cx + rr * Math.cos(a), cz + rr * Math.sin(a)]
+      })
+      const uv = cell(pick([0x8b8b95, 0x848488, 0x91929d, 0x6e6f7a], rnd()))
+      const T = ring.map(([px, pz]) => [px, top, pz]), B = ring.map(([px, pz]) => [px, BOT, pz]), c = [cx, (top + BOT) / 2, cz]
+      for (let q = 1; q < 5; q++) tri(m, T[0], T[q], T[q + 1], uv)
+      const side = cell(pick([0x5f5f5f, 0x656565], rnd()))
+      for (let q = 0; q < 6; q++) quad(m, B[q], B[(q + 1) % 6], T[(q + 1) % 6], T[q], side, c)
       count++
     }
   }
