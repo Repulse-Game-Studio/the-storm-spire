@@ -352,6 +352,96 @@ export const FANTASY_GLB: Record<string, { size: [number, number, number]; tris:
     "tris": 466,
     "src": "docs/concepts/props/banner-pillar/banner_pillar.glb"
   },
+  "blue_weeping_willow_tree": {
+    "size": [
+      7.241,
+      7.198,
+      7.23
+    ],
+    "tris": 1355,
+    "src": "Tree_Leafs_02/Tree_Leafs_02.glb"
+  },
+  "violet_weeping_willow_tree": {
+    "size": [
+      6.999,
+      6.888,
+      6.72
+    ],
+    "tris": 1555,
+    "src": "Tree_Leafs_03/Tree_Leafs_03.glb"
+  },
+  "scary_dead_tree": {
+    "size": [
+      4.543,
+      5.728,
+      4.366
+    ],
+    "tris": 611,
+    "src": "Tree_Dead_02/Tree_Dead_02.glb"
+  },
+  "ominous_dead_tree": {
+    "size": [
+      5.186,
+      6.401,
+      6.029
+    ],
+    "tris": 1120,
+    "src": "Tree_Dead_01/Tree_Dead_01.glb"
+  },
+  "green_birch_tree": {
+    "size": [
+      5.99,
+      13.388,
+      6.086
+    ],
+    "tris": 728,
+    "src": "green_birch_tree/green_birch_tree.glb"
+  },
+  "round_green_tree": {
+    "size": [
+      3.345,
+      3.781,
+      3.26
+    ],
+    "tris": 592,
+    "src": "round_green_tree/round_green_tree.glb"
+  },
+  "stylized_autumn_tree": {
+    "size": [
+      10.239,
+      16.068,
+      10.231
+    ],
+    "tris": 728,
+    "src": "stylized_autumn_tree/stylized_autumn_tree.glb"
+  },
+  "shore_grass": {
+    "size": [
+      1.984,
+      2.453,
+      2.089
+    ],
+    "tris": 219,
+    "src": "shore_grass/shore_grass.glb"
+  },
+  "lily_pads": {
+    "size": [
+      0.515,
+      0.09,
+      0.582
+    ],
+    "tris": 20,
+    "src": "lily_pads/lily_pads.glb"
+  },
+  "spiky_grass_plant": {
+    "size": [
+      1.129,
+      0.426,
+      0.967
+    ],
+    "tris": 42,
+    "src": "spiky_grass_plant/spiky_grass_plant.glb"
+  },
   "swamp_lily_pad": {
     "size": [
       0.419,

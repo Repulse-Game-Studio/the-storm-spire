@@ -396,6 +396,49 @@ export function buildLookDecor(L: typeof Layout, key: FantasyLook, sizes: Sizes,
     }
   }
 
+  // ---------------- The swamp pass (looks.ts `water`) ----------------
+  // What the forest and the camp put down before the swamp existed, made to fit it: in the water, the acacias become
+  // weeping willows (by the causeway) and dead trees (further out), the shrubs and mushrooms become cattails, the lily
+  // pads Genesis City's (lighter); on the camp's land, the acacias become Genesis City trees with real leaf textures.
+  // Each keeps its spot, turn and height. Then grass tufts across the camp's land. Own random; the tiers keep theirs.
+  if (look.water) {
+    let s4 = 31337
+    const r4 = () => ((s4 = (Math.imul(s4, 1103515245) + 12345) & 0x7fffffff) / 0x7fffffff)
+    const inWater = (d: Deco) => d.z > L.shoreZ(d.x) + 0.3 && toRoute(d.x, d.z) > L.CAMP_PATH_W / 2 + 0.4
+    const heightOf = (d: Deco) => size(d.m.slice('fantasy/'.length))[1] * d.sy
+    const swap = (d: Deco, m: string, h: number) => {
+      const k = h / size(m)[1]
+      d.m = `fantasy/${m}`
+      d.sx = d.sy = d.sz = k
+    }
+    const shrubs = new Set(['cyan_leaf_shrub', 'dracaena', 'purple_heart_plant', 'wild_long_mushrooms', 'mysterious_mushroom', 'witches_mushroom', 'purple_oyster_plant', 'red_leaf_shrub'])
+    for (const d of out) {
+      if (d.role !== 'camp') continue
+      const m = d.m.slice('fantasy/'.length)
+      if (m === 'tall_pink_acacia_tree' || m === 'tall_turquoise_acacia_tree') {
+        const h = heightOf(d)
+        if (!inWater(d)) {
+          const roll = r4()
+          if (roll < 0.45) swap(d, 'green_birch_tree', h * 1.15)
+          else if (roll < 0.8) swap(d, 'round_green_tree', Math.min(h * 0.8, 5.5))
+          else swap(d, 'stylized_autumn_tree', h * 1.1)
+        } else if (toRoute(d.x, d.z) < 8) swap(d, r4() < 0.5 ? 'blue_weeping_willow_tree' : 'violet_weeping_willow_tree', Math.min(h, 7.2))
+        else swap(d, r4() < 0.6 ? 'scary_dead_tree' : 'ominous_dead_tree', Math.min(h * 0.85, 6.5))
+      } else if (shrubs.has(m) && inWater(d)) swap(d, 'shore_grass', 1.7 + r4() * 0.8)
+      else if (m === 'swamp_lily_pad') swap(d, 'lily_pads', 0.09 * (1.6 + r4()))
+    }
+    // Grass tufts over the camp's land: clear of the plaza, the ring and its trail, the path and the crags' feet.
+    for (let x = 2.5; x < SCENE_SIZE - 2.5; x += 2.6)
+      for (let z = SCENE_MIN_Z + 5.5; z < L.shoreZ(x) - 0.8; z += 2.6) {
+        if (r4() > 0.4) continue // ~70 tufts: what the triangle budget leaves
+        const gx = x + (r4() - 0.5) * 2, gz = z + (r4() - 0.5) * 2
+        if (gz > L.shoreZ(gx) - 0.8 || inPlaza(gx, gz, 0.8) || Math.hypot(gx - ring.fire.x, gz - ring.fire.z) < ring.r + 1.6) continue
+        if (gx > ring.fire.x + 2 && gx < SPAWN.x - 5 && Math.abs(gz - ring.fire.z) < 1.8) continue // the trail into the ring
+        if (toRoute(gx, gz) < L.CAMP_PATH_W / 2 + 0.6) continue
+        at('spiky_grass_plant', gx, 0, gz, 1.1 + r4() * 0.8, r4() * 360)
+      }
+  }
+
   // ---------------- The swamp's edge stones (looks.ts `water`; layout.ts SWAMP_EDGES) ----------------
   // One decoration per stone (make-camp.mjs edge_stone_<k>: unit stones, scaled here), so each moves on its own in the
   // Creator Hub; platforms/dcl/src/swampwalls.ts puts a collider on each stone where it ends up. Along the shore and the

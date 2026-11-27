@@ -347,7 +347,7 @@ export const HAND_PLACED: Placements = {
           1
         ]
       },
-      "camp.purple_heart_plant.3": {
+      "camp.purple_heart_plant.0": {
         "m": "fantasy/purple_heart_plant",
         "p": [
           39.75,

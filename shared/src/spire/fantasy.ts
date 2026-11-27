@@ -67,7 +67,20 @@ export const FANTASY: Record<string, FantasyModel> = {
   // -Z and a bright red banner (gold leaf sprig) hanging under it, faces to +-X. The pack's Long Red Banner was maroon
   // and read as a dark strip on the post.
   banner_pillar: { name: 'Banner Pillar', copy: 'docs/concepts/props/banner-pillar/banner_pillar.glb' },
-  // The swamp (looks.ts water): lily pads on the water and reeds along the shore
+  // The swamp (looks.ts water). In the water: weeping willows by the causeway, dead trees further out, cattails and lily
+  // pads where plants stood; on the camp's land, Genesis City trees with real leaf textures instead of the acacias, and
+  // grass tufts (lookdecor.ts, the swamp pass). Genesis City items are by id.
+  blue_weeping_willow_tree: { name: 'Blue Weeping Willow Tree' },
+  violet_weeping_willow_tree: { name: 'Violet Weeping Willow Tree' },
+  scary_dead_tree: { name: 'Scary Dead Tree' },
+  ominous_dead_tree: { name: 'Ominous Dead Tree' },
+  green_birch_tree: { name: 'Green Birch Tree', id: '88b96dee-8658-5c95-9fb9-dfe01fb37b60' },
+  round_green_tree: { name: 'Round Green Tree', id: '0ce854f2-35e3-515f-a2c4-0930f3f6b14f' },
+  stylized_autumn_tree: { name: 'Stylized Autumn Tree', id: '1ef15495-c505-5d62-a7cd-bb32c70967d1' },
+  shore_grass: { name: 'Shore Grass', id: 'e0cbef67-93d4-5254-b2ff-c190a491fe61' },
+  lily_pads: { name: 'Lily Pads', id: '5cd05fba-d274-54ee-92d3-35d5bd82c48d' },
+  spiky_grass_plant: { name: 'Spiky Grass Plant', id: '9d623309-204c-5ef8-a8c0-e50a50d0fcfc' },
+  // (older) lily pads on the water and reeds along the shore
   swamp_lily_pad: { name: 'Swamp Lily Pad' },
   two_spiked_grass: { name: 'Two-Spiked Grass' }
 }
