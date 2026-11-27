@@ -36,7 +36,6 @@ function dropHubCopies() {
 }
 
 export function main() {
-  dropHubCopies()
   setupPreload() // first: the client starts downloading every file before the systems below ask for them
   setupSfx()
   setupMusic()
@@ -59,4 +58,8 @@ export function main() {
   engine.addSystem(uiTick)
   // Axis/rotation check against the web build (AGENTS.md, Coordinates), through the shared Platform adapter.
   if (World.debug.orientationMarkers) buildOrientationMarkers(dclPlatform)
+  // Last: the Creator Hub's copies (hub/...) go only after everything above has its entities. Removing them first
+  // freed their ids for the level's own entities created in the same tick, and the desktop client then dropped
+  // those (the path's, the stair's and the plaza's floors and the scene's outer walls went missing).
+  dropHubCopies()
 }
