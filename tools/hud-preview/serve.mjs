@@ -6,7 +6,7 @@ import { createServer } from 'node:http'
 import { createRequire } from 'node:module'
 import { existsSync, readdirSync } from 'node:fs'
 import { readFile, writeFile } from 'node:fs/promises'
-import { dirname, extname, join, normalize, resolve } from 'node:path'
+import { dirname, extname, join, normalize, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
@@ -40,7 +40,7 @@ const shimPlugin = {
     b.onResolve({ filter: /^\.\.?\// }, (a) => {
       if (!a.importer.startsWith(SRC)) return
       const target = resolve(a.resolveDir, a.path)
-      const rel = target.slice(SRC.length + 1)
+      const rel = target.slice(SRC.length + 1).replaceAll('\\', '/') // 'hud/debug' on Windows too
       if (GAME_SWAP[rel]) return { path: join(SHIM, GAME_SWAP[rel]) }
       if (rel === 'hud/art.generated.json') return { path: 'art', namespace: 'hud-art' }
     })
@@ -104,7 +104,7 @@ createServer(async (req, res) => {
     }
     // Static: the page, its plates, and the repo's assets/ui and assets/fonts.
     const file = path === BASE ? join(HERE, 'index.html') : path === BASE + 'icons' ? join(HERE, 'icons.html') : normalize(join(ROOT, path))
-    const allowed = file.startsWith(HERE + '/') || file.startsWith(join(ROOT, 'assets/ui') + '/') || file.startsWith(join(ROOT, 'assets/fonts') + '/')
+    const allowed = file.startsWith(HERE + sep) || file.startsWith(join(ROOT, 'assets/ui') + sep) || file.startsWith(join(ROOT, 'assets/fonts') + sep) // sep: '\' on Windows
     if (!allowed || !existsSync(file)) return send(res, 404, 'not found')
     return send(res, 200, await readFile(file), TYPES[extname(file)] ?? 'application/octet-stream')
   } catch (e) {
