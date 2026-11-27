@@ -127,11 +127,25 @@ export function buildLookDecor(L: typeof Layout, key: FantasyLook, sizes: Sizes,
   const under = (tier: number) => TIER_Y[tier] - SLAB
 
   {
-    // Vines spill over every outer edge (and the inner ones, thinner), hanging down past the earth.
+    // Vines spill over every outer edge (and the inner ones, thinner), hanging down past the earth. Their width (local
+    // +X) runs along the rim (yaw deg + 90), not out from it; the meshes are double-sided, so either face can show.
+    // A straight vine on a curved wall: its ends stand (w/2)^2 / 2R further from the centre than its middle, so the
+    // middle goes half that in from the wall and the ends half that out, and the vine hugs the wall instead of
+    // hanging in front of it.
     role = 'hang'
+    const hug = (t: number, R: number, deg: number, w: number, h: number, m: string) => {
+      const c = pol(R - (w / 2) ** 2 / (4 * R), deg)
+      fit(m, c.x, y0(t) + 0.02, c.z, { w, h }, deg + 90)
+    }
     for (const t of [0, 1, 2, 3]) {
-      along(t, rOut(t) + 0.1, 5, 0.8, 0, (x, z, deg, i) => fit(i % 2 ? 'vines' : 'low_hanging_vines', x, y0(t) + 0.02, z, { w: jitter(5, 7), h: Math.min(TIER_Y[t] - 0.4, jitter(3.4, 4.8)) }, deg), 0)
-      along(t, rIn(t) - 0.1, 14, 0.8, 0, (x, z, deg) => fit('vines', x, y0(t) + 0.02, z, { w: jitter(3.5, 4.5), h: jitter(2, 2.8) }, deg + 180), 0)
+      along(t, rOut(t), 5, 0.8, 0, (_x, _z, deg, i) => {
+        const w = jitter(5, 7)
+        hug(t, rOut(t) + 0.02, deg, w, Math.min(TIER_Y[t] - 0.4, jitter(3.4, 4.8)), i % 2 ? 'vines' : 'low_hanging_vines')
+      }, 0)
+      along(t, rIn(t), 14, 0.8, 0, (_x, _z, deg) => {
+        const w = jitter(3.5, 4.5)
+        hug(t, rIn(t) - 0.02, deg, w, jitter(2, 2.8), 'vines')
+      }, 0)
     }
     role = 'ruin'
     // Blossoming acacias on the outer rims of the wide tiers.

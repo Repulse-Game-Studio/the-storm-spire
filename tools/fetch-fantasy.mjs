@@ -71,6 +71,27 @@ const tris = (json) => {
   return n
 }
 
+/** Point every UV of the model at one spot [u, v] of the palette atlas (fantasy.ts `swatch`): a recolour, same material. */
+function swatch(doc, slug, [u, v]) {
+  const dv = new DataView(doc.bin.buffer, doc.bin.byteOffset, doc.bin.byteLength)
+  const done = new Set()
+  for (const p of doc.json.meshes.flatMap((m) => m.primitives)) {
+    const i = p.attributes.TEXCOORD_0
+    if (i === undefined || done.has(i)) continue
+    done.add(i)
+    const a = doc.json.accessors[i], view = doc.json.bufferViews[a.bufferView]
+    if (a.componentType !== 5126 || a.type !== 'VEC2') throw new Error(`${slug}: swatch needs float VEC2 UVs`)
+    const stride = view.byteStride ?? 8, base = (view.byteOffset ?? 0) + (a.byteOffset ?? 0)
+    for (let k = 0; k < a.count; k++) {
+      dv.setFloat32(base + k * stride, u, true)
+      dv.setFloat32(base + k * stride + 4, v, true)
+    }
+    if (a.min) a.min = [u, v]
+    if (a.max) a.max = [u, v]
+  }
+  if (!done.size) throw new Error(`${slug}: swatch set but the model has no UVs`)
+}
+
 mkdirSync(MODELS, { recursive: true })
 mkdirSync(FLOORS, { recursive: true })
 const out = {}
@@ -81,6 +102,7 @@ for (const [slug, spec] of Object.entries(FANTASY)) {
   const doc = readGlb(new Uint8Array(readFileSync(path)))
   const native = Math.max(...bounds(doc.json).size)
   const size = normalise(doc.json, { fit: { axis: 'max', size: native }, pivot: spec.pivot ?? 'base' })
+  if (spec.swatch) swatch(doc, slug, spec.swatch)
   // Every texture the model names must sit next to it: the shared atlas once, anything else under its own name.
   for (const img of doc.json.images ?? []) {
     if (!img.uri) continue
