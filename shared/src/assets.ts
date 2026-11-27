@@ -40,7 +40,10 @@ export const Assets = {
     anton: 'fonts/Anton-Regular.ttf'
   },
   textures: {
-    floor: 'textures/floor.png'
+    floor: 'textures/floor.png',
+    /** The swamp water's colour and ripple normal map (tools/make-water.mjs; both tile seamlessly). */
+    waterMud: 'textures/water/mud.png',
+    waterRipples: 'textures/water/ripples.png'
   },
   sky: {
     default: 'sky/sky.png'

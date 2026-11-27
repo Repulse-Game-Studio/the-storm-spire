@@ -96,8 +96,8 @@ export const LOOKS: Record<LookKey, Look> = {
     // The fight runs from late afternoon to night: 16:00 on the Terrace, about 18:00, 19:50, then 21:40 on the Crown.
     dusk: { time: 21.7 * 3600, fog: hex(0x1d2a44), density: 0.006 },
     floor: { color: [0.55, 0.62, 0.5], floor: 'mossy_keystone', tile: 6 },
-    // Swamp water over a bed that darkens away from land (make-camp.mjs): see-through, a little sheen.
-    water: { color: hex(0x0f201c), rough: 0.85, metallic: 0, alpha: 0.5 },
+    // Swamp water over a bed that darkens away from land (make-camp.mjs): murky, see-through, rippling (make-water.mjs).
+    water: { color: [0.8, 0.82, 0.72], rough: 0.62, metallic: 0, alpha: 0.86 },
     swamp: ['fantasy/swamp_ground', 'fantasy/camp_flagstones'],
     crystals: true
   }
@@ -187,9 +187,9 @@ export function buildLookParts(L: typeof Layout, look: Look, slab: number, step:
   const uv = (s: Surface, w: number, h: number): [number, number] | undefined => (s.floor ? [w / (s.tile ?? 4), h / (s.tile ?? 4)] : undefined)
   if (look.floor) {
     const depth = L.SCENE_SIZE - L.SCENE_MIN_Z
-    // The swamp: only the water surface here (the land and the bed are the swamp models).
-    if (look.water) out.push({ kind: 'plane', flat: true, x: L.SCENE_SIZE / 2, y: WATER_Y, z: L.SCENE_MIN_Z + depth / 2, w: L.SCENE_SIZE, h: depth, d: 0, yaw: 0, s: look.water, tier: -2, role: 'ground' })
-    else out.push({ kind: 'plane', flat: true, x: L.SCENE_SIZE / 2, y: FLOOR_Y, z: L.SCENE_MIN_Z + depth / 2, w: L.SCENE_SIZE, h: depth, d: 0, yaw: 0, s: look.floor, uv: uv(look.floor, L.SCENE_SIZE, depth), tier: -2, role: 'ground' })
+    // With a swamp the floor is the swamp models and the platform draws the water surface (platforms/dcl/src/looks.ts
+    // water(): textured, rippled and scrolling, which a look part can't be).
+    if (!look.water) out.push({ kind: 'plane', flat: true, x: L.SCENE_SIZE / 2, y: FLOOR_Y, z: L.SCENE_MIN_Z + depth / 2, w: L.SCENE_SIZE, h: depth, d: 0, yaw: 0, s: look.floor, uv: uv(look.floor, L.SCENE_SIZE, depth), tier: -2, role: 'ground' })
   }
   for (const p of L.PADS) {
     if (p.mesh && look.top) continue // one generated model draws it (padMesh, pathMesh)

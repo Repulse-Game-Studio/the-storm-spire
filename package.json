@@ -23,6 +23,7 @@
     "models": "node tools/make-models.mjs",
     "pads": "node tools/make-pads.mjs",
     "camp": "node tools/make-camp.mjs",
+    "water": "node tools/make-water.mjs",
     "check:titan": "node tools/check-titan.mjs",
     "check:shardling": "node tools/check-shardling.mjs",
     "check:wisps": "node tools/check-wisps.mjs",

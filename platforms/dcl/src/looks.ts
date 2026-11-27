@@ -2,8 +2,8 @@
 // sides, edge bands, stepped undersides, roof tops), its decoration and clouds, sky and fog, and repaints the boxes
 // level.ts owns (pad bodies, roofs, trims, ground, cliff). applyLook() tears any old look down and builds the new
 // one (the game builds DEFAULT_LOOK at setup). Colliders never change: level.ts keeps them.
-import { engine, Entity, EnvironmentFog, GltfNodeModifiers, Material, MaterialTransparencyMode, MeshRenderer, SkyboxTime, TextureWrapMode, Transform, TransitionMode } from '@dcl/sdk/ecs'
-import { Color3, Color4, Quaternion } from '@dcl/sdk/math'
+import { engine, Entity, EnvironmentFog, GltfNodeModifiers, Material, MaterialTransparencyMode, MeshRenderer, SkyboxTime, TextureWrapMode, Transform, TransitionMode, Tween } from '@dcl/sdk/ecs'
+import { Color3, Color4, Quaternion, Vector2 } from '@dcl/sdk/math'
 import { Assets } from '@shared'
 import * as Layout from '@shared/spire/layout'
 import { ARC_STEP, SLAB } from '@shared/spire/arena'
@@ -12,7 +12,7 @@ import { buildLookDecor } from '@shared/spire/lookdecor'
 import { FANTASY_GLB } from '@shared/spire/fantasyglb'
 import { HAND_PLACED } from '@shared/spire/handplaced'
 import { applyPlacements } from '@shared/spire/placements'
-import { buildLookParts, DEFAULT_LOOK, LookKey, LookPart, LOOKS, padMeshes, PadMeshNode, pathMesh, RGB, skyAt, Surface, undersideDepth } from '@shared/spire/looks'
+import { buildLookParts, DEFAULT_LOOK, LookKey, LookPart, LOOKS, padMeshes, PadMeshNode, pathMesh, RGB, skyAt, Surface, undersideDepth, WATER_Y } from '@shared/spire/looks'
 import type { TierCharge } from '@shared/spire/rules'
 import { model, paint, place, v3 } from './lib'
 import { ASSET_ROOT } from './paths'
@@ -92,6 +92,32 @@ function meshSurface(m: MeshSkin, tint?: Tint) {
   })
 }
 
+/**
+ * The swamp's water surface (looks.ts `water`): a scene can't have its own shader, so it's the standard PBR material
+ * with a murky colour texture and a ripple normal map (tools/make-water.mjs), one repeat every WATER_TILE m, scrolled
+ * slowly so the ripples drift and catch the light. See-through, so the bed's depth gradient (make-camp.mjs) shows.
+ */
+const WATER_TILE = 11 // m per repeat of both textures
+const WATER_DRIFT = 0.018 // texture repeats per second (about 13 cm/s)
+function water(s: Surface): Entity {
+  const e = engine.addEntity()
+  const w = Layout.SCENE_SIZE, d = Layout.SCENE_SIZE - Layout.SCENE_MIN_Z
+  Transform.create(e, { position: v3(w / 2, WATER_Y, Layout.SCENE_MIN_Z + d / 2), scale: v3(w, d, 1), rotation: rot(0, true) })
+  MeshRenderer.setPlane(e, planeUvs([w / WATER_TILE, d / WATER_TILE]))
+  const tex = (src: string) => Material.Texture.Common({ src: ASSET_ROOT + src, wrapMode: TextureWrapMode.TWM_REPEAT })
+  Material.setPbrMaterial(e, {
+    texture: tex(Assets.textures.waterMud),
+    bumpTexture: tex(Assets.textures.waterRipples),
+    albedoColor: Color4.create(s.color[0], s.color[1], s.color[2], s.alpha ?? 1),
+    transparencyMode: MaterialTransparencyMode.MTM_ALPHA_BLEND,
+    roughness: s.rough ?? 0.5,
+    metallic: s.metallic ?? 0,
+    castShadows: false
+  })
+  Tween.setTextureMoveContinuous(e, Vector2.create(1, 0.4), WATER_DRIFT)
+  return e
+}
+
 function partEntity(p: LookPart): Entity {
   const e = engine.addEntity()
   const isPlane = p.kind === 'plane'
@@ -165,6 +191,7 @@ export function applyLook(key: LookKey) {
   if (path) built.push(model(path.model, v3(0, 0, 0), v3(1, 1, 1)))
   // The swamp's ground and edge stones (tools/make-camp.mjs): world-space models at the origin, like the path.
   for (const m of look.swamp ?? []) built.push(model(m, v3(0, 0, 0), v3(1, 1, 1)))
+  if (look.water) built.push(water(look.water))
 
   // Decoration and the turning cloud ring.
   const generated = key === 'classic' ? buildDecor(Layout) : buildLookDecor(Layout, key, FANTASY_GLB, undersideDepth(look, SLAB), look)
