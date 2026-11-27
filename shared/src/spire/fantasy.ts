@@ -11,7 +11,7 @@
 // (FanstasyPack_TX.png; glTF UVs, v down). Same material and texture as before, so no extra draw cost.
 // No runtime imports (tests and tools load this with node --test).
 
-export type FantasyModel = { name: string; pivot?: 'base' | 'top'; id?: string; copy?: string; swatch?: [number, number] }
+export type FantasyModel = { name: string; pivot?: 'base' | 'top'; id?: string; copy?: string; swatch?: [number, number]; flat?: boolean }
 
 export const FANTASY: Record<string, FantasyModel> = {
   // Shelters and the gate
@@ -72,11 +72,11 @@ export const FANTASY: Record<string, FantasyModel> = {
   // grass tufts (lookdecor.ts, the swamp pass). Genesis City items are by id.
   scary_dead_tree: { name: 'Scary Dead Tree' },
   ominous_dead_tree: { name: 'Ominous Dead Tree' },
-  green_birch_tree: { name: 'Green Birch Tree', id: '88b96dee-8658-5c95-9fb9-dfe01fb37b60' },
-  round_green_tree: { name: 'Round Green Tree', id: '0ce854f2-35e3-515f-a2c4-0930f3f6b14f' },
+  // `flat`: normal maps dropped (fetch-fantasy.mjs): a texture each, against the scene's 54, for little you'd see.
+  green_birch_tree: { name: 'Green Birch Tree', id: '88b96dee-8658-5c95-9fb9-dfe01fb37b60', flat: true },
   shore_grass: { name: 'Shore Grass', id: 'e0cbef67-93d4-5254-b2ff-c190a491fe61' },
-  lily_pads: { name: 'Lily Pads', id: '5cd05fba-d274-54ee-92d3-35d5bd82c48d' },
-  spiky_grass_plant: { name: 'Spiky Grass Plant', id: '9d623309-204c-5ef8-a8c0-e50a50d0fcfc' },
+  lily_pads: { name: 'Lily Pads', id: '5cd05fba-d274-54ee-92d3-35d5bd82c48d', flat: true },
+  spiky_grass_plant: { name: 'Spiky Grass Plant', id: '9d623309-204c-5ef8-a8c0-e50a50d0fcfc', flat: true },
   // (older) lily pads on the water and reeds along the shore
   swamp_lily_pad: { name: 'Swamp Lily Pad' },
   two_spiked_grass: { name: 'Two-Spiked Grass' }

@@ -379,15 +379,6 @@ export const FANTASY_GLB: Record<string, { size: [number, number, number]; tris:
     "tris": 728,
     "src": "green_birch_tree/green_birch_tree.glb"
   },
-  "round_green_tree": {
-    "size": [
-      3.345,
-      3.781,
-      3.26
-    ],
-    "tris": 592,
-    "src": "round_green_tree/round_green_tree.glb"
-  },
   "shore_grass": {
     "size": [
       1.984,

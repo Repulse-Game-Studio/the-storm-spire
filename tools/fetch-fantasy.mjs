@@ -103,6 +103,9 @@ for (const [slug, spec] of Object.entries(FANTASY)) {
   const native = Math.max(...bounds(doc.json).size)
   const size = normalise(doc.json, { fit: { axis: 'max', size: native }, pivot: spec.pivot ?? 'base' })
   if (spec.swatch) swatch(doc, slug, spec.swatch)
+  // `flat`: no normal maps (each is a texture against the scene's limit); compact drops the images left unused.
+  if (spec.flat) for (const m of doc.json.materials ?? []) delete m.normalTexture
+  compact(doc)
   // Every texture the model names must sit next to it: the shared atlas once, anything else under its own name.
   for (const img of doc.json.images ?? []) {
     if (!img.uri) continue
@@ -112,7 +115,6 @@ for (const [slug, spec] of Object.entries(FANTASY)) {
     copyFileSync(await fetchTo(file, a.contents[file]), join(MODELS, img.uri))
     if (img.uri === ATLAS) atlasDone = true
   }
-  compact(doc)
   writeFileSync(join(MODELS, `${slug}.glb`), writeGlb(doc))
   out[slug] = { size: size.map((v) => Math.round(v * 1000) / 1000), tris: tris(doc.json), src: glb }
   console.log(`${slug.padEnd(30)} ${String(out[slug].tris).padStart(5)} tris  ${out[slug].size.join(' x ')}`)

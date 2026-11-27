@@ -426,9 +426,9 @@ export function buildLookDecor(L: typeof Layout, key: FantasyLook, sizes: Sizes,
         const h = heightOf(d)
         if (!inWater(d)) {
           const roll = r4()
-          // (No autumn trees: their own textures cost more than they add.)
-          if (roll < 0.5) swap(d, 'green_birch_tree', h * 1.15)
-          else swap(d, 'round_green_tree', Math.min(h * 0.8, 5.5))
+          // Birches only: every other tree kind brings its own textures, and the scene has 54 in all (the fight's HUD
+          // takes ~23). The roll still varies the height.
+          swap(d, 'green_birch_tree', h * (roll < 0.5 ? 1.15 : 0.95))
         } else {
           r4() // (was the willow-or-dead roll: kept so the draws after stay the same)
           swap(d, r4() < 0.6 ? 'scary_dead_tree' : 'ominous_dead_tree', Math.min(h * 0.85, 6.5))
