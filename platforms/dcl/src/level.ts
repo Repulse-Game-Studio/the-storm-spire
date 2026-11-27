@@ -405,6 +405,22 @@ function setupDecor() {
     lookTargets.cliffs.push(box(v3(x, RIM_WALL_H / 2, z), v3(w, RIM_WALL_H, d), COLORS.cliff))
     box(v3(x, H / 2, z), v3(w, H, d), COLORS.ground, { collider: true, hidden: true })
   }
+  // The rim's crags are models without colliders, so a knockback could throw you through them into the dead strip
+  // behind. An invisible fence FENCE_IN m inside each edge (behind the slim crags' centres, just outside the Crown's
+  // outer rim at 4 m; nothing you play on is nearer the edge than 7 m), FENCE_T m thick so a fast throw can't pass.
+  const FENCE_IN = 3.5
+  const FENCE_T = 1
+  const at = FENCE_IN + FENCE_T / 2
+  const len = SCENE_SIZE - FENCE_IN * 2
+  const zLen = depth - FENCE_IN * 2
+  for (const [x, z, w, d] of [
+    [CENTER.x, SCENE_MIN_Z + at, len, FENCE_T],
+    [CENTER.x, SCENE_SIZE - at, len, FENCE_T],
+    [at, SCENE_MIN_Z + depth / 2, FENCE_T, zLen],
+    [SCENE_SIZE - at, SCENE_MIN_Z + depth / 2, FENCE_T, zLen]
+  ]) {
+    box(v3(x, H / 2, z), v3(w, H, d), COLORS.ground, { collider: true, hidden: true })
+  }
   // The decoration, the clouds and the textured pad faces are the look's (looks.ts applyLook, from setupLevel).
   setupLookSpin(CLOUD_SPIN)
 }
