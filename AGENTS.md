@@ -106,7 +106,7 @@ tools/
   glb.mjs               Tiny GLB reader/writer used by make-models (no Blender, no dependencies)
   check-titan.mjs       Checks the boss GLB against its contract and look.ts (npm run check:titan); titan.mjs reads it
   check-shardling.mjs   Checks the Shardling GLB against its contract and shardlook.ts (npm run check:shardling)
-  check-wisps.mjs       Checks the three wisp path GLBs against wisplook.ts (npm run check:wisps)
+  check-wisps.mjs       Checks the four wisp GLBs against wisplook.ts (npm run check:wisps)
   make-audio.mjs        Builds assets/sfx (synth voices or CC0 recordings) and assets/music (recipes: audio.recipes.mjs; ffmpeg via ffmpeg-static)
   make-sfx.mjs          The synth voices make-audio renders for every `synth` recipe (today: every effect)
   make-fx.mjs           Builds assets/textures/fx (draws the gen set, imports the Kenney set); png.mjs is its PNG reader/writer

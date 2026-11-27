@@ -47,8 +47,9 @@ export const RECIPES = {
   // The updraft vent: our own model (docs/concepts/props/vent/build_vent.py), unit radius, copied unchanged. The game
   // tints its `glow` node mint while the vent is on.
   vent: { copy: 'docs/concepts/props/vent/vent.glb' },
-  // The wisp's three path models (docs/concepts/wisp/): the gold orb turns into one when the aspect is picked at level 2.
+  // The wisp's models (docs/concepts/wisp/): the Ember Bud until level 2, then the path's, hatched out of the bud.
   // Each bakes its path's colours and has `idle` and `fire` clips. tools/check-wisps.mjs checks them.
+  wisp_base: { copy: 'docs/concepts/wisp/d-ember-bud/model/ember_bud.glb' }, // the Ember Bud, level 1 (has `open` too)
   wisp_sunfire: { copy: 'docs/concepts/wisp/c-sun-sprite/model/sun_sprite.glb' },
   wisp_prism: { copy: 'docs/concepts/wisp/b-astrolabe-lantern/model/wisp_b.glb' },
   wisp_swarm: { copy: 'docs/concepts/wisp/a-lantern-moth/model/lantern_moth.glb' },

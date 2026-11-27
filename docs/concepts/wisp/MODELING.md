@@ -120,3 +120,21 @@ The user kept all three. At level 2 the player picks the wisp's aspect, and the 
 - **Pale emissive colours wash out to cream** in the client, the same as the game's own glow planes. Saturated
   emission (or a darker base colour) is the lever if a path needs to read more strongly.
 - In-game screenshots are in `ingame/`.
+
+## Round 3: the level-1 form, the Ember Bud (decided 2026-11-27)
+
+Before level 2 the wisp is one model, the **Ember Bud** (option B in `orb-options.png`, prompt `prompts/orb.txt`).
+All three path models hatch out of it. Folder: `d-ember-bud/model/`, shipped as `assets/models/wisp_base.glb`.
+
+- A faceted warm-gold core (`glow_core`, `#FFD159`, pale and yellow, never amber or orange) wrapped in **three
+  closed petal-plates** (`petal_1..3`, `glow_petal`, `#FFBF4D`), each its own node pivoting at its base under the core.
+  About 0.25 m across (smaller and simpler than the three paths), 100-250 triangles, origin at the core's centre.
+- It must read from behind and above: the petal tips make the silhouette, so they don't all meet in one point.
+- Same rules as rounds 1-2: root `wisp` never animated, faces Blender -Y, `glow_` materials, rigid parts, no
+  `doubleSided` (build real back faces if a part needs both sides), Filmic renders.
+- **Clips**: `idle` (2.0 s seamless loop: the petals breathe open a few degrees, the core turns slowly), `fire`
+  (0.35 s: the petals flick open and back, peak at about 0.12 s, starting and ending on idle frame 0) and `open`
+  (0.6 s, one shot, the level-2 hatch: the petals fold all the way open and the core swells; it starts on idle
+  frame 0 and does NOT come back, the game swaps in the path model when it ends).
+- Renders: `hero.png`, `back.png`, `turntable.mp4` (idle, one fire at 2 s), and `open.png` (a strip of 4 frames of
+  the `open` clip).

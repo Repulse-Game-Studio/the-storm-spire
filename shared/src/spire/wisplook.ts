@@ -105,19 +105,17 @@ export function cycleTint(cycle: Rgb[], t: number): Rgb {
   return [a[0] + (b[0] - a[0]) * m, a[1] + (b[1] - a[1]) * m, a[2] + (b[2] - a[2]) * m]
 }
 
-/** A path's model: the gold orb turns into it when the aspect is picked at level 2 (docs/concepts/wisp/). */
+/** Each look's model (docs/concepts/wisp/): the Ember Bud before level 2, then the path's, hatched out of the bud. */
 export type WispModel = {
   model: string // assets/models/<model>.glb
-  scale: number // × the wisp's size (1 = the model's own size, about 0.4 m)
-  halo: number // the soft halo sphere around it, × the orb's halo size …
-  haloAlpha: number // … and its opacity (the orb's is 0.22). 0 = no halo: in the client the sphere reads as a tinted disc over the model
+  scale: number // × the wisp's size (1 = the model's own size)
 }
-export type ModelPath = Exclude<WispPath, 'base'>
 
-export const WISP_MODELS: Record<ModelPath, WispModel> = {
-  sunfire: { model: 'wisp_sunfire', scale: 1, halo: 0.8, haloAlpha: 0 }, // the Sun Sprite
-  prism: { model: 'wisp_prism', scale: 1, halo: 0.8, haloAlpha: 0 }, // the Astrolabe Lantern
-  swarm: { model: 'wisp_swarm', scale: 1, halo: 0.8, haloAlpha: 0 } // the Lantern Moth
+export const WISP_MODELS: Record<WispPath, WispModel> = {
+  base: { model: 'wisp_base', scale: 1 }, // the Ember Bud
+  sunfire: { model: 'wisp_sunfire', scale: 1 }, // the Sun Sprite
+  prism: { model: 'wisp_prism', scale: 1 }, // the Astrolabe Lantern
+  swarm: { model: 'wisp_swarm', scale: 1 } // the Lantern Moth
 }
 
 /** The clips every wisp model has (tools/check-wisps.mjs holds the shipped GLBs to these). Only part nodes move:
@@ -127,5 +125,7 @@ export const WISP_CLIPS = {
   fire: { seconds: 0.35, loop: false }
 } as const
 export const WISP_ROOT = 'wisp'
+/** The bud's extra clip: it opens when the aspect is picked in the fight, then the path's model takes its place. */
+export const WISP_HATCH = 0.6 // seconds (the length of wisp_base.glb's `open` clip)
 export const WISP_FADE = 0.1 // cross-fade between idle and fire (s)
 export const WISP_BUDGET = { triangles: 600, kb: 120 }

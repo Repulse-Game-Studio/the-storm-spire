@@ -8,7 +8,7 @@ Pads, vents, runes and strike discs recolour in play, so a model for them needs 
 ## Player and wisp (seen the most, do first)
 
 - [x] **Wisp companion**: one Blender model per path (Sun Sprite, Astrolabe Lantern, Lantern Moth; `docs/concepts/wisp/`)
-  with `idle` and `fire` clips. The gold orb before level 2 stays a sphere. Check in the client: the facing, the fire
+  with `idle` and `fire` clips, hatched out of the Ember Bud (level 1) by its `open` clip. Check in the client: the facing, the fire
   clip's timing against the bolt, and the size at the shoulder
 - [ ] **Grounding Ward (F)**: one tinted sphere (`player.ts:186`)
 - [ ] **Gale Dash (1)**: an 8-cube ember burst at the feet, no wind or streak (`player.ts:749`)
