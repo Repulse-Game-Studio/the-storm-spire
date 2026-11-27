@@ -161,6 +161,16 @@ export function lanceDps(r: Ranks, P: LanceParams & { LANCE_DAMAGE: [number, num
   return hit / (cd * lanceCdMul(r, P) * (1 - lanceRefund(r, P)))
 }
 
+// ---------------- XP curve ----------------
+
+/**
+ * One run's XP curve: each step of `base` × a random factor in [1 − jitter, 1 + jitter], rounded (at least 1), so a
+ * run doesn't level up on the same second as the last. `rnd` returns [0, 1).
+ */
+export function rollXpCurve(base: readonly number[], jitter: number, rnd: () => number): number[] {
+  return base.map((n) => Math.max(1, Math.round(n * (1 + (rnd() * 2 - 1) * jitter))))
+}
+
 // ---------------- Talent offer ----------------
 
 /**

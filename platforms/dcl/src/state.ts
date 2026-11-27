@@ -1,6 +1,7 @@
 // Shared run state: read by the HUD, written by fight.ts / player.ts / the storm modules / climb.ts / progression.ts.
 import { Color4 } from '@dcl/sdk/math'
 import { POP, PopKind, Trail, trailHit, trailStep, warnSub, WarnKind } from '@shared/spire/onboarding'
+import { rollXpCurve } from '@shared/spire/balance'
 import { AbilityId, T, TalentId } from '@shared/spire/tuning'
 
 export type Flow = 'lobby' | 'fight' | 'dead' | 'won'
@@ -44,6 +45,9 @@ export function freshTalents(): Record<TalentId, number> {
   return r
 }
 
+/** A new run's XP curve: XP_TO_NEXT with each step jittered by up to ±XP_JITTER. */
+export const freshXpCurve = () => rollXpCurve(T.XP_TO_NEXT, T.XP_JITTER, Math.random)
+
 export const run = {
   flow: 'lobby' as Flow,
   stage: 0, // index into T.STORM_PHASES
@@ -63,6 +67,7 @@ export const run = {
   maxHp: T.PLAYER_HP,
   level: 1,
   xp: 0,
+  xpCurve: freshXpCurve(), // this run's XP_TO_NEXT (rolled again on every reset)
   cooldowns: freshCooldowns(),
   talents: freshTalents(),
   talentOrder: [] as TalentId[], // in the order picked (for the HUD and end screen)
@@ -99,7 +104,7 @@ export const phaseDef = () => T.STORM_PHASES[Math.max(0, Math.min(run.stage, T.S
 export const bossFrac = () => run.bossHp / T.BOSS_HP
 
 /** XP needed for the next level, or 0 at max level. */
-export const xpToNext = () => T.XP_TO_NEXT[run.level - 1] ?? 0
+export const xpToNext = () => run.xpCurve[run.level - 1] ?? 0
 export const maxLevel = () => T.XP_TO_NEXT.length + 1
 
 // ---------------- HUD feedback ----------------

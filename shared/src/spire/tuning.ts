@@ -438,6 +438,9 @@ export const T = {
   // Levels 5+ are stretched so the wisp's late snowball doesn't max you out by 3:00.
   // Checked by test/balance.test.ts: level 2 by ~0:40, 4 by ~1:20, 6 by ~3:30 in a typical run.
   XP_TO_NEXT: [60, 90, 120, 290, 350, 420, 500],
+  // Each run rolls its own curve: every step × a random factor in [1 − XP_JITTER, 1 + XP_JITTER] (balance.rollXpCurve),
+  // so the level-ups don't land on the same second every run. The average stays XP_TO_NEXT.
+  XP_JITTER: 0.12,
   XP_PER_DAMAGE: 0.085, // XP per damage dealt to the Sentinel
   PICK_HOLD_SECONDS: 0.4, // hold E this long to take the highlighted card (a tap moves the highlight)
 
