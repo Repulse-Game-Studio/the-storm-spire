@@ -341,12 +341,9 @@ export function buildLookDecor(L: typeof Layout, key: FantasyLook, sizes: Sizes,
     // Stepping stones out of the ring's open east side to the plaza, just above the floor plane (looks.ts FLOOR_Y 0.08).
     for (const [x, z, yaw] of [[40.1, -4.1, 10], [41.3, -4.8, 40], [42.5, -4.3, 75]]) fit('ancient_stone_path', x, 0.09, z, { w: 1.2 }, yaw)
 
-    // Banner pillars flanking the path mouth, outside the torches, the banners hung on their south (spawn) faces.
-    for (const side of [-1, 1]) {
-      const x = cx + side * 4.6, z = -0.6
-      fit('small_stone_pillar', x, 0, z, { h: 3.2 }, 0)
-      fit('long_red_banner', x, 1.05, z - 0.36, { h: 2 }, 180) // its front faces the model's -Z (scenes cull back faces)
-    }
+    // Banner pillars flanking the path mouth, outside the torches, each arm reaching in over the path so the banners
+    // face whoever walks out of camp. The model's arm points along its local -Z, which is world (sin yaw, -cos yaw).
+    for (const side of [-1, 1]) fit('banner_pillar', cx + side * 5.2, 0, -0.6, { h: 3.2 }, side < 0 ? 90 : -90)
   }
 
   // ---------------- The cliff rim (Fantasy rock spires; decor.ts explains the rule) ----------------

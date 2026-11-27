@@ -63,8 +63,10 @@ export const FANTASY: Record<string, FantasyModel> = {
   pete_rock: { name: 'Pete Rock' },
   rock_with_you: { name: 'Rock With You' },
   ancient_stone_path: { name: 'Ancient Stone Path' },
-  small_stone_pillar: { name: 'Small Stone Pillar' },
-  long_red_banner: { name: 'Long Red Banner' }
+  // Ours (docs/concepts/props/banner-pillar/build_banner_pillar.py): a mossy stone post with a wooden arm toward its
+  // -Z and a bright red banner (gold leaf sprig) hanging under it, faces to +-X. The pack's Long Red Banner was maroon
+  // and read as a dark strip on the post.
+  banner_pillar: { name: 'Banner Pillar', copy: 'docs/concepts/props/banner-pillar/banner_pillar.glb' }
 }
 
 /**
