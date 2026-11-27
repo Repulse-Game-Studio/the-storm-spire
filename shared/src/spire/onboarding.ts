@@ -12,32 +12,33 @@ export type Tone = 'gold' | 'cyan' | 'red' | 'orange' | 'white'
 
 // ---------------- Lobby ----------------
 
-/** The lobby title (left of the screen): a small caption, the two title lines and the yellow tape. */
+/** The lobby: the logo alone on the left (the two title lines are its fallback text), and the gate call. */
 export const LOBBY = {
-  kicker: 'YOUR WISP ATTACKS. YOU DODGE.',
   title: ['THE STORM', 'SPIRE'],
-  /** The goal, on the yellow stroke under the logo. */
-  goal: 'WALK THROUGH THE GATE',
-  /** The rule under it: YOU HAVE 5:00 (the time drawn yellow after it). */
+  /** The goal, on the yellow stroke centred under the kit card, for the whole lobby walk. */
+  goal: 'WALK THROUGH THE GATE TO START',
+  /** The label on the fight timer (the kit card's bottom right corner): YOU HAVE, then the time under it. */
   rule: 'YOU HAVE'
 }
 
 /**
  * The kit card (right of the screen) from the camp to the gate: what you have and what each key does. `glyph` is the
- * HUD icon (uiatlas.ts), `key` the key cap ('' = none). One short line each: it's read while walking.
+ * HUD icon (uiatlas.ts), `key` the key cap ('' = none: the row gets the `auto` tag, it runs by itself). One short line
+ * each: it's read while walking. Words between asterisks are drawn yellow.
  */
 export const KIT_CARD = {
   title: 'YOUR KIT',
+  auto: 'AUTO',
   rows: [
-    { glyph: 'wisp', key: '', name: 'YOUR WISP', line: 'Shoots for you, all on its own. You dodge' },
-    { glyph: 'ward', key: 'F', name: 'GROUNDING WARD', line: 'Tap as an orb reaches you to parry it' },
-    { glyph: 'dash', key: '1', name: 'GALE DASH', line: 'Dash out of red discs and rings' },
-    { glyph: 'lance', key: '2', name: 'BEACON LANCE', line: 'Hold, then release at the glowing core' }
+    { glyph: 'wisp', key: '', name: 'YOUR WISP', line: 'Attacks on its own. You just *dodge*' },
+    { glyph: 'ward', key: 'F', name: 'GROUNDING WARD', line: 'Tap as an orb hits you to *parry* it' },
+    { glyph: 'dash', key: '1', name: 'GALE DASH', line: 'Get out of *red* zones fast' },
+    { glyph: 'lance', key: '2', name: 'BEACON LANCE', line: 'Hold to charge, release at the *glowing core*' }
   ],
   /** The last lines, without an icon: jumping and climbing. */
-  tips: ['JUMP the rings · JUMP twice for violet ones', 'Ride the mint updrafts up when the storm climbs'],
-  /** A hint about the crystals at the foot of the trail. */
-  crystals: 'Walk past the crystals: your wisp shoots them for XP'
+  tips: ['*Jump* rings, *double-jump* violet ones', '*Ride* mint updrafts when the storm climbs'],
+  /** A hint about the crystals at the foot of the trail (cyan). */
+  crystals: 'Pass the crystals. Your wisp farms them for *XP*'
 }
 
 /** The status line when a practice crystal shatters. */

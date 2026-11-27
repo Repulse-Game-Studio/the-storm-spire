@@ -15,9 +15,10 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { promisify } from 'node:util'
 import { crc32, deflateSync, inflateSync } from 'node:zlib'
-import { BADGE, BOLT, BRUSH, COL, INKCARD, INKCLOCK, INKTILE, LANCE_ART, LOGO, STROKE, SEAM, SLABS, SLANT, slabGeom } from '../platforms/dcl/src/hud/shapes.ts'
+import { BADGE, BOLT, BRUSH, COL, INKCARD, INKCLOCK, INKTILE, LANCE_ART, LOBBYCLOCK, LOGO, STROKE, SEAM, SLABS, SLANT, slabGeom } from '../platforms/dcl/src/hud/shapes.ts'
 import { ATLAS, ICON_CELL } from '../shared/src/spire/uiatlas.ts'
 import { T } from '../shared/src/spire/tuning.ts'
+import { LOBBY } from '../shared/src/spire/onboarding.ts'
 
 const run = promisify(execFile)
 const REPO = join(dirname(fileURLToPath(import.meta.url)), '..')
@@ -262,6 +263,25 @@ function strokeHtml() {
   return svg(tex[0], tex[1], `${-p} ${-p} ${w + p * 2 + sh} ${h + p * 2 + sh}`,
     `<defs><filter id="b" x="-5%" y="-60%" width="110%" height="220%"><feTurbulence type="fractalNoise" baseFrequency="0.012 0.3" numOctaves="3" seed="2"/><feDisplacementMap in="SourceGraphic" scale="10"/></filter></defs>` +
     `<g filter="url(#b)"><path d="${d}" fill="${COL.ink}" transform="translate(${sh} ${sh})"/><path d="${d}" fill="#fff"/></g>`)
+}
+/**
+ * The lobby's fight timer (LOBBYCLOCK): the painted clock badge with YOU HAVE and the fight length baked in (the client
+ * can't turn text), turned `tilt` degrees, laid out in HUD px and scaled onto the texture.
+ */
+function lobbyClockHtml() {
+  const { w, h, tilt, badge, label, time, tex, src } = LOBBYCLOCK
+  const secs = T.FIGHT_SECONDS
+  const clock = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`
+  const ink = COL.ink
+  const box = (b, extra) => `position:absolute;left:${b.x}px;top:${b.y}px;width:${b.w}px;height:${b.h}px;display:flex;align-items:center;justify-content:center;font:${b.size}px ArchInk;line-height:1;color:#fff;white-space:nowrap;${extra}`
+  const outline = `text-shadow:-3px -3px 0 ${ink},3px -3px 0 ${ink},-3px 3px 0 ${ink},3px 3px 0 ${ink},0 -3px 0 ${ink},0 3px 0 ${ink},-3px 0 0 ${ink},3px 0 0 ${ink},6px 6px 0 ${ink}`
+  return `<style>@font-face{font-family:ArchInk;src:url(${pathToFileURL(join(FONTS, 'Archivo-BlackItalic.ttf')).href})}</style>` +
+    `<div style="position:relative;width:${tex[0]}px;height:${tex[1]}px;overflow:hidden"><div style="position:absolute;left:0;top:0;width:${w}px;height:${h}px;transform-origin:0 0;transform:scale(${tex[0] / w},${tex[1] / h})">` +
+    `<div style="position:absolute;left:${(w - badge.w) / 2}px;top:${(h - badge.h) / 2}px;width:${badge.w}px;height:${badge.h}px;transform:rotate(${tilt}deg)">` +
+    `<img src="${pathToFileURL(join(REPO, 'assets', src)).href}" style="position:absolute;left:0;top:0;width:${badge.w}px;height:${badge.h}px">` +
+    `<div style="${box(label, '')}">${LOBBY.rule}</div>` +
+    `<div style="${box(time, outline)}">${clock}</div>` +
+    `</div></div></div>`
 }
 const tileBox = () => ({ ...INKTILE, w: INKTILE.sq, h: INKTILE.sq })
 
@@ -586,6 +606,7 @@ async function main() {
   jobs.push(() => emit('inkclock', inkBoxHtml(INKCLOCK, false), ...INKCLOCK.tex))
   jobs.push(() => emit('inkclock_rim', inkBoxHtml(INKCLOCK, true), ...INKCLOCK.tex))
   jobs.push(() => emit('stroke', strokeHtml(), ...STROKE.tex))
+  jobs.push(() => emit('lobbyclock', lobbyClockHtml(), ...LOBBYCLOCK.tex))
   for (const bar of ['hp', 'xp', 'boss', 'cast'])
     for (const edge of [false, true]) {
       const [html, w, h] = brushHtml(bar, edge)
