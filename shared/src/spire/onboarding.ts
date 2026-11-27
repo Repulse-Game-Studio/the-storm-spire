@@ -252,7 +252,7 @@ export const END = {
       shardlings: 'Shardlings shattered',
       damage: 'Damage dealt',
       time: 'Time left',
-      hurt: 'Damage taken',
+      hurt: 'Hits taken',
       washBacks: 'Wash-backs'
     },
     total: 'TOTAL',

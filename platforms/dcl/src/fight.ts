@@ -53,7 +53,7 @@ import { sfx, stopAllSfx } from './sfx'
 import { attackBusy, attackNames, beginCast, clapOut, debugCast, debugClap, debugGust, finalSkyfall, resetStorm, stormHooks, updateStorm } from './storm'
 import { openingBag } from '@shared/spire/stormrules'
 import { BANNERS, OVERLOAD_IMMUNE } from '@shared/spire/onboarding'
-import { scoreRows, scoreTotal } from '@shared/spire/score'
+import { rankIndex, scoreRows, scoreTotal } from '@shared/spire/score'
 import { ClapPattern, StormAttack, T } from '@shared/spire/tuning'
 
 const PHASES = T.STORM_PHASES
@@ -393,7 +393,8 @@ function washBack() {
 /** The finished run's style score rows and total (shared/src/spire/score.ts). */
 export function runStyle(won: boolean) {
   const rows = scoreRows(run.stats, won, run.timeLeft)
-  return { rows, total: scoreTotal(rows) }
+  const total = scoreTotal(rows)
+  return { rows, total, rank: rankIndex(total) }
 }
 
 function recordGrade(won: boolean) {

@@ -87,11 +87,11 @@ const PTS_W = 200
 /** "12,345" */
 const n = (v: number) => Math.round(v).toLocaleString('en-US')
 const signed = (v: number) => `${v < 0 ? '\u2212' : '+'}${n(Math.abs(v))}`
-/** What a row's middle column says: "14 x 150", "0:54 x 100/s", "214 HP x 10". */
+/** What a row's middle column says: "14 x 150", "0:54 x 100/s", "3 x 10%" (hits: a share of the rest each). */
 function rowMul(r: ScoreRow): string {
   const each = n(Math.abs(SCORE[r.id].each))
   if (r.id === 'time') return `${fmt(r.count)} \u00d7 ${each}/s`
-  if (r.id === 'hurt') return `${n(r.count)} HP \u00d7 ${each}`
+  if (r.id === 'hurt') return `${n(r.count)} \u00d7 ${each}%`
   return `${n(r.count)} \u00d7 ${each}`
 }
 
@@ -139,8 +139,7 @@ export function EndScreen() {
   if ((run.flow !== 'dead' && run.flow !== 'won') || run.endDelay > 0) return null
   const won = run.flow === 'won'
   const S = END.style
-  const { rows, total } = runStyle(won)
-  const ri = rankIndex(total)
+  const { rows, total, rank: ri } = runStyle(won)
   const rank = RANKS[ri]
   const accent = won ? C.yel : C.hurt
   const title = won ? END.won : END.lost
