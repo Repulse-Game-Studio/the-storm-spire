@@ -241,7 +241,8 @@ export function routeSpots(every: number, from = 1, to = 0.5): { x: number; z: n
   }
   return out
 }
-const APPROACH: Pad[] = [{ tier: -1, kind: 'box', y: FLAG_Y, x: CENTER.x, z: CAMP_Z, w: 12, d: 8, yawDeg: 0 }, ...pathPads()]
+// The plaza (mesh 'camp': a textured look draws it as tools/make-camp.mjs's flagstones, the box only walks), then the path.
+const APPROACH: Pad[] = [{ tier: -1, kind: 'box', y: FLAG_Y, x: CENTER.x, z: CAMP_Z, w: 12, d: 8, yawDeg: 0, mesh: 'camp' }, ...pathPads()]
 
 export const PADS: Pad[] = [...APPROACH, ...TERRACE, ...GALLERY, ...RAMPARTS, ...CROWN]
 

@@ -98,7 +98,7 @@ export const LOOKS: Record<LookKey, Look> = {
     floor: { color: [0.55, 0.62, 0.5], floor: 'mossy_keystone', tile: 6 },
     // Swamp water over a bed that darkens away from land (make-camp.mjs): see-through, a little sheen.
     water: { color: hex(0x0f201c), rough: 0.85, metallic: 0, alpha: 0.5 },
-    swamp: ['fantasy/swamp_ground', 'fantasy/swamp_kerb'],
+    swamp: ['fantasy/swamp_ground', 'fantasy/swamp_kerb', 'fantasy/camp_flagstones'],
     crystals: true
   }
 }
