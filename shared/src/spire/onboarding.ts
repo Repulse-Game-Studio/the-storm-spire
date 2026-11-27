@@ -38,7 +38,10 @@ export const KIT_CARD = {
   /** The last lines, without an icon: jumping and climbing. */
   tips: ['*Jump* rings, *double-jump* violet ones', '*Ride* mint updrafts when the storm climbs'],
   /** A hint about the crystals at the foot of the trail (cyan). */
-  crystals: 'Pass the crystals. Your wisp farms them for *XP*'
+  crystals: 'Pass the crystals. Your wisp farms them for *XP*',
+  /** The button that closes the card (it appears after a moment), and the one that brings it back. */
+  close: 'X',
+  help: '?'
 }
 
 /** The status line when a practice crystal shatters. */
