@@ -240,7 +240,7 @@ export const T = {
       gustEvery: 12,
       chargeMul: 0.85,
       blurb:
-        "The Crown, face to face with the Sentinel. Everything at once. Finish it!",
+        "The Crown, face to face with the Titan. Everything at once. Finish it!",
     },
   ] as StormPhase[],
   PHASE_GRACE: 2.5, // no new attacks this long after you arrive on a new phase's tier (banner time)
@@ -447,7 +447,7 @@ export const T = {
       name: "Grounding Ward",
       key: "F",
       cd: 5,
-      desc: "Parry a Storm Orb back into the Sentinel.",
+      desc: "Parry a Storm Orb back into the Titan.",
     },
     dash: {
       name: "Gale Dash",
@@ -548,7 +548,7 @@ export const T = {
     piercing: {
       name: "Piercing Light",
       max: 1,
-      desc: "Wisp bolts pierce Shardlings and fly on to the Sentinel.",
+      desc: "Wisp bolts pierce Shardlings and fly on to the Titan.",
       wisp: true,
     },
     twinwisp: {
@@ -560,7 +560,7 @@ export const T = {
     siphon: {
       name: "Soul Siphon",
       max: 2,
-      desc: "Every wisp hit on the Sentinel heals 1 HP.",
+      desc: "Every wisp hit on the Titan heals 1 HP.",
       wisp: true,
     },
     quickwick: {
@@ -609,7 +609,7 @@ export const T = {
     sunfire: {
       name: "Sunfire",
       max: 1,
-      desc: "Wisp hits set the Sentinel burning: up to 5 stacks, 9 % of a bolt per second each, even out of sight.",
+      desc: "Wisp hits set the Titan burning: up to 5 stacks, 9 % of a bolt per second each, even out of sight.",
       wisp: true,
       tag: "aspect",
     },
@@ -624,7 +624,7 @@ export const T = {
     prism: {
       name: "Prism",
       max: 1,
-      desc: "Wisp hits on the Sentinel split off a shard (30 %) at a Shardling near you, else the Sentinel.",
+      desc: "Wisp hits on the Titan split off a shard (30 %) at a Shardling near you, else the Titan.",
       wisp: true,
       tag: "aspect",
     },
@@ -655,7 +655,7 @@ export const T = {
     chainspark: {
       name: "Chain Spark",
       max: 1,
-      desc: "Wisp crits arc on for half their damage, to a Shardling near the hit, else the Sentinel.",
+      desc: "Wisp crits arc on for half their damage, to a Shardling near the hit, else the Titan.",
       wisp: true,
       tag: "evolution",
       needs: { splitspark: 2, keen: 3 },
@@ -690,7 +690,7 @@ export const T = {
     updraftrider: {
       name: "Updraft Rider",
       max: 1,
-      desc: "Riding an updraft fires a free volley of 6 wisp bolts at the Sentinel.",
+      desc: "Riding an updraft fires a free volley of 6 wisp bolts at the Titan.",
       wisp: false,
     },
     grounded: {
@@ -733,7 +733,7 @@ export const T = {
     forklance: {
       name: "Fork Lance",
       max: 1,
-      desc: "The Lance forks: 2 more beams leap to Shardlings near you, else the Sentinel, for 50 %.",
+      desc: "The Lance forks: 2 more beams leap to Shardlings near you, else the Titan, for 50 %.",
       wisp: false,
       tag: "form",
     },
@@ -755,7 +755,7 @@ export const T = {
     rekindle: {
       name: "Rekindle",
       max: 2,
-      desc: "Quickdraw: a Lance that hits the Sentinel gets 25 % of its cooldown back.",
+      desc: "Quickdraw: a Lance that hits the Titan gets 25 % of its cooldown back.",
       wisp: false,
       tag: "path",
       needs: { quickdraw: 1 },

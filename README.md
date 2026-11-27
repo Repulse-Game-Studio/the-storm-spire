@@ -1,9 +1,9 @@
 # The Storm Spire
 
-Our entry for a **Decentraland game jam**: a 5:00 boss fight on a ruined
-mountain observatory in a thunderstorm. Climb four broken stone tiers while
-your little sunfire wisp shoots the **Stormglass Sentinel**, a storm giant
-(the Tempest Titan) hovering over the open centre. Turn its own attacks
+Our entry for a **Decentraland game jam**: a boss fight in the Bowl, a ruined
+garden arena of stone stands stacked around an open sky. Climb its four tiers
+while your little sunfire wisp shoots the **Tempest Titan**, a storm giant
+hovering over the open centre, and the day turns to night as you rise. Turn its own attacks
 against it: parry its Storm Orb, stomp its runes, jump its Thunderclap rings
 on the way out and on the way back, step out of Skyfall's circles. Level up
 and pick talents during the run, and bring it down before the storm breaks
@@ -18,7 +18,7 @@ at 0:00.
   release). At level 3 you choose the Lance's form (Stormpiercer, Fork Lance
   or Quickdraw). **E** picks talents (tap: next card, hold: take it).
 - **Four phases, four tiers**: every move is announced on a cast bar. Between
-  phases the Sentinel Overloads and only rune stomps hurt it; then the fight
+  phases the Titan Overloads and only rune stomps hurt it; then the fight
   climbs a tier and the stone below charges.
 - **Attacks**: forked lightning, Storm Orbs that splash where they land,
   Thunderclap rings that go out and come back, the Prism Sweep, Shardlings,
