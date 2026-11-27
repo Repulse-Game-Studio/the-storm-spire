@@ -152,7 +152,7 @@ has its own growth (below). Crits deal ×2.
 so it follows the crosshair despite the third-person camera, and snaps onto the eye within 14°. The dash goes along the
 same ray (kept level). **Cover works both ways**: the shelters block the Lance and the wisp's bolts too.
 
-**The wisp.** A small warm-gold light (a glowing sphere with a faint halo) floats beside your right
+**The wisp.** A small warm-gold light (the Ember Bud: a gold core in three closed petals) floats beside your right
 shoulder (0.9 m right, 1.5 m above your feet, 0.3 m behind, relative to the avatar's facing). It trails
 you with an eased follow and bobs gently. It's there in the lobby too, but it only fires during the fight,
 on fight time (it holds fire while the talent tray pauses the fight). **It is your only Sunspark**: a
@@ -165,15 +165,19 @@ and fires the moment one is in the clear.
 **How the wisp looks** (`shared/src/spire/wisplook.ts`, drawn in `companion.ts` and `player.ts`). The look shows
 the upgrades, and every colour stays light, warm or pearly so it can't be read as an attack (red and orange mean
 "dodge"):
-- **The path sets the colour.** Gold until level 2, then, with a swell, a burst of sparkles and the level-up chime:
-  **Sunfire** a white-hot little sun (pale gold core, bright gold halo), **Prism** pearly and slowly drifting through
-  soft rainbow tints, **Swarm** honey-lime with four tiny motes buzzing around it. The HUD badge's flame takes the
-  same colour.
+- **The path sets the form and the colour.** The Ember Bud until level 2. When you pick the aspect in the fight the
+  bud's petals fold open (0.6 s), then, with a swell, a burst of sparkles and the level-up chime, the path's own model
+  takes its place (`docs/concepts/wisp/`): **Sunfire** the **Sun
+  Sprite**, a white-hot little flame spirit with big eyes, ember hands and a crown of rays; **Prism** the **Astrolabe
+  Lantern**, a pearly core in silver gimbal rings, its halo slowly drifting through soft rainbow tints; **Swarm** the
+  **Lantern Moth**, a honey-lime moth of light with four tiny motes buzzing around it. Each plays an idle loop
+  (flicker, ring spin, flutter) and a fire clip on every shot (hands thrust, rings snap into line, wings flare), and
+  turns to face what it just shot at, then back to your facing. The HUD badge's flame takes the path's colour.
 - **It shoots what its path is:** gold and Sunfire fire **fireballs with a comet tail**, Prism **thin spinning
   crystal shards that glint**, Swarm **little motes that wobble** on their way (the wobble is only drawn: hits use the
   true flight line). Overcharged (Lightning Rod) and Slipstream-boosted bolts are drawn bigger, a boosted tail longer.
-- **Power shows too:** every 2 ranks of wisp talents (the aspect doesn't count) it grows 14 %, glows 25 % brighter and
-  gains a spark orbiting it, up to 3. Each evolution adds a ring around it. The twin and the third wisp share the look.
+- **Power shows too:** every 2 ranks of wisp talents (the aspect doesn't count) it grows 14 % and gains a spark
+  orbiting it, up to 3. Each evolution adds a ring around it. The twin and the third wisp share the look.
 
 **How the wisp grows:**
 - Every level: **+10 % damage** and a **3 % shorter interval** (compounding).

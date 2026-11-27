@@ -44,6 +44,7 @@ for (const [name, r] of wanted) {
     console.log(`${name}.glb  ${(out.length / 1024).toFixed(1)} KB  copied from ${r.copy}`)
     if (name === 'tempest_titan') writeTitanModule(join(outDir, `${name}.glb`))
     if (name === 'shardling') checkCopy('check-shardling.mjs', join(outDir, `${name}.glb`))
+    if (name.startsWith('wisp_')) checkCopy('check-wisps.mjs', join(outDir, `${name}.glb`))
     continue
   }
   const doc = readGlb(await source(r.src))

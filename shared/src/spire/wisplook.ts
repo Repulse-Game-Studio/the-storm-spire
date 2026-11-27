@@ -104,3 +104,28 @@ export function cycleTint(cycle: Rgb[], t: number): Rgb {
   const a = cycle[i], b = cycle[j]
   return [a[0] + (b[0] - a[0]) * m, a[1] + (b[1] - a[1]) * m, a[2] + (b[2] - a[2]) * m]
 }
+
+/** Each look's model (docs/concepts/wisp/): the Ember Bud before level 2, then the path's, hatched out of the bud. */
+export type WispModel = {
+  model: string // assets/models/<model>.glb
+  scale: number // × the wisp's size (1 = the model's own size)
+}
+
+export const WISP_MODELS: Record<WispPath, WispModel> = {
+  base: { model: 'wisp_base', scale: 1 }, // the Ember Bud
+  sunfire: { model: 'wisp_sunfire', scale: 1 }, // the Sun Sprite
+  prism: { model: 'wisp_prism', scale: 1 }, // the Astrolabe Lantern
+  swarm: { model: 'wisp_swarm', scale: 1 } // the Lantern Moth
+}
+
+/** The clips every wisp model has (tools/check-wisps.mjs holds the shipped GLBs to these). Only part nodes move:
+ *  the game moves, bobs, scales and turns the root. `fire` starts and ends on idle's first frame. */
+export const WISP_CLIPS = {
+  idle: { seconds: 2, loop: true },
+  fire: { seconds: 0.35, loop: false }
+} as const
+export const WISP_ROOT = 'wisp'
+/** The bud's extra clip: it opens when the aspect is picked in the fight, then the path's model takes its place. */
+export const WISP_HATCH = 0.6 // seconds (the length of wisp_base.glb's `open` clip)
+export const WISP_FADE = 0.1 // cross-fade between idle and fire (s)
+export const WISP_BUDGET = { triangles: 600, kb: 120 }
