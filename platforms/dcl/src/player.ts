@@ -819,7 +819,7 @@ export function fallDamage(amount: number, reason: string) {
 
 function loseHp(dmg: number, reason: string) {
   const f = playerFeet()
-  if (run.god) return
+  if (run.god || run.calm) return
   if (dmg > 0) hurtFeed(run.hp, dmg)
   run.hp -= dmg
   run.stats.damageTaken += dmg

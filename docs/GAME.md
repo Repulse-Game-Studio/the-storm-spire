@@ -58,6 +58,7 @@ no Blender).
 | **The Sentinel** | The **Tempest Titan** (`tempest_titan.glb`): our own model, built in Blender from `docs/concepts/boss/tempest-titan/` and copied unchanged. A slate-plated storm giant with a cyan chest core, glowing eye slits and plate seams, its lower body a funnel of spinning rings with orbiting rocks | One GLB with 25 clips (idle, a wind-up / charge / fire per attack, hit, Overload, death). Its glow nodes (core, eyes, seams) are recoloured at runtime with `GltfNodeModifiers`; at rest in phase 1 it shows its own baked cyan. Details below |
 | **Shardlings** | The Titan Pup: a 1.2 m mini Tempest Titan (stone body, cyan core, floating fists, 3-ring funnel; `docs/concepts/shardling/titan-pup/`) | Cyan glow, white on a hit, red while the fuse burns and as it bursts |
 | **Potions** | Potion Bottle | Green, bobbing and spinning, with a thin green light above it |
+| **Updraft vents** | Our own model (`vent.glb`, built by `docs/concepts/props/vent/build_vent.py` in Blender): a ring of broken stone blocks around a bronze grate over a glowing throat | The game tints its `glow` node mint while the vent is on (`GltfNodeModifiers`); off, it shows its baked dim teal. Drawn 1.2× the updraft's radius (`T.VENT_WIND.MODEL_SCALE`, looks only). While it's on (`platforms/dcl/src/updraft.ts`, numbers in `T.VENT_WIND`): stones tumble up the column with grit and dust (`ventGrit`, `ventDust`), and a **wind sleeve** twists up round it: the `windlines` texture scrolling up two open tubes built from double-sided planes, each plane carrying its own slice of the texture coordinates (`Tween.setTextureMoveContinuous`; primitive cylinders drew their end caps as lines), mint at the foot, fading out at both ends and stopping at 75 % of the lift. A short burst of painted brush strokes rises when a vent turns on. `npm run preview:wind` shows the sleeve and strokes outside the client |
 | **Under every tier** | Rock ×2 | The Terrace stands on a rocky peak; the upper tiers have broken rock hanging under them (inside their footprint, at most 2.2 m) |
 | **Ruins** | Column ×2, Wall, Arch, Fox / Stag Statue, Mineral (as dim storm glass) | Colonnades on the Terrace and Gallery rims, wall tiles on every shelter wall and parapet, columns on the lean-to pillars, the arch is the Terrace gate |
 | **Base camp** | Bonfire, Torch, Rock Large, Fox Statue | The only lit decoration (and the gate torches) |
@@ -67,7 +68,7 @@ no Blender).
 How it fits the game:
 - **Decoration never collides** (`GltfContainer` masks 0) and never changes a rule. Where a model dresses a shelter
   or the gate, the old primitive is still there as an **invisible collider**, so cover and collisions are as before.
-- **Gameplay pieces stay primitives**: pads (they recolour when a tier charges), vents, runes, the strike discs, the
+- **Gameplay pieces stay primitives**: pads (they recolour when a tier charges), runes, the strike discs, the
   shelter roofs and their steel trim. The boss's shaped attack visuals (lightning bolts, the aim beam, the Prism
   Sweep, the Thunderclap rings and pillars, the Storm Orb and its target ring, the 0:00 sky) are **glow planes**
   (`platforms/dcl/src/glow.ts`): the Kenney effect textures on emissive planes. A bolt, beam or ring segment is a
@@ -169,7 +170,7 @@ has its own growth (below). Crits deal ×2.
 so it follows the crosshair despite the third-person camera, and snaps onto the eye within 14°. The dash goes along the
 same ray (kept level). **Cover works both ways**: the shelters block the Lance and the wisp's bolts too.
 
-**The wisp.** A small warm-gold light (a glowing sphere with a faint halo) floats beside your right
+**The wisp.** A small warm-gold light (the Ember Bud: a gold core in three closed petals) floats beside your right
 shoulder (0.9 m right, 1.5 m above your feet, 0.3 m behind, relative to the avatar's facing). It trails
 you with an eased follow and bobs gently. It's there in the lobby too, but it only fires during the fight,
 on fight time (it holds fire while the talent tray pauses the fight). **It is your only Sunspark**: a
@@ -182,15 +183,19 @@ and fires the moment one is in the clear.
 **How the wisp looks** (`shared/src/spire/wisplook.ts`, drawn in `companion.ts` and `player.ts`). The look shows
 the upgrades, and every colour stays light, warm or pearly so it can't be read as an attack (red and orange mean
 "dodge"):
-- **The path sets the colour.** Gold until level 2, then, with a swell, a burst of sparkles and the level-up chime:
-  **Sunfire** a white-hot little sun (pale gold core, bright gold halo), **Prism** pearly and slowly drifting through
-  soft rainbow tints, **Swarm** honey-lime with four tiny motes buzzing around it. The HUD badge's flame takes the
-  same colour.
+- **The path sets the form and the colour.** The Ember Bud until level 2. When you pick the aspect in the fight the
+  bud's petals fold open (0.6 s), then, with a swell, a burst of sparkles and the level-up chime, the path's own model
+  takes its place (`docs/concepts/wisp/`): **Sunfire** the **Sun
+  Sprite**, a white-hot little flame spirit with big eyes, ember hands and a crown of rays; **Prism** the **Astrolabe
+  Lantern**, a pearly core in silver gimbal rings, its halo slowly drifting through soft rainbow tints; **Swarm** the
+  **Lantern Moth**, a honey-lime moth of light with four tiny motes buzzing around it. Each plays an idle loop
+  (flicker, ring spin, flutter) and a fire clip on every shot (hands thrust, rings snap into line, wings flare), and
+  turns to face what it just shot at, then back to your facing. The HUD badge's flame takes the path's colour.
 - **It shoots what its path is:** gold and Sunfire fire **fireballs with a comet tail**, Prism **thin spinning
   crystal shards that glint**, Swarm **little motes that wobble** on their way (the wobble is only drawn: hits use the
   true flight line). Overcharged (Lightning Rod) and Slipstream-boosted bolts are drawn bigger, a boosted tail longer.
-- **Power shows too:** every 2 ranks of wisp talents (the aspect doesn't count) it grows 14 %, glows 25 % brighter and
-  gains a spark orbiting it, up to 3. Each evolution adds a ring around it. The twin and the third wisp share the look.
+- **Power shows too:** every 2 ranks of wisp talents (the aspect doesn't count) it grows 14 % and gains a spark
+  orbiting it, up to 3. Each evolution adds a ring around it. The twin and the third wisp share the look.
 
 **How the wisp grows:**
 - Every level: **+10 % damage** and a **3 % shorter interval** (compounding).
@@ -583,7 +588,7 @@ no level-up before the gate). They come back when the run resets to the lobby.
 
 **World cues (image markers, no text):**
 - Lobby: a soft gold beam over the gate with the gold gate marker bobbing inside it.
-- Below the fight tier: a mint light pillar and an updraft marker over every live updraft out of your tier.
+- Below the fight tier: an updraft marker over every live updraft out of your tier (the vent's own wind tunnel shows where it is).
 - Overload: a stomp marker over each active rune until your first stomp of the run.
 - Skyfall: the red circles themselves (no shelter markers: shelters don't help against it).
 
@@ -659,6 +664,9 @@ while it casts, its core and eyes glow the attack's colour, and in phase 4 they 
 | Sound | mute or unmute every effect and the music |
 | Music | mute or unmute just the music |
 | AI on/off | **AI: off** stops the eye starting attacks, so you can practise one attack at a time with the buttons above |
+| Calm | **Calm: ON** is the effects preview: no attacks, no gusts, no damage (charged stone too) and the clock stands still. Turning it on clears the attack, Shardlings and gust in progress. The attack buttons still fire anything |
+| Wind | **Wind: sleeve / sleeve+strokes / strokes** cycles the updraft presets (debris always shows); **Sleeve: pbr / cutout / unlit** redraws the sleeve with the next material (unlit draws it solid in the client) |
+| Vents | **Vents: on** turns every updraft on at once, in the lobby too, to look at the vent model and its wind tunnel. Restart turns them off |
 | From: camera / avatar | aim the Dash from the camera's ray, or from the avatar's facing (fallback if the camera Transform is wrong) |
 | Push −/+ | scales **every** impulse (dash, knockbacks, vents, gusts), because their real units are only known in the client |
 | Feet offset −/+ | the chest → feet offset for every height check. It's measured in play (stand still on a floor for 0.5 s, twice in a row: `(measured)`); pressing −/+ switches to `(manual)` and stops the measuring |
@@ -722,7 +730,7 @@ small screen.
 - `platforms/dcl/src/state.ts`: shared run state. `platforms/dcl/src/lib.ts`: helpers (`place()`, `model()`, `tuning.push`).
 - `platforms/dcl/src/ui.tsx`: HUD root. `platforms/dcl/src/hud/`: `shapes.ts` (every shape's numbers, shared with `tools/make-hud.mjs`), `theme.ts` (palette, easing), `parts.tsx` (text with hard shadow, slabs, fills, boxes, glyphs, key caps), `art.ts` (which art and fonts exist), `boss.tsx` (boss block, clock, cast slot), `player.tsx` (player block, kit), `levelup.tsx` (cards), `banner.tsx` (phase change, pops, vignette), `screens.tsx` (lobby, end screen), `debug.tsx`. The glyph atlas map is `shared/src/spire/uiatlas.ts`.
 - `shared/src/spire/onboarding.ts`: every onboarding string, plus the pure rules (`objective`, first-time lines, `castLine`).
-- `platforms/dcl/src/guide.ts`: world guidance (gate beam and marker, updraft pillars and markers, stomp markers) and the live objective state.
+- `platforms/dcl/src/guide.ts`: world guidance (gate beam and marker, updraft markers, stomp markers) and the live objective state.
 - `shared/test/`: `node --test` suites for layout (including the gate beam), rules, storm rules (including the opening bag), balance, onboarding, the art placement (`decor.test.ts`) and the boss's size and hit volume (`look.test.ts`).
 
 ## What to check in the client
@@ -810,7 +818,7 @@ Most of this hasn't been run in a client yet. Run it with the Explorer MCP or `n
 - **Onboarding, first 10 seconds**: spawn fresh. Do you get the goal, "your wisp shoots", the cast bar and the climb from the title card? Do you see the gold gate beam with its marker, and is the world free of text?
 - **Glyphs**: `*`, `<>` and `^` are ASCII placeholders. Try ✦ ◆ ▲ ↑ in `GLYPH` (`shared/src/spire/onboarding.ts`) and keep them if the font renders them. The em dash (—) and middle dot (·) are already used across the HUD; confirm they render.
 - **The cast slot when idle**: does the urgent line (charged stone, climb, stomp the runes) show at the right time, and do status lines read well in the violet slab?
-- **World markers**: the updraft pillars and their "UPDRAFT ^ Tier" labels (are they visible from across the tier?), and "STOMP" over the runes.
+- **World markers**: the "UPDRAFT ^ Tier" labels over the vents (are they visible from across the tier?), and "STOMP" over the runes.
 - **HUD at 1280×720**: does anything overflow? Check the longest cast (TALL THUNDERCLAP), the FIRST TIME warning lines in the cast slot, the kit, and the debug panel.
 
 - **Ring heights** against a single and a double jump: the cyan ring (0.8 m) and the violet tall ring (1.7 m).

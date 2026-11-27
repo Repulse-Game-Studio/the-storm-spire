@@ -40,6 +40,7 @@ export const FX_HUE: Record<FxHue, Color4> = {
   orb: HUE.orb,
   shard: HUE.shard,
   heal: HUE.heal,
+  updraft: HUE.updraft,
   white: Color4.create(1, 1, 1, 1),
   storm: Color4.create(0.55, 0.75, 1, 1), // the Titan's pale storm blue
   smoke: Color4.create(0.5, 0.55, 0.65, 1) // grey-blue dust

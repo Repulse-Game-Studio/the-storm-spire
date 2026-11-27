@@ -67,7 +67,7 @@ export function updateGusts(dt: number, skyfall: boolean, ready: boolean) {
     gust.stage = run.stage
     gust.clock = -1 // a new phase: first gust a full period after it starts
   }
-  if (every > 0 && gust.state === 'idle' && ready && run.flow === 'fight' && !eye.overload && !eye.dead) {
+  if (every > 0 && !run.calm && gust.state === 'idle' && ready && run.flow === 'fight' && !eye.overload && !eye.dead) {
     if (gust.clock < 0) gust.clock = every
     gust.clock -= dt
     if (gust.clock <= 0) {

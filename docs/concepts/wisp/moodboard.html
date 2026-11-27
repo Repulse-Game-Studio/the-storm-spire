@@ -1,0 +1,151 @@
+<title>Wisp Moodboard</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Archivo:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: a pitch sheet. Brief, the mood collage full width, then three option plates (sheet left, notes right),
+   then a side-by-side table. One look on purpose: the game's night storm, so the page stays dark in both themes. */
+:root {
+  --night: #0b101b;      /* page ground: the storm sky */
+  --panel: #131a28;      /* plate ground */
+  --line: #273044;       /* hairlines */
+  --fg: #e4e8ef;         /* text */
+  --muted: #8b95a8;      /* secondary text */
+  --gold: #ffd159;       /* the wisp's core: gold is YOURS */
+  --cyan: #3fe0f5;       /* the Titan's glow: the enemy */
+  --warn: #ff8a7a;       /* risks */
+  --display: "Anton", "Impact", "Arial Narrow", sans-serif;
+  --body: "Archivo", "Helvetica Neue", Arial, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+  color-scheme: dark;
+}
+body { background: var(--night); color: var(--fg); font: 15px/1.55 var(--body); }
+.wrap { max-width: 1180px; margin: 0 auto; padding-block: 40px 64px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: grid; gap: 44px; }
+header { display: grid; gap: 14px; max-width: 70ch; }
+.eyebrow { font: 500 12px/1 var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--gold); }
+h1 { font: 400 clamp(40px, 7vw, 72px)/0.95 var(--display); letter-spacing: .01em; text-transform: uppercase; margin: 0; text-wrap: balance; }
+h1 em { font-style: normal; color: var(--gold); }
+h2 { font: 400 clamp(28px, 4vw, 40px)/1 var(--display); text-transform: uppercase; letter-spacing: .01em; margin: 0; text-wrap: balance; }
+header p, .lede { margin: 0; color: var(--muted); }
+header p strong { color: var(--fg); font-weight: 600; }
+.brief { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1px; background: var(--line); border: 1px solid var(--line); }
+.brief div { background: var(--night); padding: 14px 16px; display: grid; gap: 4px; align-content: start; min-width: 0; }
+.brief b, .label { font: 500 11px/1.2 var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+.brief span { font-size: 14px; }
+.swatches { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 4px; }
+.swatches i { width: 22px; height: 22px; display: block; border: 1px solid var(--line); }
+figure { margin: 0; display: grid; gap: 10px; }
+figure img { width: 100%; height: auto; display: block; border: 1px solid var(--line); background: var(--panel); }
+figcaption { font: 400 12px/1.5 var(--mono); color: var(--muted); }
+.option { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: 28px; align-items: start; padding-top: 28px; border-top: 1px solid var(--line); }
+.option .notes { display: grid; gap: 14px; min-width: 0; }
+.option .tag { font: 500 12px/1 var(--mono); letter-spacing: .12em; color: var(--gold); text-transform: uppercase; }
+.option p { margin: 0; }
+.option dl { margin: 0; display: grid; gap: 10px; }
+.option dl div { display: grid; gap: 2px; }
+.option dt { font: 500 11px/1.2 var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+.option dd { margin: 0; font-size: 14px; }
+.option dd.risk { color: var(--warn); }
+.option a { color: var(--gold); }
+.table-wrap { overflow-x: auto; border: 1px solid var(--line); }
+table { border-collapse: collapse; width: 100%; min-width: 640px; font-size: 14px; }
+th, td { text-align: left; padding: 10px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
+thead th { font: 500 11px/1.2 var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); background: var(--panel); }
+tbody th { font-weight: 600; color: var(--fg); white-space: nowrap; }
+tbody tr:last-child > * { border-bottom: 0; }
+td.num { font-variant-numeric: tabular-nums; font-family: var(--mono); font-size: 13px; }
+footer p { margin: 0; color: var(--muted); max-width: 70ch; }
+footer strong { color: var(--fg); }
+@media (max-width: 820px) { .option { grid-template-columns: 1fr; } }
+</style>
+
+<div class="wrap">
+  <header>
+    <div class="eyebrow">The Storm Spire · player companion · round 1</div>
+    <h1>The <em>wisp</em> moodboard</h1>
+    <p>The wisp is the only thing in the game that shoots for you. Today it's <strong>two glowing spheres</strong> (<code>companion.ts:77</code>). Below are the mood and three directions for a real model. Every sheet shows the same five things: the hero shot, the back view you'll see all fight, the four path colourways and the max-power look.</p>
+  </header>
+
+  <section class="brief" aria-label="What the wisp has to do">
+    <div><b>Job</b><span>Fire a Sunspark at the eye once a second. Read as "mine" at a glance.</span></div>
+    <div><b>Seen from</b><span>Behind and above, 1 to 3 m away, 0.9 m off your right shoulder. Small: 30 to 40 cm.</span></div>
+    <div><b>Colour rule</b><span>Warm gold against the Titan's cold cyan. Never red or orange: those mean dodge.</span>
+      <span class="swatches" aria-label="Gold core, gold halo, cyan, slate"><i style="background:#ffd159"></i><i style="background:#ffbf4d"></i><i style="background:#3fe0f5"></i><i style="background:#3c4662"></i></span></div>
+    <div><b>Has to carry</b><span>Four colourways (Gold, Sunfire, Prism, Swarm), 3 power tiers, orbiting sparks, an evolution ring.</span></div>
+  </section>
+
+  <figure>
+    <img src="moodboard.jpg" alt="Moodboard collage: fireflies in rain, a brass armillary sphere, a storm lantern, a low-poly sun, gold comets on a cyan sky, prism shards and lime motes" width="1672" height="941">
+    <figcaption>Mood: one warm light in a cold storm. Firefly, lantern, armillary sphere, small sun.</figcaption>
+  </figure>
+
+  <article class="option" id="lantern-moth">
+    <figure>
+      <img src="variant-a-lantern-moth.jpg" alt="Concept sheet A, Lantern Moth: a glowing gold moth with four light-wings beside the player's shoulder" width="1672" height="941" loading="lazy">
+    </figure>
+    <div class="notes">
+      <span class="tag">Option A</span>
+      <h2>Lantern Moth</h2>
+      <p>A creature of light. A gem-like gold body, bead eyes, feathery antennae and four flat light-wings that flutter. The bolt leaves from between the antennae.</p>
+      <dl>
+        <div><dt>Why it works</dt><dd>It's alive, so it reads as a friend. Wings give you motion for free: flutter while idle, flare open on every shot.</dd></div>
+        <div><dt>Colourways</dt><dd>The wings carry the tint. Prism wings go iridescent, Swarm sheds motes off the wingtips.</dd></div>
+        <div><dt>Build</dt><dd>Body, 2 antennae, 4 wing planes: 7 rigid parts, about 250 tris. Flutter is a rotation per wing.</dd></div>
+        <div><dt>Risk</dt><dd class="risk">Wings fluttering in the corner of the screen can be busy during a cast. Moths also bring "bug" with them.</dd></div>
+      </dl>
+    </div>
+  </article>
+
+  <article class="option" id="astrolabe-lantern">
+    <figure>
+      <img src="variant-b-astrolabe-lantern.jpg" alt="Concept sheet B, Astrolabe Lantern: a gold sun core inside spinning brass gimbal rings" width="1672" height="941" loading="lazy">
+    </figure>
+    <div class="notes">
+      <span class="tag">Option B</span>
+      <h2>Astrolabe Lantern</h2>
+      <p>The Beacon-keeper's tool, salvaged from the observatory. A faceted sun core held in two or three brass gimbal rings that turn on different axes. The rings snap into line when it fires.</p>
+      <dl>
+        <div><dt>Why it works</dt><dd>It belongs to this world: a ruined observatory, and you're the keeper of its light. The evolution ring and orbiting sparks are already its language (one more ring, little star beads).</dd></div>
+        <div><dt>Colourways</dt><dd>Only the core and halo change; brass stays brass. That keeps all four paths in one family.</dd></div>
+        <div><dt>Build</dt><dd>Core, 3 rings, cap, finial: 6 parts, about 300 tris. Each ring is one spin; the shot snap is a short tween. Easiest of the three.</dd></div>
+        <div><dt>Risk</dt><dd class="risk">No face, so less charm. Thin rings can shimmer at 3 m, and the sheet's Sunfire brass drifts coppery: keep the metal cool and let the core carry the colour.</dd></div>
+      </dl>
+    </div>
+  </article>
+
+  <article class="option" id="sun-sprite">
+    <figure>
+      <img src="variant-c-sun-sprite.jpg" alt="Concept sheet C, Sun Sprite: a teardrop gold flame spirit with big eyes, tiny ember hands and a crown of sun rays" width="1672" height="941" loading="lazy">
+    </figure>
+    <div class="notes">
+      <span class="tag">Option C</span>
+      <h2>Sun Sprite</h2>
+      <p>A mascot. A teardrop head of soft gold flame curling into a tail, two big white eyes, two floating ember hands and a crown of short sun rays. It thrusts both hands forward and the bolt forms between them.</p>
+      <dl>
+        <div><dt>Why it works</dt><dd>The most personality, and the best thumbnail for the jam page. Floating hands mirror the Titan's floating fists, so it reads as the boss's opposite.</dd></div>
+        <div><dt>Colourways</dt><dd>The whole flame tints. Prism shifts through pastels, Sunfire goes white-hot, Swarm buzzes.</dd></div>
+        <div><dt>Build</dt><dd>Head, 3 flame petals, 2 hands, 4 or 5 rays: about 11 parts, about 400 tris. Flicker by scaling the petals.</dd></div>
+        <div><dt>Risk</dt><dd class="risk">Flame reads warm-orange fast: the gold has to stay pale. Seen from behind you lose the eyes, which carry most of the charm.</dd></div>
+      </dl>
+    </div>
+  </article>
+
+  <section style="display:grid; gap:16px">
+    <h2>Side by side</h2>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Option</th><th>From behind</th><th>Personality</th><th>Fits the world</th><th>Parts / tris</th><th>Shot animation</th></tr></thead>
+        <tbody>
+          <tr><th>A · Lantern Moth</th><td>Wings frame a clear shape</td><td>Alive, curious</td><td>Firefly in the storm</td><td class="num">7 / ~250</td><td>Wings flare open</td></tr>
+          <tr><th>B · Astrolabe Lantern</th><td>Rings read from any side</td><td>Crafted, quiet</td><td>Strongest: the observatory's own tool</td><td class="num">6 / ~300</td><td>Rings snap into line</td></tr>
+          <tr><th>C · Sun Sprite</th><td>Flame tail, eyes hidden</td><td>Cheerful, brave</td><td>The Titan's opposite</td><td class="num">11 / ~400</td><td>Hands thrust forward</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <footer>
+    <p><strong>My pick is B</strong>, because the rings read from the back where you see it all fight, the power tiers drop in as extra rings, and it's the cheapest to build. Mixing works too: B's core with C's eyes on it, or A's wings on B's rings. Tell me which one, and I'll do the turnaround sheet and the Blender model.</p>
+  </footer>
+</div>
