@@ -356,9 +356,6 @@ export function buildLookDecor(L: typeof Layout, key: FantasyLook, sizes: Sizes,
     for (const [x, z] of [[22, -4.2], [24, 1.6]]) cluster(x + j2(-1, 1), z + j2(-0.8, 0.8)) // between
     for (let x = 26; x < 38; x += j2(3.6, 4.4)) cluster(x, j2(1.2, 3)) // framing the north-west side
 
-    // Stepping stones out of the ring's open east side to the plaza, just above the floor plane (looks.ts FLOOR_Y 0.08).
-    for (const [x, z, yaw] of [[40.1, -4.1, 10], [41.3, -4.8, 40], [42.5, -4.3, 75]]) fit('ancient_stone_path', x, 0.09, z, { w: 1.2 }, yaw)
-
     // Banner pillars flanking the path mouth, outside the torches, each arm reaching in over the path so the banners
     // face whoever walks out of camp. The model's arm points along its local -Z, which is world (sin yaw, -cos yaw).
     for (const side of [-1, 1]) fit('banner_pillar', cx + side * 5.2, 0, -0.6, { h: 3.2 }, side < 0 ? 90 : -90)
@@ -380,8 +377,7 @@ export function buildLookDecor(L: typeof Layout, key: FantasyLook, sizes: Sizes,
     }
     // West side (either side of the trail into the ring), the north corners by the banner pillars, east, south.
     for (const [x, z] of [[41.2, -8.1], [41.1, -1.4], [41, 0.6], [55.1, 0.4], [55, -3.4], [55.1, -7.3], [45.4, -9.8], [50.6, -9.8]]) edge(x, z)
-    // The trail: the three stones above, plus one at the ring's mouth and two more along the walk to the plaza.
-    for (const [x, z, yaw] of [[39, -4.6, 60], [40.7, -5.3, 80], [41.7, -3.7, 20]]) fit('ancient_stone_path', x, 0.09, z, { w: 1.1 }, yaw)
+    // (The trail from the plaza into the ring is make-camp.mjs's flagstones.)
 
     // The swamp's shore (looks.ts `water`): reed clumps in the shallows just out from the edge stones, every few
     // metres, and a few lily pads further out.

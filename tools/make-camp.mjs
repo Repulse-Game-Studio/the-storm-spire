@@ -28,6 +28,7 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const OUT = join(ROOT, 'assets', 'models', 'fantasy')
 const ATLAS = 'FanstasyPack_TX.png'
 const BED_TX = 'swamp_bed.png' // the bed's depth gradient (written below)
+const LAND_TX = 'camp_land.png' // the land's colours: grass to worn earth to stone (u), dark to light (v)
 if (!existsSync(join(OUT, ATLAS))) throw new Error(`missing ${ATLAS}: run npm run fantasy first`)
 
 // ---------------- The palette: every flat colour cell of the atlas, with a UV at its middle ----------------
@@ -96,6 +97,24 @@ function tri(m, a, b, c, uv, inside = null) {
   }
 }
 const quad = (m, a, b, c, d, uv, inside) => (tri(m, a, b, c, uv, inside), tri(m, a, c, d, uv, inside))
+/** A triangle (world points, facing up) with a UV per corner: flat-shaded, its colour blended across it. */
+function triUV(m, pts, uvs) {
+  let [A, B, C] = pts.map(G), U = uvs
+  const u = [B[0] - A[0], B[1] - A[1], B[2] - A[2]], v = [C[0] - A[0], C[1] - A[1], C[2] - A[2]]
+  let n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]]
+  if (n[1] < 0) {
+    ;[B, C] = [C, B]
+    U = [U[0], U[2], U[1]]
+    n = n.map((k) => -k)
+  }
+  const len = Math.hypot(...n) || 1
+  n = n.map((k) => k / len)
+  ;[A, B, C].forEach((q, k) => {
+    m.pos.push(...q)
+    m.nrm.push(...n)
+    m.uv.push(...U[k])
+  })
+}
 /** A flat, upward triangle with a UV per corner (the bed: its gradient blends smoothly across the triangle). */
 function triV(m, pts, uvs) {
   let P = pts.map(G), U = uvs
@@ -123,7 +142,6 @@ function glb(name, prims) {
     off += b.byteLength
     return views.length - 1
   }
-  const usesBed = prims.some((p) => p.material === 'bed' && p.m.pos.length)
   for (const { m, material } of prims) {
     const n = m.pos.length / 3
     if (!n) continue
@@ -134,7 +152,7 @@ function glb(name, prims) {
     accessors.push({ bufferView: push(new Float32Array(m.pos)), componentType: 5126, count: n, type: 'VEC3', min: lo, max: hi })
     accessors.push({ bufferView: push(new Float32Array(m.nrm)), componentType: 5126, count: n, type: 'VEC3' })
     accessors.push({ bufferView: push(new Float32Array(m.uv)), componentType: 5126, count: n, type: 'VEC2' })
-    primitives.push({ attributes: { POSITION: at, NORMAL: at + 1, TEXCOORD_0: at + 2 }, material: material === 'bed' ? 1 : 0 })
+    primitives.push({ attributes: { POSITION: at, NORMAL: at + 1, TEXCOORD_0: at + 2 }, material })
   }
   const bin = new Uint8Array(off)
   let pos = 0
@@ -154,14 +172,47 @@ function glb(name, prims) {
     bufferViews: views,
     accessors
   }
-  if (usesBed) {
-    json.materials.push({ name: 'swamp_bed', pbrMetallicRoughness: { baseColorTexture: { index: 1 }, metallicFactor: 0, roughnessFactor: 1 } })
-    json.textures.push({ source: 1, sampler: 1 })
-    json.samplers.push({ magFilter: 9729, minFilter: 9729, wrapS: 33071, wrapT: 33071 }) // linear, clamped
-    json.images.push({ uri: BED_TX, mimeType: 'image/png' })
+  // The blended textures this model uses, each with linear filtering (clamped): its colours blend across a face.
+  const extra = { bed: BED_TX, land: LAND_TX }
+  const index = { atlas: 0 }
+  for (const key of Object.keys(extra)) {
+    if (!primitives.some((q) => q.material === key)) continue
+    index[key] = json.materials.length
+    json.images.push({ uri: extra[key], mimeType: 'image/png' })
+    json.samplers.push({ magFilter: 9729, minFilter: 9729, wrapS: 33071, wrapT: 33071 })
+    json.textures.push({ source: json.images.length - 1, sampler: json.samplers.length - 1 })
+    json.materials.push({ name: `camp_${key}`, pbrMetallicRoughness: { baseColorTexture: { index: json.textures.length - 1 }, metallicFactor: 0, roughnessFactor: 1 } })
   }
+  for (const q of primitives) q.material = index[q.material]
   writeFileSync(join(OUT, `${name}.glb`), writeGlb({ json, bin }))
   console.log(`${name}.glb  ${tris} triangles  ${(bin.length / 1024).toFixed(1)} KB`)
+}
+
+/**
+ * The land's colours: u runs grass (0) to worn earth (0.55) to stony ground (1), v dark (0) to light (1). A UV per
+ * corner (landUV) blends them across each triangle, so worn ground fades into grass instead of stepping in squares.
+ */
+function writeLandTexture() {
+  const at = [
+    [0, 0x37552a, 0x5f7f3a],
+    [0.55, 0x4f3d2a, 0x74593a],
+    [1, 0x4b4842, 0x66604f]
+  ]
+  const ch = (c, i) => ((c >> (16 - 8 * i)) & 255) / 255
+  const N = 64
+  const img = image(N, N)
+  for (let y = 0; y < N; y++)
+    for (let x = 0; x < N; x++) {
+      const u = x / (N - 1), v = y / (N - 1)
+      const k = u <= at[1][0] ? 1 : 2, [u0, d0, l0] = at[k - 1], [u1, d1, l1] = at[k]
+      const f = (u - u0) / (u1 - u0)
+      const px = [0, 1, 2].map((i) => {
+        const a = ch(d0, i) * (1 - v) + ch(l0, i) * v, b = ch(d1, i) * (1 - v) + ch(l1, i) * v
+        return a * (1 - f) + b * f
+      })
+      img.data.set([...px, 1], (y * N + x) * 4)
+    }
+  writePng(join(OUT, LAND_TX), img)
 }
 
 /** The bed's depth gradient: u 0 (by the land) murky olive, to u 1 (open water) near black. */
@@ -193,37 +244,39 @@ const toSegment = (x, z, a, b) => {
 const toLine = (x, z, line) => line.reduce((d, p, i) => (i ? Math.min(d, toSegment(x, z, line[i - 1], p)) : d), Infinity)
 const [, , pathL, pathR] = L.SWAMP_EDGES
 
-/** The land's colour at (x, z): grass and moss, worn to earth where people walk and sit, rock at the crags' feet. */
-function landColour(x, z) {
-  // Slow noise: the grass drifts between shades over ~8 m patches (fast noise made a checkerboard of 2 m squares).
-  const n = noise(x * 0.12, z * 0.12), n2 = noise(x * 0.45 + 40, z * 0.45)
-  const fire = Math.hypot(x - F.x, z - F.z)
-  if (fire < 1.6) return 0x3a332b // ash round the pit
-  if (plazaDist(x, z) === 0) return pick([0x3b4a29, 0x45512c], noise(x, z)) // grass in the flagstones' gaps
-  // Worn earth: the ring, a band round the plaza, the walk from the plaza into the ring, the path mouth.
-  const worn = Math.max(
-    fire < 4.6 ? 1 - (fire - 1.6) / 3 : 0,
-    plazaDist(x, z) < 1.4 ? 0.8 - plazaDist(x, z) * 0.4 : 0,
-    x > 38.5 && x < P.x0 && z > -6 && z < -3 ? 0.8 : 0,
-    Math.abs(x - L.SPAWN.x) < 3.2 && z > P.z1 && z < L.shoreZ(x) ? 0.75 : 0
+const clamp01 = (t) => Math.min(1, Math.max(0, t))
+/**
+ * The land at (x, z) as a UV on the land texture: u how worn it is (grass 0, earth 0.55, stone 1), v how light.
+ * Worn: the ring round the fire, the plaza and a band round it, the walk from the plaza into the ring, the path's
+ * mouth; stony at the crags' feet; darker (damp) by the water. All smooth, so the colours blend.
+ */
+function landUV(x, z) {
+  const fire = Math.hypot(x - F.x, z - F.z), pd = plazaDist(x, z)
+  let u = Math.max(
+    0.55 * clamp01(1 - (fire - 1.3) / 3.8),
+    pd === 0 ? 0.35 : 0.42 * clamp01(1 - pd / 1.8),
+    0.5 * clamp01(1 - toSegment(x, z, { x: P.x0, z: F.z }, { x: F.x + 3, z: F.z }) / 1.6),
+    0.42 * clamp01(1 - toSegment(x, z, { x: L.SPAWN.x, z: P.z1 }, { x: L.SPAWN.x + 0.6, z: L.shoreZ(L.SPAWN.x) }) / 2.6)
   )
-  if (worn + n2 * 0.35 > 0.75) return pick([0x6b5236, 0x5e4a33, 0x74593a], n)
-  if (z < L.SCENE_MIN_Z + 4.5 + n * 1.5) return pick([0x5a554c, 0x4d4a43, 0x635b4e], n2) // stony ground at the crags
-  if (L.shoreZ(x) - z < 1.2) return pick([0x3d5129, 0x4a5a2c, 0x45512a], n2) // damp moss by the water
-  return pick([0x3f5f2e, 0x4e6e33, 0x55723a, 0x5c7c38], n * 0.85 + n2 * 0.15)
+  const crag = clamp01((L.SCENE_MIN_Z + 5.5 - z) / 3)
+  if (crag > 0) u = Math.max(u, 0.55 + 0.45 * crag)
+  u = clamp01(u + (noise(x * 0.6, z * 0.6) - 0.5) * 0.14)
+  let v = 0.2 + 0.65 * noise(x * 0.12, z * 0.12)
+  if (L.shoreZ(x) - z < 1.6) v *= 0.55 // damp by the water
+  return [u, v]
 }
 /** How far (m) a bed point is from land: the shore or the causeway's sides. Its gradient UV is this over 14 m. */
 const bedDepth = (x, z) => Math.min(z - L.shoreZ(x), toLine(x, z, pathL), toLine(x, z, pathR))
 
 function buildGround() {
-  const m = mesh(), bed = mesh()
+  const m = mesh(), bed = mesh(), land = mesh()
   const STEP = 2, LAND_ROWS = 12, BED_ROWS = 14
   const cols = []
   for (let x = 0; x <= L.SCENE_SIZE + 0.01; x += STEP) {
     const s = L.shoreZ(x), pts = []
     for (let j = 0; j <= LAND_ROWS; j++) {
       const z = L.SCENE_MIN_Z + ((s - BANK_IN - L.SCENE_MIN_Z) * j) / LAND_ROWS
-      pts.push([x, j === LAND_ROWS ? LAND_Y + 0.01 : LAND_Y + 0.03 * noise(x * 0.7, z * 0.7), z])
+      pts.push([x, j === LAND_ROWS ? LAND_Y + 0.01 : LAND_Y + 0.012 * noise(x * 0.7, z * 0.7), z]) // nearly flat: less faceting
     }
     for (let j = 0; j <= BED_ROWS; j++) {
       // Dense by the shore (where the bed's colour changes), wide out in the open water.
@@ -247,17 +300,21 @@ function buildGround() {
         triV(bed, b2, b2.map(uv))
         continue
       }
-      const colour = bank ? pick([0x3a3122, 0x433827], noise(cx, cz)) : landColour(cx, cz)
-      // Each triangle its own shade of the same ground: split the quad on alternating diagonals, colour per half.
       const t1 = alt ? [p[0], p[1], p[2]] : [p[0], p[1], p[3]]
       const t2 = alt ? [p[0], p[2], p[3]] : [p[1], p[2], p[3]]
-      tri(m, ...t1, cell(colour))
-      // The other half a nearby sample: mostly the same colour, now and then the next shade (no checkerboard).
-      const c2 = bank ? colour : landColour(cx + 0.35, cz + 0.25)
-      tri(m, ...t2, cell(c2))
+      if (bank) {
+        const colour = cell(pick([0x3a3122, 0x433827], noise(cx, cz)))
+        tri(m, ...t1, colour)
+        tri(m, ...t2, colour)
+        continue
+      }
+      // The land: a UV per corner on the land texture, blended across the triangle.
+      const uv = (q) => landUV(q[0], q[2])
+      triUV(land, t1, t1.map(uv))
+      triUV(land, t2, t2.map(uv))
     }
   }
-  return [{ m, material: 'atlas' }, { m: bed, material: 'bed' }]
+  return [{ m, material: 'atlas' }, { m: land, material: 'land' }, { m: bed, material: 'bed' }]
 }
 
 // ---------------- The edge stones ----------------
@@ -334,11 +391,27 @@ function buildFlagstones() {
       for (let k = 0; k < 6; k++) quad(m, B[k], B[(k + 1) % 6], T[(k + 1) % 6], T[k], side, mid)
       count++
     }
+  // A trail of the same stones from the plaza's west edge into the ring's open side.
+  for (let x = P.x0 - 0.7, k = 0; x > F.x + 2.2; x -= jit(0.85, 1.0), k++) { // into the open side, short of the pit
+    const cx = x, cz = F.z + (k % 2 ? 0.32 : -0.28) + jit(-0.1, 0.1), r = jit(0.36, 0.44), turn = jit(0, Math.PI)
+    const top = LAND_Y + 0.04
+    const ring = Array.from({ length: 6 }, (_, q) => {
+      const a = turn + (q / 6) * Math.PI * 2 + jit(-0.32, 0.32), rr = r * jit(0.75, 1.1)
+      return [cx + rr * Math.cos(a), cz + rr * Math.sin(a)]
+    })
+    const uv = cell(pick([0x8b8b95, 0x848488, 0x91929d], rnd()))
+    const T = ring.map(([px, pz]) => [px, top, pz]), B = ring.map(([px, pz]) => [px, BOT, pz]), mid = [cx, (top + BOT) / 2, cz]
+    for (let q = 1; q < 5; q++) tri(m, T[0], T[q], T[q + 1], uv)
+    const side = cell(pick([0x5f5f5f, 0x656565], rnd()))
+    for (let q = 0; q < 6; q++) quad(m, B[q], B[(q + 1) % 6], T[(q + 1) % 6], T[q], side, mid)
+    count++
+  }
   console.log(`  ${count} flagstones`)
   return m
 }
 
 writeBedTexture()
+writeLandTexture()
 glb('swamp_ground', buildGround())
 glb('swamp_kerb', [{ m: buildKerb(), material: 'atlas' }])
 glb('camp_flagstones', [{ m: buildFlagstones(), material: 'atlas' }])
