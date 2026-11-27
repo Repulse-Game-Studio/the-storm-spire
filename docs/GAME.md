@@ -3,7 +3,7 @@
 This is the game's design document: how the fight works, its numbers, the art, and what still needs checking in the
 client. The repo's layout and rules are in [AGENTS.md](../AGENTS.md).
 
-The Storm Spire is a boss fight with in-run RPG progression: the Stormglass Sentinel's own attacks are turned
+The Storm Spire is a boss fight with in-run RPG progression: the Tempest Titan's own attacks are turned
 against it (parried orbs, stomped runes), its shockwave rings are jumped, a shelter hides you from its beam, and the
 level is vertical. The scene is 6×7 parcels (96 m × 112 m): the 6×6 arena plus a base-camp row to the south, walled in
 by a cliff rim, with the tiers 12 m apart and nothing above 81 m. The boss and the Shardlings are our own models, the
@@ -55,7 +55,7 @@ no Blender).
 
 | What | Model | Notes |
 |---|---|---|
-| **The Sentinel** | The **Tempest Titan** (`tempest_titan.glb`): our own model, built in Blender from `docs/concepts/boss/tempest-titan/` and copied unchanged. A slate-plated storm giant with a cyan chest core, glowing eye slits and plate seams, its lower body a funnel of spinning rings with orbiting rocks | One GLB with 25 clips (idle, a wind-up / charge / fire per attack, hit, Overload, death). Its glow nodes (core, eyes, seams) are recoloured at runtime with `GltfNodeModifiers`; at rest in phase 1 it shows its own baked cyan. Details below |
+| **The boss** | The **Tempest Titan** (`tempest_titan.glb`): our own model, built in Blender from `docs/concepts/boss/tempest-titan/` and copied unchanged. A slate-plated storm giant with a cyan chest core, glowing eye slits and plate seams, its lower body a funnel of spinning rings with orbiting rocks | One GLB with 25 clips (idle, a wind-up / charge / fire per attack, hit, Overload, death). Its glow nodes (core, eyes, seams) are recoloured at runtime with `GltfNodeModifiers`; at rest in phase 1 it shows its own baked cyan. Details below |
 | **Shardlings** | The Titan Pup: a 1.2 m mini Tempest Titan (stone body, cyan core, floating fists, 3-ring funnel; `docs/concepts/shardling/titan-pup/`) | Cyan glow, white on a hit, red while the fuse burns and as it bursts |
 | **Potions** | Potion Bottle | Green, bobbing and spinning, with a thin green light above it |
 | **Updraft vents** | Our own model (`vent.glb`, built by `docs/concepts/props/vent/build_vent.py` in Blender): a ring of broken stone blocks around a bronze grate over a glowing throat | The game tints its `glow` node mint while the vent is on (`GltfNodeModifiers`); off, it shows its baked dim teal. Drawn 1.2× the updraft's radius (`T.VENT_WIND.MODEL_SCALE`, looks only). While it's on (`platforms/dcl/src/updraft.ts`, numbers in `T.VENT_WIND`): stones tumble up the column with grit and dust (`ventGrit`, `ventDust`), and a **wind sleeve** twists up round it: the `windlines` texture scrolling up two open tubes built from double-sided planes, each plane carrying its own slice of the texture coordinates (`Tween.setTextureMoveContinuous`; primitive cylinders drew their end caps as lines), mint at the foot, fading out at both ends and stopping at 75 % of the lift. A short burst of painted brush strokes rises when a vent turns on. `npm run preview:wind` shows the sleeve and strokes outside the client |
@@ -80,7 +80,7 @@ How it fits the game:
   rune spot or entry pad, and that no rock reaches into a lower tier's play space.
 - **Colours** are muted night stone, so nothing competes with the gameplay hues (see **Colours**).
 - **Both builds place the same art**: the web build's arena (`shared/src/level.ts`) uses the same decor data,
-  Sentinel assembly (`look.ts`) and models, so `npm run web` is a quick way to look at it outside the client.
+  Titan assembly (`look.ts`) and models, so `npm run web` is a quick way to look at it outside the client.
 - A dark stone plane covers the parcels' default grass (visual only).
 
 ### The boss model (Tempest Titan)
@@ -116,9 +116,9 @@ How it fits the game:
 - **Known clip reach** (`npm run check:titan` notes): dying over the Crown, its debris falls through the Gallery's
   ring (about 8 m past its inner edge).
 
-`npm run preview:art` writes a three.js stand-in of the scene (pads, shelters, vents, the Sentinel, every
+`npm run preview:art` writes a three.js stand-in of the scene (pads, shelters, vents, the Titan, every
 decoration) to check the look without the client. Open it in Chrome with `--allow-file-access-from-files`;
-`#view=0` to `#view=5` pick the camera (overview, base camp, Terrace, Gallery, Crown, the Sentinel up close).
+`#view=0` to `#view=5` pick the camera (overview, base camp, Terrace, Gallery, Crown, the Titan up close).
 
 ## Sound
 
@@ -141,7 +141,7 @@ and sources.
 
 A ruined observatory on a mountain peak, at night, in a thunderstorm: four broken stone rings stacked
 12 m apart around an open shaft of sky. You're a **Beacon-keeper**, and a little sunfire **wisp** (warm gold against
-the Sentinel's cold cyan) floats at your shoulder. Over the open centre hangs the **Stormglass Sentinel**, a
+the Titan's cold cyan) floats at your shoulder. Over the open centre hangs the **Tempest Titan**, a
 storm giant of slate plates with a glowing crystal core, its lower body a whirling funnel of rings and rocks. **You can't shoot: the wisp does all the shooting.** It
 starts weak, and **levels and wisp talents are what make it strong**. Your job is to survive, keep the wisp in
 sight of the eye, **read its cast bar and dodge**, parry its Storm Orb with the ward, Gale Dash out of trouble and
@@ -254,7 +254,7 @@ deal no Sunspark damage). The end screen counts its shots and hits (**Wisp hits*
   tier: black fade, a flat **15 HP**, and a 3 s cooldown before the next wash-back. Standing on the camp trail's
   steps for 1.5 s during the fight does the same (the approach is never charged, so it would be a safe spot).
 - **Level-ups** raise your HP, damage and cooldown speed, heal you a little, and
-  open the **talent tray** (1 of 3). **The fight pauses until you choose**: the clock, the Sentinel, the adds,
+  open the **talent tray** (1 of 3). **The fight pauses until you choose**: the clock, the Titan, the adds,
   the wisp and your cooldowns stop, your avatar can't move (the camera still turns) and the models hold still.
   There's no timeout. Tap E to move the highlight, hold E (0.4 s) to take it. Or free the mouse: a click highlights
   a card, a click on the highlighted card takes it, so a stray click never takes one. Card 1 is a wisp talent
@@ -285,7 +285,7 @@ Along the north, east and west edges the cliff crags that would stand under the 
 below its rock underside.
 Each tier also has 4–5 rune spots (runes light the free ones nearest you) and 2–3 entry pads where a wash-back lands you.
 
-### Phases (by the Sentinel's HP)
+### Phases (by the Titan's HP)
 
 Each phase starts at an HP threshold, but only after the Overload that breaks the one before. A
 single hit can never skip a phase, and the eye can't die during an Overload. Each new phase shows a
@@ -308,7 +308,7 @@ and always turns to face you. So a shelter that covers you from the centre keeps
 ### The cast bar
 
 The eye never attacks without casting first. The **cast bar** sits in the boss panel at the top, right under the
-Sentinel's HP bar: one line with the move's **name** in the attack's colour, **a few words on what to do** and the
+Titan's HP bar: one line with the move's **name** in the attack's colour, **a few words on what to do** and the
 seconds left, then a thin **bar that fills** in that colour. A combo joins both names and both lines with `+` / `·`.
 
 The attack's own telegraph (the disc, the pillar, the ghost beam, the red circles) starts during the cast, timed so that
@@ -375,7 +375,7 @@ ward.
 
 | Source | XP |
 |---|---|
-| Damage to the Sentinel | 0.085 per point (≈ 425 over a full kill) |
+| Damage to the Titan | 0.085 per point (≈ 425 over a full kill) |
 | Shardling burned | 14 |
 | A move dodged (no hit during it) | 8 |
 | Parry | 15 |
@@ -573,7 +573,7 @@ is `platforms/dcl/src/ui.tsx` + `platforms/dcl/src/hud/`; the world markers are 
 **There is no text in the world**: no signs, labels or floating numbers.
 
 **Look.** Storm-violet slabs (#170a38) with a 3 px bright violet rim (#9378ff) and a hard 5 px near-black shadow,
-leaning 14 degrees; warning yellow (#ffe14d) for you and your keys, cyan for the Sentinel, magenta for the attack
+leaning 14 degrees; warning yellow (#ffe14d) for you and your keys, cyan for the Titan, magenta for the attack
 name, green HP. Names and numbers in Archivo Black Italic, the lobby title, level-up heading and tape in Anton (both
 SIL OFL, `assets/fonts/`). React-ECS can't skew or clip, so every slanted shape is a flat PNG drawn by
 `tools/make-hud.mjs` (`npm run hud`) from the numbers in `platforms/dcl/src/hud/shapes.ts`, cut with a horizontal
@@ -623,6 +623,22 @@ no level-up before the gate). They come back when the run resets to the lobby.
   faint magenta held under 30 % HP.
 - **Top left (dev only)**: the **Debug** button at left 360, only when `world.json` `debug.hud` is true.
 
+**Screen sizes and phones.** The HUD's virtual canvas takes the screen's shape (`shared/src/spire/screenfit.ts`,
+`platforms/dcl/src/hud/view.ts`): 1920 x 1080 on a 16:9 desktop, wider on an ultrawide and taller on a 16:10 screen,
+so the pieces on an edge sit on that edge. On a phone the canvas is 900 tall (the HUD 1.2x bigger), inside the
+device's safe area, and the layout changes for touch:
+
+- The ability squares are the buttons: a column on the right, under the clock and above the client's own buttons.
+  Tap the Ward and the Dash, hold the Lance. They have no key tabs.
+- The blade and the wisp badge sit at the bottom centre, between the client's stick and its buttons.
+- Text names no keys (`TOUCH` in onboarding.ts): the kit card says TAP / HOLD, the cast slot WARD, the level-up
+  "tap a card, tap it again to take it", the end screen's buttons are tapped, and a tap anywhere skips a cinematic.
+- The level-up and the end screen tighten up to fit the shorter canvas; the boss's cast and the cast slot wait while
+  the cards are open.
+
+`world.json` `debug.mobile: true` forces the phone layout on a desktop (resize the window to 20:9 to see a phone's
+shape); it must be false when deploying.
+
 A missing image draws a plain colour instead and a missing font falls back to the built-in sans:
 `tools/sync-dcl.mjs` lists the files that exist in `platforms/dcl/src/hud/art.generated.json`.
 
@@ -647,7 +663,7 @@ module and the cast bar use):
 | dim steel | decoration only (shelter trim, the storm glass on the rims) |
 | night stone | all the models around the arena (only the base-camp fire and the gate torches are lit) |
 
-The Sentinel keeps its per-phase colours (cyan, blue, violet, red) on its plate seams (white on a hit, dim in the Overload);
+The Titan keeps its per-phase colours (cyan, blue, violet, red) on its plate seams (white on a hit, dim in the Overload);
 while it casts, its core and eyes glow the attack's colour, and in phase 4 they burn white-hot.
 
 ## Debug panel (starts hidden: the **Debug** button top left opens it, **Hide** closes it)
@@ -656,7 +672,7 @@ while it casts, its core and eyes glow the attack's colour, and in phase 4 they 
 |---|---|
 | God | hits still flash and knock you back, but cost no HP |
 | Start / Restart / To 0:30 / Die | start the fight (teleports you inside if needed), full reset, jump the timer, test the death screen |
-| P1–P4 | skip to that phase: sets the Sentinel's HP to the phase start, charges the lower tiers, switches the vents on, moves the eye and **teleports you to that phase's tier** (forward only) |
+| P1–P4 | skip to that phase: sets the Titan's HP to the phase start, charges the lower tiers, switches the vents on, moves the eye and **teleports you to that phase's tier** (forward only) |
 | Overload | trigger the next phase break now |
 | Bolts / Orb / Clap / Tall clap / Sweep / Shardlings / Gust / Skyfall | cast that attack now, in any phase, through the cast bar (ignored while another cast runs; Gust isn't cast, it starts now; Shardlings use phase 2's numbers in phase 1; Clap is a single ring) |
 | Runes / Stomp | show 3 runes / stomp one without jumping |
@@ -678,7 +694,7 @@ while it casts, its core and eyes glow the attack's colour, and in phase 4 they 
 The readout shows feet y, the surface under you, GROUND/AIR and the jump peak (the stomp check),
 chest y, radius and angle from the centre, the aim vector, the **tier under you and the fight tier**,
 each tier's charge state, **`eye sees you: yes/no`**, **`wisp: eye/shard/none/-/off`** (what it last
-shot at; `none` = nothing in range and in the clear), the Sentinel's HP, the
+shot at; `none` = nothing in range and in the clear), the Titan's HP, the
 scheduler (next attack, last move) and the Shardling count. The panel is tall: use **Hide** on a
 small screen.
 
@@ -715,7 +731,7 @@ small screen.
 - `shared/src/spire/look.ts`: the boss model's data: scale, clips, glow nodes and colour plan, its measured silhouette (both builds and the tools use it). `shared/src/spire/titanglb.ts` is generated: what the shipped GLB holds.
 - `shared/src/level.ts`: the arena through Platform (the web build; the start of the three.js port).
 - `platforms/dcl/src/level.ts`: builds the pads, shelters, vents, runes, the gate, sky, fog and lightning, and places the decoration.
-- `platforms/dcl/src/fight.ts`: flow, phases, the Overload, the attack scheduler, damage to the Sentinel, the pause while the talent tray is open, stats and style score, restart, debug hooks.
+- `platforms/dcl/src/fight.ts`: flow, phases, the Overload, the attack scheduler, damage to the Titan, the pause while the talent tray is open, stats and style score, restart, debug hooks.
 - `platforms/dcl/src/cinema.ts`: the intro and outro videos (a camera cut to a screen; skipped on a client that can't play them).
 - `shared/src/spire/score.ts`: the end screen's style score and ranks.
 - `platforms/dcl/src/climb.ts`: tier charging, the storm chasing you up, charged-stone damage and slow, wash-back.
@@ -833,7 +849,7 @@ Most of this hasn't been run in a client yet. Run it with the Explorer MCP or `n
 - **How sheltering feels** with the eye always at the centre: do the arch and slab lean-tos read as "duck in here" (open side outward, back wall towards the eye)? Is the back wall in the way when you climb or dodge a ring on the Terrace and Gallery? Are the parapets and stub walls (now wider, and the stubs taller) easy to get behind in time?
 - **Fall wash-back**: the fade, the 15 HP, landing on an entry pad of the fight tier.
 - **Restart mid-climb**: start the fight, let a tier reach CHARGING or charged, stand on charged stone (slowed), then press Restart and the end-screen Retry, also inside a vent column and during a gust. No tier should keep flickering, no updraft or gust should push you, you should not be slowed, the screen should fade in from black, and the timer tick should restart.
-- **The talent tray**: press Level up mid-fight. The fight pauses (clock, Sentinel, adds, wisp, cooldowns), your avatar can't move and the models hold still. Tap E moves the highlight, holding E 0.4 s takes it (a gold bar fills), and with the mouse freed a click highlights a card and a second click takes it. There is no timeout.
+- **The talent tray**: press Level up mid-fight. The fight pauses (clock, Titan, adds, wisp, cooldowns), your avatar can't move and the models hold still. Tap E moves the highlight, holding E 0.4 s takes it (a gold bar fills), and with the mouse freed a click highlights a card and a second click takes it. There is no timeout.
 - On a win or death with Shardlings alive, they vanish (none frozen behind the end screen). The 0:00 finale's thunder plays, the vent whoosh plays when the tiers rise, plus the clap ring sound.
 - **Vents in the Bowl** stand on a tier's outer edge and you step outward 1.5–2 m onto the next tier at the top: does the lift carry you high enough to step across, and is it obvious which way to step?
 - **Gallery → Ramparts vents** are at r 20.75, so you need about a 1.25 m step inward to land on the platforms (outer faces at r ≈ 18).

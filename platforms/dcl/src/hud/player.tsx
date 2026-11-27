@@ -1,6 +1,8 @@
 // Bottom of the screen: the player block (bottom left: the level on a yellow ink splat, the big HP number,
 // brush-stroke HP and XP bars) and the kit (bottom right: the wisp's ink medallion, then one inked square per
-// ability with its key on a tab and its cooldown inside).
+// ability with its key on a tab and its cooldown inside). On a touch screen the squares are the buttons: they stand
+// in a column on the right, above the client's own buttons, and the blade and the wisp sit at the bottom centre,
+// between the client's stick and buttons.
 import ReactEcs, { UiEntity } from '@dcl/sdk/react-ecs'
 import { Color4 } from '@dcl/sdk/math'
 import { CHIPS } from '@shared/spire/onboarding'
@@ -13,6 +15,8 @@ import { ui } from './art'
 import { BrushBar, Glyph, Img, SlabBox, slabBoxW, textW, Txt } from './parts'
 import { BRUSH, INKTILE, SLABS, STAGE_COL } from './shapes'
 import { anim, C, clamp01, easeOut, hex, mix, num, wave, withA } from './theme'
+import { view } from './view'
+import { touchDown, touchUp } from '../touch'
 
 const H = T.HUD
 
@@ -97,6 +101,11 @@ export const nextHudLayout = () => (hudLayout.at = HUD_LAYOUTS[(HUD_LAYOUTS.inde
  * shifted `s` px right. Measured from the 2172 x 724 original, scaled to FW.
  */
 const FW = 400
+/** The touch layout's bottom row: the blade, a gap, the wisp badge (about 130 wide), centred. */
+const TOUCH_ROW = FW + 24 + 130
+/** The blade's left edge: just right of the client's chat bar, or centred in the touch layout's bottom row (its
+ * level splat hangs 25 px out on the left). */
+const bladeLeft = () => (view.touch ? Math.round((view.w - TOUCH_ROW) / 2) + 25 : 540)
 const PHASE_RED = hex(STAGE_COL[3]) // the last phase's colour, for low HP
 const FK = FW / 2172
 const fr = (x: number, top: number, bottom: number, w: number, s: number) => ({ x: x * FK, top: top * FK, h: (bottom - top) * FK, w: w * FK, s: s * FK })
@@ -166,7 +175,7 @@ function Blade(props: { fills: { from?: number; to: number; color: Color4 }[]; x
   const hpW = Math.ceil(textW(hpText, 28, 'archivo') + 10)
   const xpW = Math.ceil(textW(props.xpLabel, 12, 'archivo') + 8)
   return (
-    <UiEntity uiTransform={{ positionType: 'absolute', position: { left: 540, bottom: 26 }, width: FW, height: FH }}>
+    <UiEntity uiTransform={{ positionType: 'absolute', position: { left: bladeLeft(), bottom: view.touch ? 16 : 26 }, width: FW, height: FH }}>
       <Img name={F.img} w={FW} h={FH} abs={{ top: 0, left: 0 }} fallback={C.ink} />
       {parts}
       <Txt v={hpText} size={28} w={hpW} h={Math.round(F.num.bottom - F.num.top)} face="archivo" align="middle-right" outline={2} shadow={3} color={props.low ? mix(C.white, PHASE_RED, wave()) : C.white} abs={{ top: Math.round(F.num.top), left: Math.round(F.num.right - hpW) }} />
@@ -237,8 +246,11 @@ function Slot(props: { key?: string; id: AbilityId }) {
   const secs = cd >= 1 ? `${Math.ceil(cd)}` : cd.toFixed(1)
   const tabW = slabBoxW('chip', Math.max(24, Math.ceil(textW(A.key, 18, 'archivo') + 14)))
   const inner = SQ - 10
+  // On a touch screen the square is the button (down / up, so the Lance can be held) and has no key tab.
+  const touch = view.touch
+  const listen = touch ? { onMouseDown: () => touchDown(id), onMouseUp: () => touchUp(id), onMouseLeave: () => touchUp(id) } : {}
   return (
-    <UiEntity uiTransform={{ width: TILE, height: TILE + TAB, flexShrink: 0, margin: { left: 10 } }}>
+    <UiEntity uiTransform={{ width: TILE, height: TILE + TAB, flexShrink: 0, margin: touch ? { top: 10 } : { left: 10 } }} {...listen}>
       <UiEntity uiTransform={{ positionType: 'absolute', position: { top: TAB, left: 0 }, width: TILE, height: TILE }}>
         <Img name="inktile" w={TILE} h={TILE} color={face} abs={{ top: 0, left: 0 }} fallback={face} />
         <Img name="inktile_rim" w={TILE} h={TILE} color={cooling ? C.slotOff : rim} abs={{ top: 0, left: 0 }} />
@@ -251,15 +263,34 @@ function Slot(props: { key?: string; id: AbilityId }) {
         ) : null}
         {cooling ? <Txt v={secs} size={32} w={SQ} h={SQ} face="archivo" outline={2} shadow={3} abs={{ top: TI, left: TI }} /> : null}
       </UiEntity>
-      <SlabBox name="chip" w={tabW} tint={cooling ? C.slotOff : C.yel} abs={{ top: 0, left: -6 }}>
-        <Txt v={A.key} size={18} w={tabW - 12} h={SLABS.chip.h} face="archivo" color={cooling ? C.cyan : C.ink} />
-      </SlabBox>
+      {touch ? null : (
+        <SlabBox name="chip" w={tabW} tint={cooling ? C.slotOff : C.yel} abs={{ top: 0, left: -6 }}>
+          <Txt v={A.key} size={18} w={tabW - 12} h={SLABS.chip.h} face="archivo" color={cooling ? C.cyan : C.ink} />
+        </SlabBox>
+      )}
     </UiEntity>
   )
 }
 
 function Kit() {
   const ids = T.ABILITY_ORDER
+  if (view.touch) {
+    // The squares in a column on the right, centred down the screen but under the clock; the wisp beside the blade.
+    const colH = ids.length * (TILE + TAB + 10)
+    const top = Math.max(220, Math.round(view.h / 2 - colH / 2))
+    return (
+      <UiEntity uiTransform={{ positionType: 'absolute', position: { top: 0, left: 0 }, width: '100%', height: '100%' }}>
+        <UiEntity uiTransform={{ positionType: 'absolute', position: { right: 48, top }, flexDirection: 'column', alignItems: 'flex-end' }}>
+          {ids.map((id) => (
+            <Slot key={id} id={id} />
+          ))}
+        </UiEntity>
+        <UiEntity uiTransform={{ positionType: 'absolute', position: { left: bladeLeft() + FW + 24, bottom: 16 }, flexDirection: 'row', alignItems: 'flex-end' }}>
+          <WispBadge />
+        </UiEntity>
+      </UiEntity>
+    )
+  }
   return (
     <UiEntity uiTransform={{ positionType: 'absolute', position: { right: 56, bottom: 40 }, flexDirection: 'row', alignItems: 'flex-end' }}>
       <WispBadge />

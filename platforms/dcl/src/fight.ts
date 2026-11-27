@@ -39,6 +39,7 @@ import {
   freshCooldowns,
   freshStats,
   freshTalents,
+  freshXpCurve,
   phaseDef,
   resetHud,
   run,
@@ -47,7 +48,8 @@ import {
   seenWarnings,
   tickHud,
   warnFor,
-  warning
+  warning,
+  xpToNext
 } from './state'
 import { sfx, stopAllSfx } from './sfx'
 import { attackBusy, attackNames, beginCast, clapOut, debugCast, debugClap, debugGust, finalSkyfall, resetStorm, stormHooks, updateStorm } from './storm'
@@ -141,6 +143,7 @@ export function restart() {
     maxHp: T.PLAYER_HP,
     level: 1,
     xp: 0,
+    xpCurve: freshXpCurve(),
     cooldowns: freshCooldowns(),
     talents: freshTalents(),
     talentOrder: [],
@@ -575,7 +578,7 @@ export function debugXp(n: number) {
 }
 
 export function debugLevel() {
-  const need = (T.XP_TO_NEXT[run.level - 1] ?? 0) - run.xp
+  const need = xpToNext() - run.xp
   if (need > 0) grantXp(need, playerChest())
   else say('Max level.')
 }
