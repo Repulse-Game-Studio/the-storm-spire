@@ -14,6 +14,7 @@ import { setupGuide } from './guide'
 import { setupLevel } from './level'
 import { setupPlayer } from './player'
 import { setupPotions } from './potions'
+import { setupPractice } from './practice'
 import { setupPreload } from './preload'
 import { setupSentinel } from './sentinel'
 import { setupMusic } from './music'
@@ -34,6 +35,7 @@ export function main() {
   setupAdds()
   setupPotions()
   setupPlayer()
+  setupPractice() // after the player: its crystals are spark targets
   setupCompanion()
   setupFight()
   setupCinema()

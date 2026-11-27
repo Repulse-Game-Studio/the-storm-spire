@@ -13,8 +13,9 @@ import type * as Layout from './layout'
 import type { Pad, Shelter } from './layout'
 
 /** What a placement is for: tests check each role's rules. */
-export type DecoRole = 'peak' | 'under' | 'ruin' | 'shelter' | 'gate' | 'camp' | 'crag' | 'cloud'
-export type Deco = { m: string; role: DecoRole; x: number; y: number; z: number; sx: number; sy: number; sz: number; yaw: number }
+export type DecoRole = 'peak' | 'under' | 'hang' | 'ruin' | 'shelter' | 'gate' | 'camp' | 'crag' | 'cloud'
+/** `flip`: upside down (180 deg about the model's local X), so a base-pivot model hangs down from (x, y, z). */
+export type Deco = { m: string; role: DecoRole; x: number; y: number; z: number; sx: number; sy: number; sz: number; yaw: number; flip?: boolean }
 
 export const SLAB = 1 // pad slab thickness (level.ts uses the same)
 export const MAX_Y = 81
@@ -136,8 +137,10 @@ export function buildDecor(L: typeof Layout): { decor: Deco[]; clouds: Deco[]; c
     }
   }
   role = 'ruin'
-  colonnade(0, 34.8, 15, 4.2)
-  colonnade(1, 24.6, 20, 3.2)
+  colonnade(0, 16.2, 20, 3.6)
+  colonnade(1, 26.3, 18, 3.4)
+  colonnade(2, 35.3, 15, 3.2)
+  colonnade(3, 43.3, 12, 4.5)
 
   /** Storm-glass clusters at a tier's rim (dim steel, so they read as rock, not Shardlings). */
   function glassAt(tier: number, r: number, degs: number[], size: number) {
@@ -149,14 +152,14 @@ export function buildDecor(L: typeof Layout): { decor: Deco[]; clouds: Deco[]; c
       put('storm_glass', p.x, y, p.z, s, s, s, jitter(0, 360))
     }
   }
-  glassAt(0, 34.5, [52, 98, 172, 196, 248, 322, 352], 2.2)
-  glassAt(1, 24.2, [20, 70, 118, 160, 250, 300], 1.6)
-  glassAt(3, 9.8, [30, 120, 210, 300], 1.5)
+  glassAt(0, 15.8, [52, 98, 172, 196, 248, 322, 352], 1.6)
+  glassAt(1, 25.8, [20, 70, 118, 160, 250, 300], 1.8)
+  glassAt(3, 42.8, [35, 145, 215, 325], 2.2)
 
-  // Statues on two rampart platforms' outer edges, looking in at the eye.
-  for (const deg of [30, 150]) {
-    const p = pol(17, deg + 4)
-    put(deg === 30 ? 'statue_stag' : 'statue_fox', p.x, TIER_Y[2], p.z, 2.4, 2.4, 2.4, deg + 90)
+  // Statues on two rampart platforms' outer edges (beside their vents), looking in at the Titan.
+  for (const deg of [48, 132]) {
+    const p = pol(35.2, deg)
+    put(deg === 48 ? 'statue_stag' : 'statue_fox', p.x, TIER_Y[2], p.z, 2.4, 2.4, 2.4, deg + 90)
   }
 
   // ---------------- Shelter dressing (visual only; level.ts keeps the box colliders) ----------------
@@ -209,13 +212,24 @@ export function buildDecor(L: typeof Layout): { decor: Deco[]; clouds: Deco[]; c
   put('statue_fox', SPAWN.x + 6.5, 0, SPAWN.z - 0.5, 2.2, 2.2, 2.2, 160)
   for (const [dx, dz, s] of [[-9, -1, 2.6], [8.5, 3, 2], [-7.5, 5, 1.6], [10, -2.5, 3]] as const) put('boulder', SPAWN.x + dx, 0, SPAWN.z + dz, s, s * 0.9, s, jitter(0, 360))
 
-  // The path from the camp to the trail: broken columns either side, a few rocks between them.
-  for (let z = CAMP_PATH.z0 + 1.5, i = 0; z < CAMP_PATH.z1 - 0.5; z += 3, i++) {
+  // The path from the camp to the trail (the CAMP_ROUTE S-bend): broken columns either side, a few rocks beside them.
+  // Columns that would land on the path's other legs (where it doubles back) are left out.
+  const onPath = (x: number, z: number, m: number) =>
+    L.PRACTICE_CRYSTALS.some((p) => Math.hypot(p.x - x, p.z - z) < 1.6 + m) ||
+    L.CAMP_ROUTE.slice(1).some((b, k) => {
+      const a = L.CAMP_ROUTE[k], dx = b.x - a.x, dz = b.z - a.z
+      const t = Math.max(0, Math.min(1, ((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz)))
+      return Math.hypot(x - (a.x + dx * t), z - (a.z + dz * t)) < CAMP_PATH.w / 2 + m
+    })
+  for (const s of L.routeSpots(3, 1.5, 0.5)) {
+    const c = Math.cos(rad(s.yaw)), sn = Math.sin(rad(s.yaw))
     for (const side of [-1, 1]) {
-      const h = (i + (side > 0 ? 1 : 0)) % 3 === 2 ? jitter(1.2, 1.8) : jitter(2.6, 3.4) // every third one broken off
-      put(side > 0 ? 'column' : 'column_b', CAMP_PATH.x + side * (CAMP_PATH.w / 2 + 1), 0, z, h, h, h, jitter(0, 360))
+      const h = (s.i + (side > 0 ? 1 : 0)) % 3 === 2 ? jitter(1.2, 1.8) : jitter(2.6, 3.4) // every third one broken off
+      const o = side * (CAMP_PATH.w / 2 + 1)
+      if (!onPath(s.x + o * c, s.z + o * sn, 0.6)) put(side > 0 ? 'column' : 'column_b', s.x + o * c, 0, s.z + o * sn, h, h, h, jitter(0, 360))
     }
-    if (i % 2 === 1) put('boulder', CAMP_PATH.x + (i % 4 === 1 ? -1 : 1) * (CAMP_PATH.w / 2 + 3.2), 0, z + 1.5, 1.6, 1.4, 1.6, jitter(0, 360))
+    const o = (s.i % 4 === 1 ? -1 : 1) * (CAMP_PATH.w / 2 + 3.2)
+    if (s.i % 2 === 1 && !onPath(s.x + o * c, s.z + o * sn, 1.2)) put('boulder', s.x + o * c, 0, s.z + o * sn, 1.6, 1.4, 1.6, jitter(0, 360))
   }
 
   // ---------------- The cliff rim around the scene edge ----------------
@@ -225,16 +239,32 @@ export function buildDecor(L: typeof Layout): { decor: Deco[]; clouds: Deco[]; c
 
   role = 'crag'
   const RIM_STEP = 7
+  /**
+   * The underside (lowest rock) of every floating tier a footprint at distance `d` from CENTER, `reach` across,
+   * would stand under (radially; the arcs run all the way round). Infinity if none: then it may stand full height.
+   */
+  const underside = (d: number, reach: number) =>
+    PADS.filter((p) => p.tier >= 1 && p.kind === 'arc' && d - reach < p.rOut + 0.5 && d + reach > p.rIn - 0.5).reduce(
+      (lo, p) => Math.min(lo, p.y - SLAB - HANG[p.tier] - 0.5),
+      Infinity
+    )
   // The south row is only 16 m deep and holds the camp: its crags are slim spires, so they stay behind the plaza.
+  // Along the other edges the Crown runs 4 m from the cliff: crags that would reach under it are slim spires too,
+  // and stop below its underside, so they read as the cliff holding the ring up.
   const rim = (x: number, z: number, i: number, slim = false) => {
+    const place = (slimNow: boolean) => {
+      const w = slimNow ? jitter(3.8, 4.6) : i % 3 === 0 ? jitter(7, 8.5) : jitter(8.5, 10)
+      const inset = w * 0.72 // the crag's half-diagonal: its footprint stays inside the edge
+      const cx = Math.min(SCENE_SIZE - inset, Math.max(inset, x))
+      const cz = Math.min(SCENE_SIZE - inset, Math.max(SCENE_MIN_Z + inset, z))
+      return { w, cx, cz, under: underside(Math.hypot(cx - CENTER.x, cz - CENTER.z), inset) }
+    }
+    let c = place(slim)
+    if (!slim && c.under < Infinity) c = place((slim = true))
     const tall = slim || i % 3 === 0
-    const w = slim ? jitter(3.8, 4.6) : tall ? jitter(7, 8.5) : jitter(8.5, 10)
-    const h = RIM_WALL_H * (tall ? jitter(0.95, 1.15) : jitter(0.7, 0.95))
-    const inset = w * 0.72 // the crag's half-diagonal: its footprint stays inside the edge
-    const cx = Math.min(SCENE_SIZE - inset, Math.max(inset, x))
-    const cz = Math.min(SCENE_SIZE - inset, Math.max(SCENE_MIN_Z + inset, z))
-    if (tall) put('crag_spire', cx, 0, cz, w, h / 1.4, w, jitter(0, 360))
-    else put('crag_pile', cx, 0, cz, w, h / 0.96, w, jitter(0, 360))
+    const h = Math.min(c.under, RIM_WALL_H * (tall ? jitter(0.95, 1.15) : jitter(0.7, 0.95)))
+    if (tall) put('crag_spire', c.cx, 0, c.cz, c.w, h / 1.4, c.w, jitter(0, 360))
+    else put('crag_pile', c.cx, 0, c.cz, c.w, h / 0.96, c.w, jitter(0, 360))
   }
   let n = 0
   for (let x = 0; x <= SCENE_SIZE; x += RIM_STEP) {
@@ -247,7 +277,7 @@ export function buildDecor(L: typeof Layout): { decor: Deco[]; clouds: Deco[]; c
   }
   // Distant peaks in the four corners (the scene's square leaves room there).
   for (const deg of [45, 135, 225, 315]) {
-    const p = pol(51, deg)
+    const p = pol(55, deg) // out past the Crown's corners
     const w = deg === 225 || deg === 315 ? 13 : 15
     put('mountains', p.x, 0, p.z, w, w * 1.6, w * 0.9, deg + 90)
   }

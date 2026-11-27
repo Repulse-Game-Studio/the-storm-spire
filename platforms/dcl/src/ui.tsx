@@ -8,6 +8,7 @@ import { BossHud, CastSlot, tickCastSlot } from './hud/boss'
 import { Cinema, Fade, Flash, LanceBar, PhaseChange, SkillPop, Vignette } from './hud/banner'
 import { cinema } from './cinema'
 import { Debug } from './hud/debug'
+import { KitCard } from './hud/kitcard'
 import { LevelUp } from './hud/levelup'
 import { BottomHud, tickPlayerHud } from './hud/player'
 import { EndScreen, Lobby } from './hud/screens'
@@ -27,6 +28,7 @@ function Root() {
       <Vignette />
       <BossHud />
       <Lobby />
+      <KitCard />
       <CastSlot />
       <SkillPop />
       <LanceBar />

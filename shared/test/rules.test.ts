@@ -35,22 +35,25 @@ test('padContains: box yaw convention (local +X -> (cos,sin) in x,z)', () => {
 })
 
 test('surfaceAt', () => {
-  const p = pol(21, 45)
-  assert.equal(R.surfaceAt(PADS, p.x, p.z, 5), 4)
-  assert.equal(R.surfaceAt(PADS, p.x, p.z, 17), 16)
-  assert.equal(R.surfaceAt(PADS, p.x, p.z, 13), 4) // 12 m apart: 13 is still above the Terrace
+  const t = pol(12, 45) // on the Terrace
+  const g = pol(22, 45) // on the Gallery: the Bowl's tiers don't overlap, so there's only air under it
+  assert.equal(R.surfaceAt(PADS, t.x, t.z, 5), 4)
+  assert.equal(R.surfaceAt(PADS, t.x, t.z, 17), 4) // nothing above the Terrace stops it from below
+  assert.equal(R.surfaceAt(PADS, g.x, g.z, 17), 16)
+  assert.equal(R.surfaceAt(PADS, g.x, g.z, 13), -30) // under the Gallery, nothing
   assert.equal(R.surfaceAt(PADS, 0.5, 0.5, 50), -30)
 })
 
 test('padUnder', () => {
-  const p = pol(21, 45)
-  assert.equal(R.padUnder(PADS, { x: p.x, y: 16, z: p.z }, 0.3)?.tier, 1)
-  assert.equal(R.padUnder(PADS, { x: p.x, y: 12, z: p.z }, 0.3)?.tier, 0)
+  const t = pol(12, 45), g = pol(22, 45)
+  assert.equal(R.padUnder(PADS, { x: g.x, y: 16, z: g.z }, 0.3)?.tier, 1)
+  assert.equal(R.padUnder(PADS, { x: t.x, y: 4, z: t.z }, 0.3)?.tier, 0)
+  assert.equal(R.padUnder(PADS, { x: g.x, y: 12, z: g.z }, 0.3), null)
   assert.equal(R.padUnder(PADS, { x: 0.5, y: 8, z: 0.5 }, 0.3), null)
 })
 
 test('solidAt', () => {
-  const p = pol(21, 45)
+  const p = pol(22, 45)
   assert.ok(R.solidAt(PADS, { x: p.x, y: 15.7, z: p.z }, 1))
   assert.ok(!R.solidAt(PADS, { x: p.x, y: 14.5, z: p.z }, 1))
   assert.ok(!R.solidAt(PADS, { x: p.x, y: 16.2, z: p.z }, 1))

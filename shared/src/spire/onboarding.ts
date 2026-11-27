@@ -22,6 +22,29 @@ export const LOBBY = {
   rule: 'YOU HAVE'
 }
 
+/**
+ * The kit card (right of the screen) from the camp to the gate: what you have and what each key does. `glyph` is the
+ * HUD icon (uiatlas.ts), `key` the key cap ('' = none). One short line each: it's read while walking.
+ */
+export const KIT_CARD = {
+  title: 'YOUR KIT',
+  rows: [
+    { glyph: 'wisp', key: '', name: 'YOUR WISP', line: 'Shoots for you, all on its own. You dodge' },
+    { glyph: 'ward', key: 'F', name: 'GROUNDING WARD', line: 'Tap as an orb reaches you to parry it' },
+    { glyph: 'dash', key: '1', name: 'GALE DASH', line: 'Dash out of red discs and rings' },
+    { glyph: 'lance', key: '2', name: 'BEACON LANCE', line: 'Hold, then release at the glowing core' }
+  ],
+  /** The last lines, without an icon: jumping and climbing. */
+  tips: ['JUMP the rings · JUMP twice for violet ones', 'Ride the mint updrafts up when the storm climbs'],
+  /** A hint about the crystals at the foot of the trail. */
+  crystals: 'Walk past the crystals: your wisp shoots them for XP'
+}
+
+/** The status line when a practice crystal shatters. */
+export const PRACTICE = {
+  shattered: (xp: number) => `Crystal shattered: +${xp} XP`
+}
+
 // ---------------- The urgent status line ----------------
 
 export type ObjectiveState = {

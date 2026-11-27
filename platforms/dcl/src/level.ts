@@ -1,18 +1,16 @@
 // The Storm Spire level runtime: pads (arcs built from box segments) around an open centre, shelters,
 // vents, runes, the Terrace gate, night sky + fog and distant lightning. Pure rules live in rules.ts, data in layout.ts.
-// Art: the decoration models (rock under every tier, ruins, crags, clouds) come from decor.ts. Gameplay pieces stay
+// Art: the look (looks.ts: decoration, clouds, textured pad faces, sky) is built by ./looks.ts. Gameplay pieces stay
 // primitives: the pads (they recolour when a tier charges), vents, runes and shelter roofs. Where a model dresses a
 // shelter or the gate, the primitive underneath is an invisible collider, so cover and collisions are unchanged.
 // Box yaw convention (layout.ts): local +X = world (cos yaw, sin yaw). SDK Quaternion.fromEulerDegrees(0, a, 0)
 // maps local +X to (cos a, -sin a), so the SDK angle is -yaw (see `rot`).
-import { engine, EnvironmentFog, Entity, GltfNodeModifiers, Physics, SkyboxTime, Transform } from '@dcl/sdk/ecs'
-import * as Layout from '@shared/spire/layout'
-import { buildDecor } from '@shared/spire/decor'
+import { CameraModeArea, CameraType, ColliderLayer, engine, EnvironmentFog, Entity, GltfNodeModifiers, MeshCollider, Physics, SkyboxTime, Transform } from '@dcl/sdk/ecs'
 import { padBoxes, shelterParts, SLAB } from '@shared/spire/arena'
 import { Color3, Color4, Quaternion } from '@dcl/sdk/math'
 import { glassBurst, shardBurst } from './fx'
 import {
-  BLOCKERS, CENTER, GATE, PADS, RIM_WALL_H, RUNE_SPOTS, SCENE_MIN_Z, SCENE_SIZE, SHELTERS, TIER_Y, VENTS
+  BLOCKERS, CENTER, GATE, PADS, RIM_WALL_H, RUNE_SPOTS, SCENE_MIN_Z, SCENE_SIZE, SHELTERS, TIER_Y, VENT_LIDS, VENTS
 } from '@shared/spire/layout'
 import type { Pad } from '@shared/spire/layout'
 import { box, cylinder, hide, isMe, model, paint, place, playerChest, playerFeet, rand, rgb, shuffle, tuning, v3, V3, zone } from './lib'
@@ -20,6 +18,7 @@ import * as R from '@shared/spire/rules'
 import type { TierCharge } from '@shared/spire/rules'
 import { alpha, HUE } from './palette'
 import { sfx } from './sfx'
+import { applyLook, lookState, lookTargets, setupLookSpin, tintTier } from './looks'
 import { setWindTunnel, windTunnel } from './updraft'
 import { T } from '@shared/spire/tuning'
 
@@ -70,13 +69,29 @@ export function setupLevel() {
   setupVents()
   setupGate()
   setupRunes()
+  setupCamera()
+  applyLook(lookState.key)
   resetLevel()
+}
+
+/**
+ * Third person only, everywhere in the scene: first person hides your avatar, the rings you jump and the discs under
+ * your feet. (The cinematics' virtual camera still takes over while a video plays.)
+ */
+function setupCamera() {
+  const e = engine.addEntity()
+  const depth = SCENE_SIZE - SCENE_MIN_Z
+  place(e, v3(SCENE_SIZE / 2, 50, SCENE_MIN_Z + depth / 2), v3(1, 1, 1))
+  CameraModeArea.create(e, { area: v3(SCENE_SIZE, 100, depth), mode: CameraType.CT_THIRD_PERSON })
 }
 
 function buildPad(p: Pad) {
   for (const b of padBoxes(p, CENTER)) {
     const e = box(v3(b.x, b.y, b.z), v3(b.w, b.h, b.d), COLORS.stone, { collider: true, rotation: rot(b.yaw) })
-    if (p.tier >= 0) tierPads[p.tier].push(e)
+    if (p.tier >= 0) {
+      tierPads[p.tier].push(e)
+      lookTargets.bodies[p.tier].push(e)
+    } else lookTargets.approach.push(e)
   }
 }
 
@@ -89,9 +104,9 @@ function buildShelter(s: (typeof SHELTERS)[number]) {
   }
   for (const b of shelterParts(s, TIER_Y)) {
     const at = v3(b.x, b.y, b.z), size = v3(b.w, b.h, b.d), rotation = rot(b.yaw)
-    if (b.part === 'roof') box(at, size, s.look === 'slab' ? COLORS.stone : COLORS.stoneDark, { collider: true, rotation })
+    if (b.part === 'roof') lookTargets.roofs.push(box(at, size, s.look === 'slab' ? COLORS.stone : COLORS.stoneDark, { collider: true, rotation }))
     // Dim steel trim along the top so shelters read in the dark (decoration: it mustn't look like a gameplay colour).
-    else if (b.part === 'trim') box(at, size, COLORS.trim, { glow: true, intensity: 0.5, rotation })
+    else if (b.part === 'trim') lookTargets.trims.push(box(at, size, COLORS.trim, { glow: true, intensity: 0.5, rotation }))
     // Pillars, back walls and walls are dressed with models (decor.ts): their boxes are invisible colliders.
     else box(at, size, COLORS.stoneDark, { collider: true, hidden: true, rotation })
   }
@@ -116,11 +131,8 @@ export function setTierLook(tier: number, c: TierCharge, flick: boolean) {
   const key = c === 'safe' ? 'safe' : `${c}${flick ? 1 : 0}`
   if (lookCache[tier] === key) return
   lookCache[tier] = key
-  for (const e of tierPads[tier]) {
-    if (c === 'safe') paint(e, COLORS.stone)
-    else if (c === 'crackle') paint(e, flick ? COLORS.crackleA : COLORS.crackleB, true, flick ? 0.9 : 0.4)
-    else paint(e, flick ? COLORS.chargedA : COLORS.chargedB, true, flick ? 2.2 : 1.3)
-  }
+  // The pad boxes and the look's textured faces (looks.ts) take the charge colours.
+  tintTier(tier, c, flick, COLORS)
 }
 
 // ---------------- Feet calibration ----------------
@@ -172,19 +184,51 @@ function setupVents() {
     const base = model('vent', v3(d.x, d.y, d.z), v3(m, m, m), { rotation: Quaternion.fromEulerDegrees(0, (vents.length * 47) % 360, 0) })
     const wind = windTunnel(d.x, d.y, d.z, h, d.r)
     const vent = { base, wind, trigger: base, to: d.to, x: d.x, z: d.z, y: d.y, h, r: d.r, active: false, inside: false } as VentRt
+    // Its lid (layout.ts VENT_LIDS): a collider only while you ride this vent, so the lift can't overshoot your tier.
+    const L = VENT_LIDS[vents.length]
+    const lid = engine.addEntity()
+    place(lid, v3(L.x, L.y, L.z), v3(L.r * 2, 0.4, L.r * 2))
+    lids.push({ e: lid, left: 0 })
     vent.trigger = zone(v3(d.x, d.y + h / 2, d.z), v3(d.r * 2, h, d.r * 2), {
       enter: (who) => {
         if (!isMe(who)) return
         vent.inside = true
-        if (vent.active) pushVent(vent, true)
+        if (vent.active) {
+          armLid(vents.indexOf(vent), Infinity)
+          pushVent(vent, true)
+        }
       },
       exit: (who) => {
         if (!isMe(who)) return
         vent.inside = false
         Physics.removeForceFromPlayer(vent.trigger)
+        armLid(vents.indexOf(vent), LID_HOLD) // still rising: keep the lid a moment longer
       }
     })
     vents.push(vent)
+  }
+  engine.addSystem(updateLids)
+}
+
+// ---------------- Vent lids ----------------
+
+/** Seconds a lid stays solid after you leave its vent's lift (you're still rising, then you land). */
+const LID_HOLD = 3
+const lids: { e: Entity; left: number }[] = []
+
+/** Make lid `i` solid for `seconds` (Infinity: until you leave the vent). */
+function armLid(i: number, seconds: number) {
+  const l = lids[i]
+  if (!l) return
+  if (l.left <= 0) MeshCollider.setCylinder(l.e, 0.5, 0.5, ColliderLayer.CL_PHYSICS)
+  l.left = seconds
+}
+
+function updateLids(dt: number) {
+  for (const l of lids) {
+    if (l.left <= 0 || l.left === Infinity) continue
+    l.left -= dt
+    if (l.left <= 0) MeshCollider.deleteFrom(l.e)
   }
 }
 
@@ -346,7 +390,8 @@ export function updateRunes(dt: number, clock: number) {
 function setupDecor() {
   // Dark stone over the parcels' default grass (visual only: the parcel floor is still what you stand on).
   const depth = SCENE_SIZE - SCENE_MIN_Z
-  box(v3(CENTER.x, 0.01, SCENE_MIN_Z + depth / 2), v3(SCENE_SIZE, 0.02, depth), COLORS.ground)
+  // 5 cm thick so its top stays clear of the parcel's own floor at y 0 (2 cm flickered at a distance).
+  lookTargets.ground.push(box(v3(CENTER.x, 0.025, SCENE_MIN_Z + depth / 2), v3(SCENE_SIZE, 0.05, depth), COLORS.ground))
   // The scene edge: a dark cliff wall RIM_WALL_H tall (the crags of the rim stand in front of it and hide its flat
   // face; it closes their gaps so the client's terrain and trees outside never show), and an invisible collider above
   // it to 90 m so nobody walks, jumps or glides out.
@@ -357,20 +402,11 @@ function setupDecor() {
     [0.25, SCENE_MIN_Z + depth / 2, 0.5, depth],
     [SCENE_SIZE - 0.25, SCENE_MIN_Z + depth / 2, 0.5, depth]
   ]) {
-    box(v3(x, RIM_WALL_H / 2, z), v3(w, RIM_WALL_H, d), COLORS.cliff)
+    lookTargets.cliffs.push(box(v3(x, RIM_WALL_H / 2, z), v3(w, RIM_WALL_H, d), COLORS.cliff))
     box(v3(x, H / 2, z), v3(w, H, d), COLORS.ground, { collider: true, hidden: true })
   }
-  const { decor, clouds } = buildDecor(Layout)
-  for (const d of decor) model(d.m, v3(d.x, d.y, d.z), v3(d.sx, d.sy, d.sz), { rotation: rot(d.yaw) })
-  // The cloud ring turns slowly around the spire (cloudLimit keeps it inside the scene).
-  const ring = engine.addEntity()
-  place(ring, v3(CENTER.x, 0, CENTER.z), v3(1, 1, 1))
-  for (const d of clouds) model(d.m, v3(d.x, d.y, d.z), v3(d.sx, d.sy, d.sz), { parent: ring, rotation: rot(d.yaw) })
-  let a = 0
-  engine.addSystem((dt) => {
-    a = (a + CLOUD_SPIN * dt) % 360
-    Transform.getMutable(ring).rotation = Quaternion.fromEulerDegrees(0, a, 0)
-  })
+  // The decoration, the clouds and the textured pad faces are the look's (looks.ts applyLook, from setupLevel).
+  setupLookSpin(CLOUD_SPIN)
 }
 
 // ---------------- Sky, fog, distant lightning ----------------
@@ -417,6 +453,10 @@ export function resetLevel() {
     Physics.removeForceFromPlayer(v.trigger)
     v.active = true // force a full repaint and rescale below
     setVent(v, false)
+  }
+  for (const l of lids) {
+    if (l.left > 0) MeshCollider.deleteFrom(l.e)
+    l.left = 0
   }
   clearRunes()
 }

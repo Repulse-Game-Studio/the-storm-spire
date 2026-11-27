@@ -8,7 +8,7 @@
     "node": ">=22.18"
   },
   "scripts": {
-    "setup": "npm install && npm --prefix platforms/dcl install && npm --prefix platforms/web install",
+    "setup": "npm install && npm --prefix platforms/dcl install && npm --prefix platforms/web install && npm run fantasy",
     "dcl": "npm --prefix platforms/dcl start --",
     "dcl:web": "npm --prefix platforms/dcl start -- --web",
     "dcl:proton": "bash tools/launch-dcl-proton.sh",
@@ -29,6 +29,7 @@
     "sfx": "node tools/make-audio.mjs",
     "fx": "node tools/make-fx.mjs",
     "fxlab": "npm --prefix platforms/dcl-fxlab start --",
+    "fantasy": "node tools/fetch-fantasy.mjs",
     "hud": "node tools/make-hud.mjs",
     "hud:preview": "node tools/hud-preview/serve.mjs",
     "preview:art": "node tools/preview-art.mjs"

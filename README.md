@@ -40,7 +40,7 @@ The design, every number, the art and the in-client checklist are in
 Requires **Node.js 22.18** or later.
 
 ```bash
-npm run setup     # install everything (once)
+npm run setup     # install everything (once); also fetches the Creator Hub assets, which aren't in the repo (see LICENSE)
 npm run dcl       # play it: Decentraland preview (opens the desktop client)
 npm run web       # three.js build: walk the arena (the fight isn't ported yet)
 npm test          # rules, layout, balance and art-placement tests, plus the model contract checks

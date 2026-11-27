@@ -34,6 +34,7 @@ import { fireFan, fireSunspark, playerHooks, SparkTarget } from './player'
 import { wispDmg, wispGap } from './progression'
 import { lineClear, pickWispTarget, wispAnchor, WispOffset } from '@shared/spire/rules'
 import { eye, eyePos } from './sentinel'
+import { practiceTarget } from './practice'
 import { run } from './state'
 import { T } from '@shared/spire/tuning'
 
@@ -316,6 +317,20 @@ function turn(w: Wisp, at: V3, dt: number) {
 }
 
 function tryFire(w: Wisp, at: V3) {
+  // In the lobby it shoots the practice crystals at the foot of the trail (practice.ts), and nothing else.
+  if (run.flow === 'lobby' && run.wisp) {
+    if (w.cd > 0) return
+    const t = practiceTarget(playerChest(), at)
+    if (!t) {
+      w.target = 'none'
+      return
+    }
+    w.target = 'prop'
+    fireSunspark(at, { kind: 'prop', point: t.point, prop: t.prop }, norm(t.point.x - at.x, t.point.y - at.y, t.point.z - at.z), wispDmg() * w.dmgMul)
+    w.cd = wispGap()
+    aimAt(w, t.point)
+    return
+  }
   // A running fight only (canAct).
   if (!run.wisp || !playerHooks.canAct()) {
     w.target = '-'

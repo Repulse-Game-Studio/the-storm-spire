@@ -8,7 +8,7 @@ import { CENTER, PADS, SCENE_MIN_Z, SCENE_SIZE, SHELTERS, TIER_Y, VENTS } from '
 import type { ArenaBox } from './spire/arena'
 import { padBoxes, shelterParts } from './spire/arena'
 import { buildDecor } from './spire/decor'
-import { TITAN } from './spire/look'
+import { TITAN, titanHover, titanScale } from './spire/look'
 import { T } from './spire/tuning'
 
 /**
@@ -81,10 +81,10 @@ export function buildLevel(p: Platform) {
  * its baked phase-1 look (the web build has no glow recolouring yet), playing its idle loop.
  */
 function buildSentinel(p: Platform): EntityId {
-  const s = TITAN.scale
+  const s = titanScale(0)
   const titan = p.spawnModel(
     Assets.model(TITAN.model),
-    { position: vec3(CENTER.x, TIER_Y[0] + T.EYE_ABOVE, CENTER.z), rotation: quatFromEulerDeg(0, 180, 0), scale: vec3(s, s, s) },
+    { position: vec3(CENTER.x, TIER_Y[0] + titanHover(s), CENTER.z), rotation: quatFromEulerDeg(0, 180, 0), scale: vec3(s, s, s) },
     { collider: false }
   )
   p.playAnimation(titan, 'idle', { loop: true })
