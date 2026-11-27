@@ -7,9 +7,10 @@
 // docs/concepts/boss/tempest-titan/CONTRACT.md. All body motion is in the clips: the game only moves, turns and scales
 // the root entity, and recolours the glow nodes with GltfNodeModifiers.
 //
-// Movement: it never leaves CENTER horizontally. Its core hovers at TIER_Y[tier] + EYE_ABOVE and only moves up and
-// down: riseToTier() when a new phase starts, setOverload() sinks it to TIER_Y[tier] + OVERLOAD_HOVER and back.
-// While `hold` is true (an attack charging) the height glide pauses.
+// Movement: it never leaves CENTER horizontally. Its core hovers at TIER_Y[tier] + titanHover(size) and only moves up
+// and down: riseToTier() when a new phase starts, setOverload() sinks it to TIER_Y[tier] + titanSunk(...) and back.
+// It grows as it climbs: each tier has its own size (look.ts titanScale), and it glides to the new size while it
+// rises. While `hold` is true (an attack charging) the glide pauses.
 //
 // Clips (a small state machine, timed on fight time):
 //   idle (idle_enraged in phase 4)
@@ -27,14 +28,15 @@
 // also what a client without GltfNodeModifiers shows all the time.
 //
 // Hit volume: the weak spot is the core itself (eyePos). The body sphere (T.EYE_RADIUS) sits TITAN.bodyBack
-// behind it, so rules.eyeHit's weak-spot zone (T.EYE_CORE_RADIUS) lands right on the core.
+// behind it, so rules.eyeHit's weak-spot zone (T.EYE_CORE_RADIUS) lands right on the core. All three are measured at
+// TITAN.scale and grow with the model: eye.scale is the current size over TITAN.scale (times the hit pop).
 import { Animator, EasingFunction, engine, Entity, GltfContainer, GltfNodeModifiers, Transform, Tween } from '@dcl/sdk/ecs'
 import { Color3, Color4, Quaternion } from '@dcl/sdk/math'
 import type { EntityId } from '@shared'
 import { Assets } from '@shared'
 import { CENTER, TIER_Y } from '@shared/spire/layout'
 import { eyeHit } from '@shared/spire/rules'
-import { Glow, GlowSlot, TITAN, TITAN_CLIPS, TITAN_GLOW, TITAN_GLOWS, TITAN_PHASE_SEAMS, TitanClip, TitanKind } from '@shared/spire/look'
+import { Glow, GlowSlot, TITAN, TITAN_CLIPS, TITAN_GLOW, TITAN_GLOWS, TITAN_PHASE_SEAMS, TitanClip, TitanKind, titanHover, titanScale, titanSunk } from '@shared/spire/look'
 import { TITAN_GLB } from '@shared/spire/titanglb'
 import type { StormAttack } from '@shared/spire/tuning'
 import { T } from '@shared/spire/tuning'
@@ -54,7 +56,7 @@ export const eye = {
   stage: 0,
   tier: 0,
   dead: false,
-  scale: 1, // the hit volume's scale factor (the hit pop); the model itself is TITAN.scale × this
+  scale: 1, // the hit volume's scale factor: the current size over TITAN.scale, times the hit pop
   hold: false,
   overload: false,
   flash: 0 // seconds of white flash left
@@ -64,20 +66,26 @@ let root: Entity
 let facing: V3 = v3(0, 0, -1)
 let yawDeg = 180
 let popT = 0
-let yCur = TIER_Y[0] + T.EYE_ABOVE
+let sCur = titanScale(0) // the model's size now (gliding to titanScale(tier) while it rises)
+let sFrom = sCur
+let sTo = sCur
+let yCur = TIER_Y[0] + titanHover(sCur)
 let yFrom = yCur
 let yTo = yCur
 let yT = 1
 let castColor: Color4 | null = null
 let glowKey = ''
-const targetY = () => TIER_Y[eye.tier] + (eye.overload ? T.OVERLOAD_HOVER : T.EYE_ABOVE)
+const targetY = () => {
+  const y = TIER_Y[eye.tier], s = titanScale(eye.tier)
+  return y + (eye.overload ? titanSunk(s, y) : titanHover(s))
+}
 const smooth = (k: number) => k * k * (3 - 2 * k)
 // The Platform adapter does the clip crossfades (Animator has none); it takes the entity as an opaque id.
 const rootId = () => root as unknown as EntityId
 
 export function setupSentinel() {
   root = engine.addEntity()
-  place(root, v3(CENTER.x, yCur, CENTER.z), v3(TITAN.scale, TITAN.scale, TITAN.scale))
+  place(root, v3(CENTER.x, yCur, CENTER.z), v3(sCur, sCur, sCur))
   GltfContainer.create(root, { src: ASSET_ROOT + Assets.model(TITAN.model), visibleMeshesCollisionMask: 0, invisibleMeshesCollisionMask: 0 })
   // No playing states: the client doesn't auto-play a clip; resetSentinel starts idle.
   Animator.create(root, { states: [] })
@@ -88,7 +96,8 @@ export function resetSentinel() {
   Tween.deleteFrom(root)
   Object.assign(eye, { stage: 0, tier: 0, dead: false, scale: 1, hold: false, overload: false, flash: 0 })
   popT = 0
-  yCur = yFrom = yTo = TIER_Y[0] + T.EYE_ABOVE
+  sCur = sFrom = sTo = titanScale(0)
+  yCur = yFrom = yTo = TIER_Y[0] + titanHover(sCur)
   yT = 1
   castColor = null
   eye.pos = v3(CENTER.x, yCur, CENTER.z)
@@ -98,8 +107,9 @@ export function resetSentinel() {
   const t = Transform.getMutable(root)
   t.position = v3(eye.pos.x, eye.pos.y, eye.pos.z)
   t.rotation = Quaternion.fromEulerDegrees(0, yawDeg, 0)
-  t.scale = v3(TITAN.scale, TITAN.scale, TITAN.scale)
-  followCore(eye.pos)
+  t.scale = v3(sCur, sCur, sCur)
+  eye.scale = sCur / TITAN.scale
+  followCore(eye.pos, eye.scale)
   anim.clip = ''
   play('idle', 'idle')
   glowKey = ''
@@ -114,7 +124,7 @@ export function setSentinelStage(i: number) {
   syncGlow()
 }
 
-/** Glide straight up (over CENTER) to the fight height of tier `t` over EYE_RISE_SECONDS. */
+/** Glide straight up (over CENTER) to the fight height of tier `t`, growing to its size, over EYE_RISE_SECONDS. */
 export function riseToTier(t: number) {
   eye.tier = t
   retarget()
@@ -154,7 +164,7 @@ export function holdStill(on: boolean) {
   eye.hold = on
 }
 
-/** Overload: dim, slump and sink (over CENTER) to TIER_Y + OVERLOAD_HOVER; recover and rise back when off. */
+/** Overload: dim, slump and sink (over CENTER) to TIER_Y + titanSunk; recover and rise back when off. */
 export function setOverload(on: boolean) {
   if (eye.overload === on) return
   eye.overload = on
@@ -168,6 +178,8 @@ export function setOverload(on: boolean) {
 function retarget() {
   yFrom = yCur
   yTo = targetY()
+  sFrom = sCur
+  sTo = titanScale(eye.tier)
   yT = 0
 }
 
@@ -191,6 +203,15 @@ export function shatterSentinel() {
 }
 
 export const eyePos = (): V3 => v3(eye.pos.x, eye.pos.y, eye.pos.z)
+
+/**
+ * Whether the Titan is drawn. The intro video is its entrance, so before the intro has played it stays hidden in the
+ * lobby; on a client that can't play the video it's shown from the start (fight.ts decides each frame).
+ */
+let shown = true
+export function setSentinelShown(on: boolean) {
+  shown = on
+}
 
 /** The core is the weak spot only while the boss charges an attack or is overloaded. */
 export const coreActive = () => !eye.dead && (eye.hold || eye.overload)
@@ -234,7 +255,7 @@ function updateClips(dt: number) {
   if (anim.mode === 'death') {
     const shrinkAt = anim.len - TITAN.deathShrinkSeconds
     if (anim.t - dt < shrinkAt && anim.t >= shrinkAt) {
-      const s = TITAN.scale
+      const s = sCur
       Tween.setScale(root, v3(s, s, s), v3(0.001, 0.001, 0.001), TITAN.deathShrinkSeconds * 1000, EasingFunction.EF_EASEINQUAD)
     }
     return
@@ -300,9 +321,9 @@ export function updateSentinel(dt: number, target: V3 | null) {
   if (!eye.hold && yT < 1) {
     yT = Math.min(1, yT + dt / T.EYE_RISE_SECONDS)
     yCur = lerp(yFrom, yTo, smooth(yT))
+    sCur = lerp(sFrom, sTo, smooth(yT))
   }
   eye.pos = v3(CENTER.x, yCur, CENTER.z)
-  followCore(eye.pos)
 
   // Turn toward the player about the vertical axis through the core (a giant doesn't pitch over), at a giant's pace.
   if (target && (target.x !== eye.pos.x || target.z !== eye.pos.z)) {
@@ -315,8 +336,11 @@ export function updateSentinel(dt: number, target: V3 | null) {
 
   // A small pop on a big hit (the hit volume pops with it).
   if (popT > 0) popT = Math.max(0, popT - dt)
-  eye.scale = 1 + (POP_SCALE - 1) * (popT / POP_SECONDS)
-  const s = TITAN.scale * eye.scale
+  const pop = 1 + (POP_SCALE - 1) * (popT / POP_SECONDS)
+  eye.scale = (sCur / TITAN.scale) * pop
+  // Hidden (before the intro reveals it): no model and its aura parked out of sight.
+  followCore(shown ? eye.pos : v3(CENTER.x, -40, CENTER.z), sCur / TITAN.scale)
+  const s = shown ? sCur * pop : 0
   const t = Transform.getMutable(root)
   t.position = v3(eye.pos.x, eye.pos.y, eye.pos.z)
   t.rotation = Quaternion.fromEulerDegrees(0, yawDeg, 0)

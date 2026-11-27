@@ -8,7 +8,7 @@ import { CENTER, PADS, SCENE_MIN_Z, SCENE_SIZE, SHELTERS, TIER_Y, VENTS } from '
 import type { ArenaBox } from './spire/arena'
 import { padBoxes, shelterParts } from './spire/arena'
 import { buildDecor } from './spire/decor'
-import { TITAN } from './spire/look'
+import { TITAN, titanHover, titanScale } from './spire/look'
 import { T } from './spire/tuning'
 
 /**
@@ -26,7 +26,6 @@ const COLORS: Record<string, HexColor> = {
   stone: '#45526a',
   stoneDark: '#2b3342',
   trim: '#5a7399',
-  ventOff: '#334252',
 }
 const CLOUD_SPIN = 1.2 // deg/s, the same as the Decentraland build
 
@@ -54,14 +53,10 @@ export function buildLevel(p: Platform) {
       else slab(p, b, COLORS.stoneDark, { visible: false })
     }
   }
-  for (const v of VENTS) {
-    p.spawnPrimitive(
-      'cylinder',
-      { position: vec3(v.x, v.y + 0.05, v.z), scale: vec3(v.r * 2, 0.1, v.r * 2) },
-      { color: COLORS.ventOff },
-      { collider: false }
-    )
-  }
+  // The vent model is unit radius; same turn per vent as the Decentraland build (platforms/dcl/src/level.ts).
+  VENTS.forEach((v, i) => {
+    p.spawnModel(Assets.model('vent'), { position: vec3(v.x, v.y, v.z), rotation: yawQ((i * 47) % 360), scale: vec3(v.r, v.r, v.r) }, { collider: false })
+  })
 
   const { decor, clouds } = buildDecor(Layout)
   for (const d of decor) {
@@ -86,10 +81,10 @@ export function buildLevel(p: Platform) {
  * its baked phase-1 look (the web build has no glow recolouring yet), playing its idle loop.
  */
 function buildSentinel(p: Platform): EntityId {
-  const s = TITAN.scale
+  const s = titanScale(0)
   const titan = p.spawnModel(
     Assets.model(TITAN.model),
-    { position: vec3(CENTER.x, TIER_Y[0] + T.EYE_ABOVE, CENTER.z), rotation: quatFromEulerDeg(0, 180, 0), scale: vec3(s, s, s) },
+    { position: vec3(CENTER.x, TIER_Y[0] + titanHover(s), CENTER.z), rotation: quatFromEulerDeg(0, 180, 0), scale: vec3(s, s, s) },
     { collider: false }
   )
   p.playAnimation(titan, 'idle', { loop: true })

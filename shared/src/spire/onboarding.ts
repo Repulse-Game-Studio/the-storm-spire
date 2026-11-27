@@ -22,6 +22,29 @@ export const LOBBY = {
   rule: 'YOU HAVE'
 }
 
+/**
+ * The kit card (right of the screen) from the camp to the gate: what you have and what each key does. `glyph` is the
+ * HUD icon (uiatlas.ts), `key` the key cap ('' = none). One short line each: it's read while walking.
+ */
+export const KIT_CARD = {
+  title: 'YOUR KIT',
+  rows: [
+    { glyph: 'wisp', key: '', name: 'YOUR WISP', line: 'Shoots for you, all on its own. You dodge' },
+    { glyph: 'ward', key: 'F', name: 'GROUNDING WARD', line: 'Tap as an orb reaches you to parry it' },
+    { glyph: 'dash', key: '1', name: 'GALE DASH', line: 'Dash out of red discs and rings' },
+    { glyph: 'lance', key: '2', name: 'BEACON LANCE', line: 'Hold, then release at the glowing core' }
+  ],
+  /** The last lines, without an icon: jumping and climbing. */
+  tips: ['JUMP the rings · JUMP twice for violet ones', 'Ride the mint updrafts up when the storm climbs'],
+  /** A hint about the crystals at the foot of the trail. */
+  crystals: 'Walk past the crystals: your wisp shoots them for XP'
+}
+
+/** The status line when a practice crystal shatters. */
+export const PRACTICE = {
+  shattered: (xp: number) => `Crystal shattered: +${xp} XP`
+}
+
 // ---------------- The urgent status line ----------------
 
 export type ObjectiveState = {
@@ -137,6 +160,40 @@ export const CHIPS = {
     [s.burn > 0 ? `BURN ${s.burn}` : '', s.rod > 0 ? `ROD x${s.rod}` : '', s.stormOn ? `STORM ${s.storm}` : ''].filter(Boolean).join(' \u00b7 ')
 }
 
+// ---------------- HP bar damage trail ----------------
+
+/** The red "just lost" part of an HP bar: its own HP value that chases the real HP down. `hold` = seconds left
+ * before it starts to move; `idle` = seconds it has sat caught up with the real HP. */
+export type Trail = { hp: number; hold: number; idle: number }
+export type TrailTuning = { hold: number; rate: number; ease: number }
+
+/** A hit took HP down from `before`. A trail already showing keeps going, so a stream of hits (the wisp) never
+ * restarts it. One that had caught up starts at `before`, and holds only if it had been quiet for a hold or more
+ * (so shots that land just after it caught up don't make it stutter). */
+export function trailHit(tr: Trail, before: number, k: TrailTuning) {
+  if (tr.hp > before) return
+  tr.hp = before
+  tr.hold = tr.idle >= k.hold ? k.hold : 0
+}
+
+/** Move the trail toward `now` (HP) after its hold: at least `rate` of `max` per second, faster on a wide gap
+ * (`ease` of the gap per second). It never sits under the real HP (heals and resets lift it). */
+export function trailStep(tr: Trail, now: number, max: number, dt: number, k: TrailTuning) {
+  if (tr.hp <= now) {
+    tr.hp = now
+    tr.hold = 0
+    tr.idle += dt
+    return
+  }
+  tr.idle = 0
+  if (tr.hold > 0) {
+    tr.hold = Math.max(0, tr.hold - dt)
+    return
+  }
+  const speed = Math.max(k.rate * max, (tr.hp - now) * k.ease)
+  tr.hp = Math.max(now, tr.hp - speed * dt)
+}
+
 // ---------------- Level-up cards ----------------
 
 export const TRAY = {
@@ -189,13 +246,13 @@ export const END = {
     rows: {
       dodges: 'Last-second dodges',
       parries: 'Perfect parries',
-      weakSpots: 'Weak-spot hits',
+      weakSpots: 'Weak-spot Lances',
       lanceHits: 'Lance hits',
       stomps: 'Rune stomps',
       shardlings: 'Shardlings shattered',
       damage: 'Damage dealt',
       time: 'Time left',
-      hurt: 'Damage taken',
+      hurt: 'Hits taken',
       washBacks: 'Wash-backs'
     },
     total: 'TOTAL',

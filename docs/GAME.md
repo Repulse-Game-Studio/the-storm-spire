@@ -33,6 +33,19 @@ npm run preview:art               # write tools/.cache/preview.html (three.js st
 
 ## Art
 
+**The level's look is the Overgrown Garden** (`shared/src/spire/looks.ts` `garden`, placed by `lookdecor.ts`, built
+at runtime by `platforms/dcl/src/looks.ts`), made from the Decentraland **Creator Hub "Fantasy" asset pack**:
+24 models and the Mossy Keystone ground texture, fetched by `npm run fantasy` (`tools/fetch-fantasy.mjs`) into
+`assets/models/fantasy/` and `assets/textures/fantasy/`. The tiers **float**: no rock under them. Each pad gets a
+mossy brick top tiled at real size (4 m a repeat), textured sides, a moss band along its edges and a stepped earth
+underside cut from boxes; vines spill over the edges and blue crystals hang from the steps of the underside. The pad
+boxes themselves are colliders only (every visible face is a part, staggered so no two faces share a plane). Pink and
+turquoise acacias stand on the rims with grass mounds, ferns and mushrooms; the shelters are stone brick walls on
+wooden columns, the gate a Stone Archway between two glowing lamp trees, the camp has a fairy fountain, and the camp
+path is a small forest (see **Onboarding**). Fantasy rock boulders line the cliff rim (kept below the Crown's
+underside). `node tools/preview-looks.mjs` renders it to `tools/.cache/looks/`. The classic look below (rock under
+every tier) is what the web build still draws.
+
 The boss is our own model, the **Tempest Titan** (see below). Everything else is a **CC0 Quaternius** model, downloaded
 from their [poly.pizza](https://poly.pizza/u/Quaternius) mirror (the quaternius.com Google Drive packs were over their
 download quota). `tools/make-models.mjs` recolours each one to the night palette, resizes it to a unit size and writes
@@ -45,6 +58,7 @@ no Blender).
 | **The Sentinel** | The **Tempest Titan** (`tempest_titan.glb`): our own model, built in Blender from `docs/concepts/boss/tempest-titan/` and copied unchanged. A slate-plated storm giant with a cyan chest core, glowing eye slits and plate seams, its lower body a funnel of spinning rings with orbiting rocks | One GLB with 25 clips (idle, a wind-up / charge / fire per attack, hit, Overload, death). Its glow nodes (core, eyes, seams) are recoloured at runtime with `GltfNodeModifiers`; at rest in phase 1 it shows its own baked cyan. Details below |
 | **Shardlings** | The Titan Pup: a 1.2 m mini Tempest Titan (stone body, cyan core, floating fists, 3-ring funnel; `docs/concepts/shardling/titan-pup/`) | Cyan glow, white on a hit, red while the fuse burns and as it bursts |
 | **Potions** | Potion Bottle | Green, bobbing and spinning, with a thin green light above it |
+| **Updraft vents** | Our own model (`vent.glb`, built by `docs/concepts/props/vent/build_vent.py` in Blender): a ring of broken stone blocks around a bronze grate over a glowing throat | The game tints its `glow` node mint while the vent is on (`GltfNodeModifiers`); off, it shows its baked dim teal. Drawn 1.2× the updraft's radius (`T.VENT_WIND.MODEL_SCALE`, looks only). While it's on (`platforms/dcl/src/updraft.ts`, numbers in `T.VENT_WIND`): stones tumble up the column with grit and dust (`ventGrit`, `ventDust`), and a **wind sleeve** twists up round it: the `windlines` texture scrolling up two open tubes built from double-sided planes, each plane carrying its own slice of the texture coordinates (`Tween.setTextureMoveContinuous`; primitive cylinders drew their end caps as lines), mint at the foot, fading out at both ends and stopping at 75 % of the lift. A short burst of painted brush strokes rises when a vent turns on. `npm run preview:wind` shows the sleeve and strokes outside the client |
 | **Under every tier** | Rock ×2 | The Terrace stands on a rocky peak; the upper tiers have broken rock hanging under them (inside their footprint, at most 2.2 m) |
 | **Ruins** | Column ×2, Wall, Arch, Fox / Stag Statue, Mineral (as dim storm glass) | Colonnades on the Terrace and Gallery rims, wall tiles on every shelter wall and parapet, columns on the lean-to pillars, the arch is the Terrace gate |
 | **Base camp** | Bonfire, Torch, Rock Large, Fox Statue | The only lit decoration (and the gate torches) |
@@ -54,7 +68,7 @@ no Blender).
 How it fits the game:
 - **Decoration never collides** (`GltfContainer` masks 0) and never changes a rule. Where a model dresses a shelter
   or the gate, the old primitive is still there as an **invisible collider**, so cover and collisions are as before.
-- **Gameplay pieces stay primitives**: pads (they recolour when a tier charges), vents, runes, the strike discs, the
+- **Gameplay pieces stay primitives**: pads (they recolour when a tier charges), runes, the strike discs, the
   shelter roofs and their steel trim. The boss's shaped attack visuals (lightning bolts, the aim beam, the Prism
   Sweep, the Thunderclap rings and pillars, the Storm Orb and its target ring, the 0:00 sky) are **glow planes**
   (`platforms/dcl/src/glow.ts`): the Kenney effect textures on emissive planes. A bolt, beam or ring segment is a
@@ -75,16 +89,21 @@ How it fits the game:
   the model ↔ game contract (node names, materials, the 25 clips, rest pose) is `CONTRACT.md` there.
   `npm run models` copies the GLB to `assets/models/` and writes `shared/src/spire/titanglb.ts` (the clips and nodes
   it really has); `npm run check:titan` checks it against the contract and `look.ts` (strict).
-- **Size** (`look.ts` `TITAN.scale` 1.05, up from 0.9 after the first playtest: it should loom): 11.3 m tall (head
-  3.2 m above the core, funnel tip 8.1 m below), 9.6 m from fist to fist. Its **core** sits where the eye always
-  hovered (over the centre, 9.5 m above the fight tier, 4.75 m in an Overload), and it turns about the vertical axis
-  through the core (yaw only, 140°/s). Its idle silhouette (5.1 m from that axis at most) rises through the Crown's
-  5.25 m open centre; `shared/test/look.test.ts` checks that, that nothing pokes into any tier's slab while it hovers
-  and that the funnel stays out of the ground in a Terrace Overload. Going bigger means widening the Crown's centre
-  again; a higher hover puts the sweep arms into the Crown's underside over the Ramparts (`npm run check:titan`).
-- **Hit volume** (unchanged numbers): the body sphere is still `T.EYE_RADIUS` 2 m, now centred 0.9 m behind the core,
-  so the weak-spot zone (`T.EYE_CORE_RADIUS` 0.7 m) lands exactly on the core, which is also where the wisp aims and
-  where the beams start (`eyePos`).
+- **Size: it grows as it climbs** (`look.ts` `TITAN.tierScale`): **1.2** over the Terrace, **1.9** over the Gallery,
+  **3.0** over the Ramparts, **3.6** over the Crown. That is 12.9, 20.4, 32.3 and 38.7 m tall (head 3 m × size above
+  the core, funnel tip 7.7 m × size below). Over the Terrace its funnel sits in the 6 m pit; from the Gallery up its
+  widest point (4.85 m × size from its axis) fills about half of each ring's open centre. It glides to the next size
+  during the 2.5 s rise between tiers. Its **core** hovers over the centre, `3 + 3.5 × size` m above the fight tier
+  (7.2, 9.65, 13.5, 15.6 m): the shoulders stay over the 3 m you stand in, and the funnel hangs down into the Bowl
+  (nothing is under it). In an Overload it sinks to half that, but over the Terrace no lower than keeps the funnel
+  0.6 m off the ground. It turns about the vertical axis through the core (yaw only, 140°/s).
+  `shared/test/look.test.ts` checks every size against the slabs it reaches, the open centre it rises through, the
+  3 m over the fight tier, the ground in a Terrace Overload, and the 81 m ceiling with its arms raised
+  (`TITAN.reachTop`, measured by `npm run check:titan`).
+- **Hit volume** grows with it: the body sphere is `T.EYE_RADIUS` 2 m and the weak-spot zone `T.EYE_CORE_RADIUS`
+  0.7 m at the reference size 1.05 (`TITAN.scale`), both × size / 1.05. The sphere is centred 0.9 m × the same factor
+  behind the core, so the weak spot lands exactly on the core, which is also where the wisp aims and where the beams
+  start (`eyePos`).
 - **Clips** (`sentinel.ts`): idle (idle_enraged in phase 4); a cast plays `windup_<attack>` (0.6 s), then
   `charge_<attack>` until the bar fills, then `fire_<attack>` and back to idle (a combo uses its first attack's clips;
   the tall clap uses the clap ones); a big hit while idle plays `hit`; the Overload plays `overload_in`, `overload`,
@@ -94,8 +113,8 @@ How it fits the game:
   while it casts and are **white-hot in phase 4**; the seams take the **phase colour** (cyan, blue, violet, red),
   flash **white** on a hit and go **dim** in the Overload (with the eyes; the core keeps glowing: it's the weak
   spot). At rest in phase 1 no modifier is set, so a client without `GltfNodeModifiers` still shows the cyan look.
-- **Known clip reach** (`npm run check:titan` notes): over the Ramparts the clap, skyfall and shards wind-ups/fires
-  reach up to 2.2 m into the Crown's ring above (arms spread or raised wide); the death debris falls through the Crown.
+- **Known clip reach** (`npm run check:titan` notes): dying over the Crown, its debris falls through the Gallery's
+  ring (about 8 m past its inner edge).
 
 `npm run preview:art` writes a three.js stand-in of the scene (pads, shelters, vents, the Sentinel, every
 decoration) to check the look without the client. Open it in Chrome with `--allow-file-access-from-files`;
@@ -151,7 +170,7 @@ has its own growth (below). Crits deal ×2.
 so it follows the crosshair despite the third-person camera, and snaps onto the eye within 14°. The dash goes along the
 same ray (kept level). **Cover works both ways**: the shelters block the Lance and the wisp's bolts too.
 
-**The wisp.** A small warm-gold light (a glowing sphere with a faint halo) floats beside your right
+**The wisp.** A small warm-gold light (the Ember Bud: a gold core in three closed petals) floats beside your right
 shoulder (0.9 m right, 1.5 m above your feet, 0.3 m behind, relative to the avatar's facing). It trails
 you with an eased follow and bobs gently. It's there in the lobby too, but it only fires during the fight,
 on fight time (it holds fire while the talent tray pauses the fight). **It is your only Sunspark**: a
@@ -164,15 +183,19 @@ and fires the moment one is in the clear.
 **How the wisp looks** (`shared/src/spire/wisplook.ts`, drawn in `companion.ts` and `player.ts`). The look shows
 the upgrades, and every colour stays light, warm or pearly so it can't be read as an attack (red and orange mean
 "dodge"):
-- **The path sets the colour.** Gold until level 2, then, with a swell, a burst of sparkles and the level-up chime:
-  **Sunfire** a white-hot little sun (pale gold core, bright gold halo), **Prism** pearly and slowly drifting through
-  soft rainbow tints, **Swarm** honey-lime with four tiny motes buzzing around it. The HUD badge's flame takes the
-  same colour.
+- **The path sets the form and the colour.** The Ember Bud until level 2. When you pick the aspect in the fight the
+  bud's petals fold open (0.6 s), then, with a swell, a burst of sparkles and the level-up chime, the path's own model
+  takes its place (`docs/concepts/wisp/`): **Sunfire** the **Sun
+  Sprite**, a white-hot little flame spirit with big eyes, ember hands and a crown of rays; **Prism** the **Astrolabe
+  Lantern**, a pearly core in silver gimbal rings, its halo slowly drifting through soft rainbow tints; **Swarm** the
+  **Lantern Moth**, a honey-lime moth of light with four tiny motes buzzing around it. Each plays an idle loop
+  (flicker, ring spin, flutter) and a fire clip on every shot (hands thrust, rings snap into line, wings flare), and
+  turns to face what it just shot at, then back to your facing. The HUD badge's flame takes the path's colour.
 - **It shoots what its path is:** gold and Sunfire fire **fireballs with a comet tail**, Prism **thin spinning
   crystal shards that glint**, Swarm **little motes that wobble** on their way (the wobble is only drawn: hits use the
   true flight line). Overcharged (Lightning Rod) and Slipstream-boosted bolts are drawn bigger, a boosted tail longer.
-- **Power shows too:** every 2 ranks of wisp talents (the aspect doesn't count) it grows 14 %, glows 25 % brighter and
-  gains a spark orbiting it, up to 3. Each evolution adds a ring around it. The twin and the third wisp share the look.
+- **Power shows too:** every 2 ranks of wisp talents (the aspect doesn't count) it grows 14 % and gains a spark
+  orbiting it, up to 3. Each evolution adds a ring around it. The twin and the third wisp share the look.
 
 **How the wisp grows:**
 - Every level: **+10 % damage** and a **3 % shorter interval** (compounding).
@@ -214,6 +237,14 @@ deal no Sunspark damage). The end screen counts its shots and hits (**Wisp hits*
   and the **updraft vents to that tier switch on** (sound, glow, HUD line). You have to be up there
   with it: the tiers below get charged. The new phase's 2.5 s
   grace starts when you arrive on the tier or after 8 s, whichever comes first.
+  While you ride a vent, an invisible **lid** 5.5 m over the tier it lifts you to (6 m around the vent,
+  `layout.ts VENT_LIDS`) stops the lift's momentum, a jump or a dash from carrying you past your tier; it's solid
+  only during the ride and 3 s after, so it never stands in mid-air as a platform.
+- **The day turns to night as it climbs.** In the Overgrown Garden look the Terrace fight is at 16:00 and each tier
+  is later (about 18:00, 19:50), down to 21:40 over the Crown, the haze darkening with it (`looks.ts skyAt`; the
+  client glides the sky to each new time). A new run goes back to the afternoon.
+- **Third person only**: a camera-mode area over the whole scene keeps first person out (it hides your avatar, the
+  rings and the discs under your feet).
 - **The storm chases you up.** The tier you left starts to crackle (`TERRACE CHARGING 8…`). After
   8 s it's **charged**: standing on it burns (5 per 0.5 s) and slows you (walk 1.2, jog 2.2, run
   3.2 m/s), and it **stays charged for the rest of the run**. It counts from the fight's tier, not
@@ -234,18 +265,24 @@ deal no Sunspark damage). The end screen counts its shots and hits (**Wisp hits*
 
 ### The arena
 
-The arena centre is (48, 48) and it's **open sky**: there's no centre column, and the eye hovers over the
-middle. Every radius below is already spread (`SPREAD` 1.5 in `shared/src/spire/layout.ts`). The tiers are **12 m apart**,
-so each climbing vent lifts you 14 m (12 m plus 2 m of overshoot). The shelters are the only cover.
+The arena is **the Bowl**: the tiers are stands around the boss, each one **higher and further out** than the one
+below, so no tier roofs another and the room grows as the fight climbs. The centre is (48, 48) and it's **open sky**
+all the way down: the eye hovers over the middle, its funnel hanging into the Bowl. Radii are metres from the centre
+(`shared/src/spire/layout.ts`). The tiers are **12 m apart**, so each climbing vent lifts you 14 m (12 m plus 2 m of
+overshoot); a vent stands on a tier's **outer** edge and at the top you step **outward** onto the next tier, 1.5–2 m
+across. The shelters are the only cover. From the base camp the path runs north **under** the Crown, a Ramparts
+platform and a Gallery gap to the gate on the Terrace.
 
 | Tier | Name | Height | Shape | Shelters | Vents up |
 |---|---|---|---|---|---|
-| 0 | Terrace | y 4 | broad broken ring, r 19.5–36, three arcs (gaps of about 4.5 m centred on 30°, 150° and 210°) | 3 stone **arch lean-tos** (roof 3 m up, back wall towards the centre) | 3, at r 27.75, just outside the Gallery edge |
-| 1 | Gallery | y 16 | narrower ring, r 13.5–25.5, four arcs joined by 2 m-wide bridges | 3 collapsed roof **slabs** leaning on a back wall (roof 2.5 m up) | 4, at r 20.75 |
-| 2 | Ramparts | y 28 | six separate 10.5×9 m platforms around r 13.5, with jumpable gaps (about 3 m) | 2 **parapet** walls (2.5 m high, 6.75 m wide, set in at r 15.75) | 2, at r 12.6, just outside the Crown ring |
-| 3 | Crown | y 40 | a ring around the open centre, r 5.25–10.5 | 2 **stub** walls (2.5 m high, 4.8 m wide) | – |
+| 0 | Terrace | y 4 | a ring around the 6 m pit, r 6–17, three arcs (16° gaps on 30°, 150° and 210°: 4.7 m at the outer edge, 1.7 m at the pit), about 690 m² | 3 stone **arch lean-tos** (roof 3 m up, back wall towards the centre) | 4, at r 15.3 |
+| 1 | Gallery | y 16 | r 18.5–27, four arcs with 14° gaps on 0°, 90°, 180°, 270° (4.5 m at the inner edge), about 1,030 m² | 4 collapsed roof **slabs** leaning on a back wall (roof 2.5 m up) | 4, at r 26.3 |
+| 2 | Ramparts | y 28 | six platforms on r 29.5–36 centred on 30°, 90° … 330°, gaps about 3.1–3.8 m, about 1,200 m² | 3 **parapet** walls (2.5 m high, 6.75 m wide, at r 33, floor behind them to the edge) | 3, at r 35 |
+| 3 | Crown | y 40 | a full ring along the cliff, r 38–44 (the outer edge 4 m from the scene edge), about 1,550 m² | 4 stone **arch lean-tos** (4 m deep) | – |
 
-The eye hovers 9.5 m above the fight tier (49.5 m over the Crown) and nothing goes above 81 m.
+The eye hovers 7.2 / 9.65 / 13.5 / 15.6 m above the fight tier (55.6 m over the Crown) and nothing goes above 81 m.
+Along the north, east and west edges the cliff crags that would stand under the Crown are slim spires that stop
+below its rock underside.
 Each tier also has 4–5 rune spots (runes light the free ones nearest you) and 2–3 entry pads where a wash-back lands you.
 
 ### Phases (by the Sentinel's HP)
@@ -263,8 +300,8 @@ and are never shorter than 0.8 s.
 | 4 | Eye of the Storm | Crown | 34 % | 0.7 s | skyfall, bolts, sweep, sweep+clap, bolts+orb, orb+shards, bolts+clap | 2 + trailing | 2 | 5 (16) | 105°/s, **twin** | every 12 s | 0.85 | red |
 
 Claps per phase: single (1); single, double (2); double, cascade, tall (3 and 4). In every phase the
-eye hovers **over the arena centre**, 9.5 m above the fight tier. It never moves sideways: it rises to
-the next tier (2.5 s) only when a new phase starts, sinks to 4.75 m above the tier during an Overload,
+eye hovers **over the arena centre**, above the fight tier (higher as it grows). It never moves sideways: it rises
+(and grows) to the next tier (2.5 s) only when a new phase starts, sinks to half its hover during an Overload,
 and always turns to face you. So a shelter that covers you from the centre keeps covering you.
 **Skyfall never shares a move with bolts**: both draw red discs, so one storm of circles at a time.
 
@@ -505,24 +542,28 @@ spots, the entry pads, the shelters and the Terrace gate. Shardlings don't drop 
 
 ### Style score and rank
 
-The end screen adds up a **style score** (`shared/src/spire/score.ts`; the point values are a first pass):
+The end screen adds up a **style score** (`shared/src/spire/score.ts`, tested in `shared/test/score.test.ts`;
+tuned on 2026-11-27 against two playtest wins):
 
 | Row | Points |
 |---|---|
 | A move dodged | +150 |
 | A parry | +400 |
-| A weak-spot hit (the core while it casts) | +50 |
+| A weak-spot Lance (a Beacon Lance on the core while it casts, on top of its Lance hit; the wisp's core hits don't count) | +1 000 |
 | A Beacon Lance that reached the boss | +500 |
 | A rune stomped | +300 |
 | A Shardling shattered | +100 |
 | On a win: each second left on the clock | +100 |
 | On a loss: each point of damage dealt | +1 |
-| Each HP lost | −10 |
 | Each wash-back | −500 |
+| Each hit taken (charged-stone ticks and wash-backs aren't hits): the last row, it takes 10 % of everything above it, compounding: 1 hit takes 10 %, 5 take 41 %, 10 take 65 %. The screen shows that real share ("5 hits = −41%") | −10 % each |
 
-The total (never below 0) earns a rank: **D** Drizzle, **C** Cloudburst (6 000), **B** Barrage (10 000), **A**
-Ascendant (15 000), **S** Stormborn (20 000), **SS** Supercell (26 000), **SSS** Sky Shatterer (33 000). The best
-score and the best win are kept for the session.
+The total (never below 0) earns a rank: **D** Drizzle, **C** Cloudburst (2 500), **B** Barrage (7 000), **A**
+Ascendant (11 000), **S** Stormborn (20 000), **SS** Supercell (22 000), **SSS** Sky Shatterer (24 500). For scale, the
+flawless playtest win (2:07 left, 9 Lances, 22 dodges, 3 parries) is about 23 200 before weak spots: SS. With two
+weak-spot Lances it is 25 200: SSS with no hits, SS with 1, S with 2 and A from 3. Without weak spots, 1 hit is S and 2
+are A. A messy win (10 hits, 30 s left) keeps about 3 000 (C). The best score and the best win are kept for the
+session.
 
 ## Onboarding and HUD
 
@@ -541,9 +582,17 @@ nine-slice; text sits upright on top. Glyphs are one-colour white silhouettes in
 **Lobby.** On the left: a small yellow caption, THE STORM SPIRE in tall Anton, and the yellow tape "Walk through the
 gate · 5:00 on the clock". It shows for 6 s and goes early once you walk 2.5 m up the trail, and again on Restart.
 
+**The walk in.** The camp path is a small forest path with a gentle S-bend (`layout.ts CAMP_ROUTE`, about 43 m), long
+enough to read the **kit card** on the right of the screen (`hud/kitcard.tsx`, text in `onboarding.ts KIT_CARD`), which
+shows the whole lobby: your wisp ("shoots for you, all on its own. You dodge"), F Grounding Ward, 1 Gale Dash,
+2 Beacon Lance, jumping the rings and riding the updrafts. Just before the steps stand three **practice crystals**
+(`layout.ts PRACTICE_CRYSTALS`, `practice.ts`): your wisp shoots any within 11 m of you, one spark breaks one, and
+each gives 10 XP ("Crystal shattered: +10 XP"), which carries into the fight (30 in all, under the 60 of level 2, so
+no level-up before the gate). They come back when the run resets to the lobby.
+
 **World cues (image markers, no text):**
 - Lobby: a soft gold beam over the gate with the gold gate marker bobbing inside it.
-- Below the fight tier: a mint light pillar and an updraft marker over every live updraft out of your tier.
+- Below the fight tier: an updraft marker over every live updraft out of your tier (the vent's own wind tunnel shows where it is).
 - Overload: a stomp marker over each active rune until your first stomp of the run.
 - Skyfall: the red circles themselves (no shelter markers: shelters don't help against it).
 
@@ -619,6 +668,9 @@ while it casts, its core and eyes glow the attack's colour, and in phase 4 they 
 | Sound | mute or unmute every effect and the music |
 | Music | mute or unmute just the music |
 | AI on/off | **AI: off** stops the eye starting attacks, so you can practise one attack at a time with the buttons above |
+| Calm | **Calm: ON** is the effects preview: no attacks, no gusts, no damage (charged stone too) and the clock stands still. Turning it on clears the attack, Shardlings and gust in progress. The attack buttons still fire anything |
+| Wind | **Wind: sleeve / sleeve+strokes / strokes** cycles the updraft presets (debris always shows); **Sleeve: pbr / cutout / unlit** redraws the sleeve with the next material (unlit draws it solid in the client) |
+| Vents | **Vents: on** turns every updraft on at once, in the lobby too, to look at the vent model and its wind tunnel. Restart turns them off |
 | From: camera / avatar | aim the Dash from the camera's ray, or from the avatar's facing (fallback if the camera Transform is wrong) |
 | Push −/+ | scales **every** impulse (dash, knockbacks, vents, gusts), because their real units are only known in the client |
 | Feet offset −/+ | the chest → feet offset for every height check. It's measured in play (stand still on a floor for 0.5 s, twice in a row: `(measured)`); pressing −/+ switches to `(manual)` and stops the measuring |
@@ -682,10 +734,20 @@ small screen.
 - `platforms/dcl/src/state.ts`: shared run state. `platforms/dcl/src/lib.ts`: helpers (`place()`, `model()`, `tuning.push`).
 - `platforms/dcl/src/ui.tsx`: HUD root. `platforms/dcl/src/hud/`: `shapes.ts` (every shape's numbers, shared with `tools/make-hud.mjs`), `theme.ts` (palette, easing), `parts.tsx` (text with hard shadow, slabs, fills, boxes, glyphs, key caps), `art.ts` (which art and fonts exist), `boss.tsx` (boss block, clock, cast slot), `player.tsx` (player block, kit), `levelup.tsx` (cards), `banner.tsx` (phase change, pops, vignette), `screens.tsx` (lobby, end screen), `debug.tsx`. The glyph atlas map is `shared/src/spire/uiatlas.ts`.
 - `shared/src/spire/onboarding.ts`: every onboarding string, plus the pure rules (`objective`, first-time lines, `castLine`).
-- `platforms/dcl/src/guide.ts`: world guidance (gate beam and marker, updraft pillars and markers, stomp markers) and the live objective state.
+- `platforms/dcl/src/guide.ts`: world guidance (gate beam and marker, updraft markers, stomp markers) and the live objective state.
 - `shared/test/`: `node --test` suites for layout (including the gate beam), rules, storm rules (including the opening bag), balance, onboarding, the art placement (`decor.test.ts`) and the boss's size and hit volume (`look.test.ts`).
 
 ## What to check in the client
+
+**The Bowl and the growing Titan (new, unplayed):**
+
+- **Phase 1 room**: the Terrace is now the smallest tier (about 690 m² around the 6 m pit). Is there room to dodge bolts, the orb and the first claps?
+- **The Titan's size per tier** (1.2 / 1.9 / 3.0 / 3.6): does it read as growing, and does it fill each ring well? Does the glide to the new size during the rise look right?
+- **Long throws on the outer tiers**: the eye is 40–50 m away from the Crown. The Storm Orb flies 11 m/s and homes at 12°/s, so it now takes about 4 s to reach you there (about 2.5 s on today's Terrace). Is it still a dodge or a parry, or does it need a faster flight out there?
+- **The Prism Sweep on the Crown**: at 105°/s the beam's tip moves about 75 m/s at r 41. Can you still read it and jump it?
+- **The walk in**: the path from the camp runs under the Crown and a Ramparts platform. Is the gate easy to find, and does the walk feel like entering the Bowl?
+- **The cliff behind the Crown**: the crags there stop below its underside, so the flat 50 m wall shows above them. Does it look right?
+
 
 - **The Beacon Lance** (back on key 2, not seen in the client yet): hold 2 and the inked lance in the middle of the
   screen fills with light, an orange glow grows in front of you, release fires a beam ribbon that fades in 0.3 s. Does
@@ -708,6 +770,9 @@ small screen.
   **Not on this Linux machine:** the Explorer's video player only decodes in D3D11 hardware, which Proton doesn't
   provide (`[UUAV] … no D3D11 hardware decoder; hardware decoding is mandatory`), so every video errors and the game
   skips the cinematic. Check them on a Windows or Mac client.
+  **The intro is the Titan's entrance:** until it has played, the lobby has no Titan (and no aura). On a client that
+  can't play the video (it reports an error as soon as the player is created) it shows from the start; every fight
+  shows it. Check on Windows/Mac that the arena is empty over the pit on arrival and the Titan is there after the cut.
 - **The base-camp trail** (the updraft vent there is gone): can you hop up the four 0.8 m steps to the Terrace with a
   walking jump as well as a running one, and does nothing launch you any more?
 - **The wisp's new look** (not seen in the client yet): the path-change swell and colour at level 2 (use **Give**
@@ -757,20 +822,20 @@ Most of this hasn't been run in a client yet. Run it with the Explorer MCP or `n
 - **Onboarding, first 10 seconds**: spawn fresh. Do you get the goal, "your wisp shoots", the cast bar and the climb from the title card? Do you see the gold gate beam with its marker, and is the world free of text?
 - **Glyphs**: `*`, `<>` and `^` are ASCII placeholders. Try ✦ ◆ ▲ ↑ in `GLYPH` (`shared/src/spire/onboarding.ts`) and keep them if the font renders them. The em dash (—) and middle dot (·) are already used across the HUD; confirm they render.
 - **The cast slot when idle**: does the urgent line (charged stone, climb, stomp the runes) show at the right time, and do status lines read well in the violet slab?
-- **World markers**: the updraft pillars and their "UPDRAFT ^ Tier" labels (are they visible from across the tier?), and "STOMP" over the runes.
+- **World markers**: the "UPDRAFT ^ Tier" labels over the vents (are they visible from across the tier?), and "STOMP" over the runes.
 - **HUD at 1280×720**: does anything overflow? Check the longest cast (TALL THUNDERCLAP), the FIRST TIME warning lines in the cast slot, the kit, and the debug panel.
 
 - **Ring heights** against a single and a double jump: the cyan ring (0.8 m) and the violet tall ring (1.7 m).
 - **Updraft strength for the 14 m lifts** (the Push knob): tiers are 12 m apart, and `VENT_IMPULSE` / `VENT_FORCE` (18 / 45) are a first guess. Do the vents carry you all the way up in a few seconds without launching you far past the tier?
 - **Dropping 12 m** to a lower tier (a missed jump, a gust): does it read as a fall rather than a teleport, and is the way back up obvious?
-- **Aiming at the eye from a lower tier**: it hovers 9.5 m above the fight tier, 21.5 m above the tier below, so does the camera and aim assist reach it?
+- **Aiming at the eye from a lower tier**: in the Bowl the lower tiers are further in, so you look up and in at it (from the Ramparts to the Crown fight it hovers about 28 m above you, 30 m in). Do the camera and aim assist reach it?
 - **Does the open centre read well?** With no column, is the shaft of sky readable as "the eye's space", is the eye easy to keep in view while climbing, and do players try to jump into the hole?
 - **How sheltering feels** with the eye always at the centre: do the arch and slab lean-tos read as "duck in here" (open side outward, back wall towards the eye)? Is the back wall in the way when you climb or dodge a ring on the Terrace and Gallery? Are the parapets and stub walls (now wider, and the stubs taller) easy to get behind in time?
 - **Fall wash-back**: the fade, the 15 HP, landing on an entry pad of the fight tier.
 - **Restart mid-climb**: start the fight, let a tier reach CHARGING or charged, stand on charged stone (slowed), then press Restart and the end-screen Retry, also inside a vent column and during a gust. No tier should keep flickering, no updraft or gust should push you, you should not be slowed, the screen should fade in from black, and the timer tick should restart.
 - **The talent tray**: press Level up mid-fight. The fight pauses (clock, Sentinel, adds, wisp, cooldowns), your avatar can't move and the models hold still. Tap E moves the highlight, holding E 0.4 s takes it (a gold bar fills), and with the mouse freed a click highlights a card and a second click takes it. There is no timeout.
 - On a win or death with Shardlings alive, they vanish (none frozen behind the end screen). The 0:00 finale's thunder plays, the vent whoosh plays when the tiers rise, plus the clap ring sound.
-- **Terrace → Gallery vents** sit tangent to the Gallery's outer edge (r 27.75 with a 1.5 m radius, edge 0.75 m outside the Gallery): a rising player may graze the slab.
+- **Vents in the Bowl** stand on a tier's outer edge and you step outward 1.5–2 m onto the next tier at the top: does the lift carry you high enough to step across, and is it obvious which way to step?
 - **Gallery → Ramparts vents** are at r 20.75, so you need about a 1.25 m step inward to land on the platforms (outer faces at r ≈ 18).
 - **The 3 s wash-back grace** against the real teleport delay: can a second wash-back slip in, or is 3 s too long?
 - **The wisp's feel and position**: is 0.9 m right, 1.5 m up, 0.3 m behind a good spot for the third-person camera (visible, not in the way of the crosshair)? Does the follow (`COMPANION_FOLLOW` 6) trail nicely or lag when you run, and does it swing too much when the avatar turns? Is the bob (0.12 m) noticeable?

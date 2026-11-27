@@ -9,6 +9,11 @@ platforms/dcl/assets/shared/
 platforms/dcl-fxlab/assets/shared/
 # Which HUD images and fonts exist (tools/sync-dcl.mjs)
 platforms/dcl/src/hud/art.generated.json
+platforms/dcl/src/preload.generated.json
+# The Decentraland Creator Hub Fantasy assets: downloaded at build time by tools/fetch-fantasy.mjs, never committed
+# (they belong to the Decentraland Foundation; see LICENSE)
+assets/models/fantasy/
+assets/textures/fantasy/
 # Downloaded model sources (tools/make-models.mjs) and the art preview (tools/preview-art.mjs)
 tools/.cache/
 # The FX lab borrows platforms/dcl/node_modules/@dcl through links (tools/sync-dcl.mjs --scene)

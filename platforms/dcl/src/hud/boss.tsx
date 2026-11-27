@@ -23,11 +23,9 @@ const THRESHOLDS = T.STORM_PHASES.map((p, i) => ({ at: p.hpFrom, phase: i }))
   .filter((p) => p.at < 1)
   .sort((a, b) => a.at - b.at)
 
-/** The "just lost" end of the boss bar (fraction), or the current fraction when nothing was just lost. */
+/** The "just lost" end of the boss bar (fraction): the trail, never under the current fill. */
 function chipFrac() {
-  const f = bossFrac()
-  const k = Math.min(1, hud.bossChip.t / H.chipDrain)
-  return k > 0 ? f + (hud.bossChip.from / T.BOSS_HP - f) * k : f
+  return Math.max(bossFrac(), clamp01(hud.bossTrail.hp / T.BOSS_HP))
 }
 
 /** The boss bar shows the boss's state itself: cyan fill normally; while it casts (the eye is a weak spot) the fill

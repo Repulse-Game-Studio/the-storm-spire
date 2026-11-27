@@ -6,7 +6,8 @@ import { Animator, engine, Entity, InputModifier } from '@dcl/sdk/ecs'
 import { Color4 } from '@dcl/sdk/math'
 import { movePlayerTo, triggerEmote } from '~system/RestrictedActions'
 import { aliveShards, clearShardlings, resetAdds, updateAdds } from './adds'
-import { Clip, cinemaActive, playCinematic, stopCinematic } from './cinema'
+import { Clip, cinema, cinemaActive, playCinematic, stopCinematic, videoUnsupported } from './cinema'
+import { resetGusts } from './gusts'
 import { advanceTo, armWashGrace, climb, climbHooks, nearestEntry, readyForAttacks, resetClimb, setTierImmediate, updateClimb } from './climb'
 import { resetCompanion, updateCompanion } from './companion'
 import { resetGuide, updateGuide } from './guide'
@@ -18,11 +19,14 @@ import { after, clearTimers, playerChest, playerFeet, shuffle, v3, V3 } from './
 import { applyLocomotion, closePicker, computeMaxHp, dmgMul, grantXp, parryMul, prismMul, resetProgression } from './progression'
 import { fallDamage, heal, playerHooks, resetPlayer, updatePlayer } from './player'
 import { resetPotions, updatePotions } from './potions'
+import { resetPractice } from './practice'
+import { setSkyTier } from './looks'
 import {
   eyePos,
   resetSentinel,
   sentinelHitFx,
   setOverload,
+  setSentinelShown,
   setSentinelStage,
   shatterSentinel,
   updateSentinel
@@ -49,7 +53,7 @@ import { sfx, stopAllSfx } from './sfx'
 import { attackBusy, attackNames, beginCast, clapOut, debugCast, debugClap, debugGust, finalSkyfall, resetStorm, stormHooks, updateStorm } from './storm'
 import { openingBag } from '@shared/spire/stormrules'
 import { BANNERS, OVERLOAD_IMMUNE } from '@shared/spire/onboarding'
-import { scoreRows, scoreTotal } from '@shared/spire/score'
+import { rankIndex, scoreRows, scoreTotal } from '@shared/spire/score'
 import { ClapPattern, StormAttack, T } from '@shared/spire/tuning'
 
 const PHASES = T.STORM_PHASES
@@ -117,6 +121,8 @@ export function restart() {
   resetCompanion()
   resetSentinel()
   resetLevel()
+  setSkyTier(0) // back to the afternoon
+  resetPractice()
   resetGuide()
   closePicker()
   resetProgression()
@@ -227,6 +233,7 @@ function setStage(i: number) {
   const P = PHASES[i]
   banner(P.name.toUpperCase(), BANNERS.phaseSub[i] ?? '', Color4.create(0.75, 0.5, 1, 1), T.PHASE_BANNER_SECONDS, BANNERS.phase(i + 1), true)
   setSentinelStage(i)
+  setSkyTier(P.tier) // the day turns toward night as the fight climbs (looks.ts skyAt)
   // Each phase opens with its new moves in a fixed order (T.OPENING_MOVES), the rest shuffled.
   bag = openingBag(P.bag, T.OPENING_MOVES[i] ?? [], Math.random)
   if (i > 0) {
@@ -345,7 +352,7 @@ function updateScheduler(dt: number) {
   // Nothing starts until you reach the fight tier (or the arrival limit runs out); grace starts on arrival.
   if (!readyForAttacks()) return
   if (grace > 0) grace -= dt
-  if (run.overload > 0 || attackBusy() || run.bossIdle) return
+  if (run.overload > 0 || attackBusy() || run.bossIdle || run.calm) return
   nextIn -= dt
   if (nextIn > 0 || grace > 0) return
   if (!bag.length) bag = shuffle(phaseDef().bag)
@@ -386,7 +393,8 @@ function washBack() {
 /** The finished run's style score rows and total (shared/src/spire/score.ts). */
 export function runStyle(won: boolean) {
   const rows = scoreRows(run.stats, won, run.timeLeft)
-  return { rows, total: scoreTotal(rows) }
+  const total = scoreTotal(rows)
+  return { rows, total, rank: rankIndex(total) }
 }
 
 function recordGrade(won: boolean) {
@@ -446,6 +454,11 @@ function update(dt: number) {
     const settled = screen.titleT < T.TITLE_CARD_SECONDS - 1
     if (run.flow === 'lobby' && settled && playerFeet().z > SPAWN.z + T.TITLE_DISMISS_Z) screen.titleT = Math.min(screen.titleT, 0.6)
   }
+  // The intro video is the Titan's entrance: until it has played, the lobby has no Titan. It stays hidden through the
+  // fade to black after the gate too, and appears only once the screen is black and the video has cut in. A client
+  // that can't play the video shows it from the start; every fight shows it.
+  const introFading = cinema.clip === 'intro' && cinema.step === 'in'
+  setSentinelShown(run.flow !== 'lobby' || (introSeen && !introFading) || videoUnsupported('intro'))
 
   updateFeetCalibration(dt) // first: every height check below uses the feet
   updateSentinel(fdt, playerChest())
@@ -462,7 +475,7 @@ function update(dt: number) {
 
   if (run.flow !== 'fight') return
 
-  run.timeLeft -= fdt
+  if (!run.calm) run.timeLeft -= fdt
   run.stats.elapsed += fdt
   if (run.timeLeft <= T.LAST_TICKS && run.timeLeft > 0 && Math.ceil(run.timeLeft) !== lastTick) {
     lastTick = Math.ceil(run.timeLeft)
@@ -574,6 +587,16 @@ export function debugKill() {
 /** Play a cinematic on its own (the game carries on underneath as it was). */
 export function debugCinematic(clip: Clip) {
   playCinematic(clip, () => undefined)
+}
+
+/** Debug: the effects preview. No attacks, gusts or damage and a frozen clock; the buttons still fire anything. */
+export function toggleCalm() {
+  run.calm = !run.calm
+  if (!run.calm) return
+  // Clear what's already in the air: the attack, its adds and any gust.
+  resetStorm()
+  clearShardlings()
+  resetGusts()
 }
 
 export function toggleGod() {

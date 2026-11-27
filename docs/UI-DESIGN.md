@@ -40,8 +40,9 @@ live in `platforms/dcl/src/hud/shapes.ts`, timings in `T.HUD` (`shared/src/spire
 
 **Top centre: boss block.** The boss name (34 px) on the left, the phase chip (yellow) and any state chips (cyan,
 e.g. WEAK SPOT, STAGGERED) on the right. Under them the boss bar: one inked brush-stroke bar with a lightning
-bolt sitting on it at each phase threshold. A passed phase greys its bolt, and the part just lost shows white and
-shrinks over `CHIP_SECONDS`.
+bolt sitting on it at each phase threshold. A passed phase greys its bolt. The part just lost shows red: it holds
+for `HUD.trail.hold`, then slides down to the fill. Hits while it shows don't restart it, so steady wisp fire
+reads as a red strip trailing the fill.
 
 **Top right: clock.** m:ss on a violet slab (44 px). In the last 30 s it pulses yellow and white.
 

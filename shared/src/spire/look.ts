@@ -5,8 +5,8 @@
 import type { Pad } from './layout'
 
 // The model's origin is the centre of its chest core, +Z is its face, Y up. The game places that point where the eye
-// always was (over CENTER, T.EYE_ABOVE over the fight tier), turns the model about the vertical axis through it
-// (yaw only), scales it by TITAN.scale and recolours its glow nodes. All body motion is in the clips.
+// always was (over CENTER, titanHover above the fight tier), turns the model about the vertical axis through it
+// (yaw only), scales it by titanScale(tier) and recolours its glow nodes. All body motion is in the clips.
 
 /** The attack kinds that have their own clips (the same names as tuning.ts StormAttack). */
 export const TITAN_KINDS = ['bolts', 'orb', 'clap', 'sweep', 'shards', 'skyfall'] as const
@@ -91,14 +91,24 @@ export const TITAN = {
   /** assets/models/<model>.glb */
   model: 'tempest_titan',
   /**
-   * One scale for the whole model. 1.05: 11.3 m tall (head +3.2 m, funnel tip -8.1 m from the core), 9.6 m from fist
-   * to fist, the core 1.4 m wide (the 0.7 m weak-spot zone is 1.4 m across). The idle silhouette (4.85 m from the
-   * core's axis at most, 5.1 m scaled) rises through the Crown's 5.25 m open centre with 16 cm to spare; going bigger
-   * means widening the Crown's centre again, and the hover heights (T.EYE_ABOVE, T.OVERLOAD_HOVER) are set so the
-   * arms clear the Crown's underside over the Ramparts and the funnel clears the ground in a Terrace Overload
-   * (shared/test/look.test.ts, tools/check-titan.mjs).
+   * The reference scale: T.EYE_RADIUS, T.EYE_CORE_RADIUS and bodyBack are measured on the model at this scale, and
+   * every hit volume grows from them by (current scale / scale). At 1.05 it is 11.3 m tall (head +3.2 m, funnel tip
+   * -8.1 m from the core), 9.6 m from fist to fist, the core 1.4 m wide. The game never shows it at one size: see
+   * tierScale.
    */
   scale: 1.05,
+  /**
+   * The Titan grows as it climbs: its scale over each tier (Terrace, Gallery, Ramparts, Crown). Over the Terrace its
+   * funnel sits in the 6 m pit; from the Gallery up its widest point (4.85 m x scale) fills about half of each ring's
+   * open centre (18.5, 29.5, 38 m). 3.6 is about the most the 81 m ceiling allows over the Crown (titanHover, reachTop).
+   * It glides to the next size while it rises (sentinel.ts). shared/test/look.test.ts checks every size against the
+   * tiers it hovers over and rises through; tools/check-titan.mjs checks the clips.
+   */
+  tierScale: [1.2, 1.9, 3.0, 3.6] as number[],
+  /** How far the Overload clips reach below the core at scale 1 (a bit lower than the idle silhouette's funnel). */
+  overloadBottom: 8.05,
+  /** How far any clip reaches above the core at scale 1 (the arms raised for bolts and Skyfall; check-titan measures it). */
+  reachTop: 7.05,
   /** The root node (GltfNodeModifiers paths start with it). */
   root: 'TempestTitan',
   /**
@@ -120,6 +130,22 @@ export const TITAN = {
    */
   silhouette: { from: -8, radii: [2.25, 3.35, 3.7, 3.8, 4.75, 4.85, 4.7, 4.6, 4.25, 4.25, 2.6, 2.15], top: 3.05, bottom: -7.75 }
 }
+
+/** The Titan's scale over tier `t` (TITAN.tierScale; the top one past the last tier). */
+export const titanScale = (t: number) => TITAN.tierScale[Math.max(0, Math.min(TITAN.tierScale.length - 1, t))]
+/**
+ * How far above the fight tier's floor its core hovers at scale `s`. Its shoulders and arms (the widest part, down to
+ * about 3.5 m below the core at scale 1) stay over the 3 m you stand in; the funnel hangs below the floor into the
+ * Bowl's open centre (nothing is under it). Low enough that the arms it raises for bolts and Skyfall
+ * (TITAN.reachTop) stay under the 81 m ceiling at the Crown's size.
+ */
+export const titanHover = (s: number) => 3 + 3.5 * s
+/**
+ * How far above the fight tier's floor its core sinks during an Overload at scale `s` over a tier at height `tierY`:
+ * half its hover height (closer for the wisp and the Lance), but never so low that the Overload clips touch the
+ * ground (0.6 m clear; it matters over the Terrace, where the funnel hangs into the pit).
+ */
+export const titanSunk = (s: number, tierY: number) => Math.max(titanHover(s) / 2, 0.6 + TITAN.overloadBottom * s - tierY)
 
 /** The silhouette's largest radius between model heights y0 and y1 (scale 1), from TITAN.silhouette. */
 export function silhouetteRadius(y0: number, y1: number): number {

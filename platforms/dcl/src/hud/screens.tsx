@@ -2,7 +2,7 @@
 // on a yellow stroke) and the end screen (win or death): a violet slab with the rim and the hard shadow, heavy italic, yellow accents.
 import ReactEcs, { UiEntity } from '@dcl/sdk/react-ecs'
 import { END, LOBBY } from '@shared/spire/onboarding'
-import { RANKS, rankIndex, SCORE, ScoreRow } from '@shared/spire/score'
+import { hitsShare, RANKS, rankIndex, SCORE, ScoreRow } from '@shared/spire/score'
 import { T } from '@shared/spire/tuning'
 import { restart, retry, runStyle } from '../fight'
 import { run, screen } from '../state'
@@ -87,11 +87,14 @@ const PTS_W = 200
 /** "12,345" */
 const n = (v: number) => Math.round(v).toLocaleString('en-US')
 const signed = (v: number) => `${v < 0 ? '\u2212' : '+'}${n(Math.abs(v))}`
-/** What a row's middle column says: "14 x 150", "0:54 x 100/s", "214 HP x 10". */
+/**
+ * What a row's middle column says: "14 x 150", "0:54 x 100/s", "5 hits = \u221241%" (the hits' real share: they compound,
+ * so 5 hits aren't 50 %).
+ */
 function rowMul(r: ScoreRow): string {
   const each = n(Math.abs(SCORE[r.id].each))
   if (r.id === 'time') return `${fmt(r.count)} \u00d7 ${each}/s`
-  if (r.id === 'hurt') return `${n(r.count)} HP \u00d7 ${each}`
+  if (r.id === 'hurt') return r.count === 0 ? '0 hits' : `${n(r.count)} hit${r.count === 1 ? '' : 's'} = \u2212${Math.round(hitsShare(r.count) * 100)}%`
   return `${n(r.count)} \u00d7 ${each}`
 }
 
@@ -139,8 +142,7 @@ export function EndScreen() {
   if ((run.flow !== 'dead' && run.flow !== 'won') || run.endDelay > 0) return null
   const won = run.flow === 'won'
   const S = END.style
-  const { rows, total } = runStyle(won)
-  const ri = rankIndex(total)
+  const { rows, total, rank: ri } = runStyle(won)
   const rank = RANKS[ri]
   const accent = won ? C.yel : C.hurt
   const title = won ? END.won : END.lost

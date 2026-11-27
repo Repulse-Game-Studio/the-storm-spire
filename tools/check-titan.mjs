@@ -10,7 +10,7 @@ import { existsSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { clipLengths, heights, loadGlb, nodePaths, profile, triangles, vertices } from './titan.mjs'
-import { openRadius, TITAN, TITAN_CLIPS, TITAN_FIRE_RANGE, TITAN_GLOW } from '../shared/src/spire/look.ts'
+import { openRadius, TITAN, TITAN_CLIPS, TITAN_FIRE_RANGE, TITAN_GLOW, titanHover, titanScale, titanSunk } from '../shared/src/spire/look.ts'
 import { T } from '../shared/src/spire/tuning.ts'
 import { PADS, TIER_Y, TIER_NAMES, CENTER } from '../shared/src/spire/layout.ts'
 
@@ -127,10 +127,11 @@ for (const clip of Object.keys(TITAN_CLIPS)) {
   if (lengths[clip] === undefined) continue
   const poses = []
   for (let t = 0; t <= lengths[clip] + 1e-6; t += 1 / 15) poses.push(vertices(doc, clip, t))
-  const s = TITAN.scale
   const found = []
   for (const tier of tiersOf(clip)) {
-    const core = TIER_Y[tier] + (clip.startsWith('overload') ? T.OVERLOAD_HOVER : T.EYE_ABOVE)
+    // The Titan grows as it climbs: each tier has its own size and hover heights (look.ts).
+    const s = titanScale(tier)
+    const core = TIER_Y[tier] + (clip.startsWith('overload') ? titanSunk(s, TIER_Y[tier]) : titanHover(s))
     let top = -Infinity
     const into = TIER_Y.map(() => 0)
     for (const v of poses) {
@@ -173,7 +174,8 @@ const sight = TIER_Y.map((y, tier) => {
   const r0 = innerR(tier)
   return [r0, r0 + 6].map((r) => {
     // Model space: the Titan faces the player (+Z), the player stands r m out (from the core's axis), chest 1.4 m up.
-    const eye = [0, (1.4 - T.EYE_ABOVE) / TITAN.scale, r / TITAN.scale]
+    const k = titanScale(tier)
+    const eye = [0, (1.4 - titanHover(k)) / k, r / k]
     const seen = targets.filter((tg) => {
       const d = tg.map((v, k) => v - eye[k])
       return !tris.some((t) => t[3] !== 'core' && hitsTri(eye, d, t))

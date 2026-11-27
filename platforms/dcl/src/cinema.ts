@@ -102,6 +102,16 @@ export function setupCinema() {
   engine.addSystem(update)
 }
 
+/**
+ * True once the client has said it can't play `clip` (VS_ERROR, which a client that can't decode the video reports as
+ * soon as the player is created). Until it has said anything this is false: assume the video plays.
+ */
+export function videoUnsupported(clip: Clip): boolean {
+  const v = videos[clip]
+  const st = v ? videoEventsSystem.getVideoState(v) : undefined
+  return !!st && st.state === VideoState.VS_ERROR
+}
+
 export function playCinematic(clip: Clip, onDone: () => void) {
   if (cinemaActive()) return
   // A client that can't decode the video reports VS_ERROR as soon as the player is created (the Explorer under
