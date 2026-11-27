@@ -65,10 +65,12 @@ export function scoreRows(s: ScoreStats, won: boolean, timeLeft: number): ScoreR
   // The hits come last and take their share of everything above them.
   const hits = Math.max(0, Math.round(s.hitsTaken))
   const rest = Math.max(0, rows.reduce((a, r) => a + r.points, 0))
-  const kept = (1 + SCORE.hurt.each / 100) ** hits
-  rows.push({ id: 'hurt', count: hits, points: Math.round(rest * (kept - 1)) })
+  rows.push({ id: 'hurt', count: hits, points: -Math.round(rest * hitsShare(hits)) || 0 })
   return rows
 }
+
+/** The share of the score `hits` hits take, compounding: 1 hit 10 %, 5 hits 41 %, 10 hits 65 %. */
+export const hitsShare = (hits: number) => 1 - (1 + SCORE.hurt.each / 100) ** Math.max(0, hits)
 
 /** The run's total: never below zero. */
 export const scoreTotal = (rows: ScoreRow[]) => Math.max(0, rows.reduce((a, r) => a + r.points, 0))

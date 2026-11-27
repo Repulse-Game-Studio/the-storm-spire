@@ -556,7 +556,7 @@ tuned on 2026-11-27 against two playtest wins):
 | On a win: each second left on the clock | +100 |
 | On a loss: each point of damage dealt | +1 |
 | Each wash-back | −500 |
-| Each hit taken (charged-stone ticks and wash-backs aren't hits): the last row, it takes 10 % of everything above it, compounding (3 hits keep 73 %) | −10 % |
+| Each hit taken (charged-stone ticks and wash-backs aren't hits): the last row, it takes 10 % of everything above it, compounding: 1 hit takes 10 %, 5 take 41 %, 10 take 65 %. The screen shows that real share ("5 hits = −41%") | −10 % each |
 
 The total (never below 0) earns a rank: **D** Drizzle, **C** Cloudburst (2 500), **B** Barrage (7 000), **A**
 Ascendant (11 000), **S** Stormborn (20 000), **SS** Supercell (22 000), **SSS** Sky Shatterer (24 500). For scale, the
