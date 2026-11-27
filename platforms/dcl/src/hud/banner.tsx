@@ -4,7 +4,7 @@
 // the edge vignette and the black fade.
 import ReactEcs, { UiEntity } from '@dcl/sdk/react-ecs'
 import { Color4 } from '@dcl/sdk/math'
-import { LANCE } from '@shared/spire/onboarding'
+import { BANNERS, LANCE, TOUCH } from '@shared/spire/onboarding'
 import { T } from '@shared/spire/tuning'
 import { hud, run, screen } from '../state'
 import { cinema, cinemaDebug } from '../cinema'
@@ -16,6 +16,8 @@ import { CenterRow, fitSize, Glyph, Img, StrokeBox, textW, Txt } from './parts'
 import { LANCE_ART, SEAM, STAGE_COL } from './shapes'
 import strike from './strike.generated.json'
 import { anim, C, clamp01, easeOut, hex, mix, popScale, withA } from './theme'
+import { view, vy } from './view'
+import { touchDown } from '../touch'
 
 const H = T.HUD
 const STAGE = STAGE_COL.map((h) => hex(h))
@@ -33,7 +35,8 @@ export function PhaseChange() {
   const base = fitSize(name, 140, 1700, 'archivo', 60)
   const size = Math.round(base * scale)
   const nameW = Math.ceil(textW(name, size, 'archivo') + 40)
-  const sub = screen.bannerSub
+  // The first phase's subtitle names keys: a touch screen gets its own.
+  const sub = view.touch && screen.bannerSub === BANNERS.phaseSub[0] ? TOUCH.phaseSub0 : screen.bannerSub
   const subBody = sub ? Math.ceil(textW(sub, 26, 'archivo') + 110) : 0
   const kicker = screen.bannerKicker
   const kickerW = kicker ? Math.ceil(textW(kicker, 22, 'archivo') + 90) : 0
@@ -79,21 +82,25 @@ function frameUvs(f: number): number[] {
  */
 function Strike(props: { since: number; out: number; tint: Color4 }) {
   const p = props.since / H.seamWipe
-  const box = { positionType: 'absolute' as const, position: { top: SEAM_TOP, left: 0 }, width: SEAM.w, height: SEAM.halfH, opacity: props.out }
+  // Drawn for 1920 across, stretched to the canvas's width so it always crosses the whole screen.
+  const sw = view.w
+  const half = Math.ceil(sw / 2)
+  const box = { positionType: 'absolute' as const, position: { top: SEAM_TOP, left: 0 }, width: sw, height: SEAM.halfH, opacity: props.out }
   if (p >= 1)
     return (
       <UiEntity uiTransform={box}>
-        <Img name="seam_ink_l" w={SEAM.halfW} h={SEAM.halfH} color={props.tint} abs={{ top: 0, left: 0 }} />
-        <Img name="seam_ink_r" w={SEAM.halfW} h={SEAM.halfH} color={props.tint} abs={{ top: 0, left: SEAM.halfW }} />
+        <Img name="seam_ink_l" w={half} h={SEAM.halfH} color={props.tint} abs={{ top: 0, left: 0 }} />
+        <Img name="seam_ink_r" w={half} h={SEAM.halfH} color={props.tint} abs={{ top: 0, left: sw - half }} />
       </UiEntity>
     )
   const f = Math.min(strike.frames - 1, Math.floor(p * strike.frames))
-  const [hx, hy] = strike.heads.ink[f]
+  const [hx0, hy] = strike.heads.ink[f]
+  const hx = (hx0 * sw) / SEAM.w
   const flick = 0.75 + 0.25 * Math.sin(props.since * 90)
   const G = 220
   return (
     <UiEntity uiTransform={box}>
-      <Img name="strike_ink" w={SEAM.w} h={SEAM.halfH} uvs={frameUvs(f)} color={props.tint} abs={{ top: 0, left: 0 }} />
+      <Img name="strike_ink" w={sw} h={SEAM.halfH} uvs={frameUvs(f)} color={props.tint} abs={{ top: 0, left: 0 }} />
       <Img name="glow" w={G * 2} h={G} color={withA(props.tint, 0.55 * flick)} abs={{ top: hy - G / 2, left: hx - G }} />
       <Img name="glow" w={G} h={G / 2} color={withA(C.white, 0.9 * flick)} abs={{ top: hy - G / 4, left: hx - G / 2 }} />
     </UiEntity>
@@ -120,7 +127,7 @@ export function SkillPop() {
   const w = Math.ceil(textW(p.text, size, 'archivo') + 30)
   return (
     // Lifted over the lance charge meter while it's up, so the two never overlap.
-    <CenterRow top={Math.round((run.lanceCharge >= 0 ? 340 : 440) - 24 * easeOut(since / T.POP_SECONDS))}>
+    <CenterRow top={vy(run.lanceCharge >= 0 ? 340 : 440) - Math.round(24 * easeOut(since / T.POP_SECONDS))}>
       <Txt v={p.text} size={size} w={w} h={56} face="archivo" color={POP_COLOR[p.tone]} shadow={4} opacity={clamp01(p.t / 0.25)} />
     </CenterRow>
   )
@@ -149,7 +156,7 @@ export function LanceBar() {
   const NOTCH = 22
   const notch = armed ? C.yel : C.white
   return (
-    <CenterRow top={420}>
+    <CenterRow top={vy(420)}>
       <UiEntity uiTransform={{ width: w, height: h + 44, flexDirection: 'column', alignItems: 'center' }}>
         {full ? <Img name="glow" w={w + 200} h={h + 90} color={withA(C.white, 0.35 + 0.3 * p)} abs={{ top: -45, left: -100 }} /> : null}
         <UiEntity uiTransform={{ width: w, height: h }}>
@@ -203,7 +210,13 @@ export function Cinema() {
     <UiEntity uiTransform={FULL}>
       {cinema.black > 0 ? <UiEntity uiTransform={FULL} uiBackground={{ color: Color4.create(0, 0, 0, cinema.black) }} /> : null}
       {World.debug.hud ? <Txt v={cinemaDebug()} size={18} w={900} h={26} face="mono" color={C.yel} align="middle-left" shadow={2} abs={{ bottom: 48, left: 64 }} /> : null}
-      {hint ? <Txt v={CINEMA_SKIP} size={22} w={200} h={30} face="archivo" color={C.yel} align="middle-right" shadow={2} abs={{ bottom: 48, right: 64 }} opacity={0.85} /> : null}
+      {hint && !view.touch ? <Txt v={CINEMA_SKIP} size={22} w={200} h={30} face="archivo" color={C.yel} align="middle-right" shadow={2} abs={{ bottom: 48, right: 64 }} opacity={0.85} /> : null}
+      {/* On a touch screen the whole screen is the skip button. */}
+      {hint && view.touch ? (
+        <UiEntity uiTransform={FULL} onMouseDown={() => touchDown('skip')}>
+          <Txt v={TOUCH.cinemaSkip} size={26} w={300} h={36} face="archivo" color={C.yel} align="middle-right" shadow={2} abs={{ bottom: 48, right: 64 }} opacity={0.85} />
+        </UiEntity>
+      ) : null}
     </UiEntity>
   )
 }

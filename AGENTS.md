@@ -64,6 +64,7 @@ shared/
       onboarding.ts       Every onboarding/HUD string and its pure rules
       score.ts            The end screen's style score and ranks (D to SSS)
       uiatlas.ts          Which cell of the HUD glyph atlas each ability and talent icon is in
+      screenfit.ts        The HUD's virtual canvas for a screen (its shape, bigger on a phone, the safe area)
       decor.ts            Where every decoration model goes in the classic look (built from layout.ts)
       looks.ts            The level looks (the game's Overgrown Garden, from Creator Hub Fantasy assets; classic, for the web build): surfaces, sky by tier, the visual-only pad parts
       lookdecor.ts        Where the decoration goes in the Fantasy looks
@@ -88,6 +89,8 @@ platforms/
     src/index.ts          main(): sets up the level, Titan, adds, wisp, fight and HUD
     src/*.ts              The fight runtime (direct ECS; see "The one exception" above)
     src/ui.tsx            React-ECS HUD root; src/hud/ holds its pieces (shapes.ts = every shape's numbers, shared with tools/make-hud.mjs)
+    src/hud/view.ts       The canvas the HUD lays out on (view.w x view.h, never a fixed 1920 x 1080) and view.touch (a phone)
+    src/touch.ts          On-screen buttons (the ability squares on a phone): touchDown/Up from the HUD, takeTouch/touchHeld in the game
     src/vfx.ts            The boss-fight particle effects (pools fired by the attack files); src/particles.ts maps fx.ts recipes onto ParticleSystem
     src/cinema.ts         The intro (first time through the gate) and outro (the Titan falls) videos: a camera cut to a screen
     src/glow.ts           Glowing textured planes for the shaped boss visuals (bolts, beams, clap rings, the orb, the sky)
@@ -144,7 +147,7 @@ docs/
 | A particle effect | A recipe in `shared/src/spire/fx.ts` (a new texture: `FX_TEXTURES` + `tools/make-fx.mjs`, then `npm run fx`), fired from `platforms/dcl/src/vfx.ts` | Try it in `platforms/dcl-fxlab` first |
 | Any other asset (texture, sky) | `assets/…` + an entry in `shared/src/assets.ts` | Reference via `Assets.*`, never a string literal |
 | A world setting (spawn, parcels, sky, fog) | `shared/world.json` | Never edit `platforms/dcl/scene.json` for these |
-| HUD (Decentraland) | `platforms/dcl/src/ui.tsx` and `platforms/dcl/src/hud/` | Strings come from `shared/src/spire/onboarding.ts`; a new shape goes in `hud/shapes.ts`, then `npm run hud` |
+| HUD (Decentraland) | `platforms/dcl/src/ui.tsx` and `platforms/dcl/src/hud/` | Strings come from `shared/src/spire/onboarding.ts`; a new shape goes in `hud/shapes.ts`, then `npm run hud`. Lay out against `view.w` / `view.h` (`hud/view.ts`), never 1920 / 1080, and give anything keyed a touch path (`view.touch`) |
 | HUD (web) | `hud` in `shared/src/game.ts` (`HudModel`) + `platforms/web/src/ui.ts` | |
 | A new engine capability (sound, animation, tween, text, raycast…) for shared code | Add a method to `Platform` in `shared/src/platform.ts`, implement it in **both** adapters, document it below | Never call engine APIs from shared code |
 | Player movement / camera feel (web only) | `platforms/web/src/player.ts` (`PLAYER` constants) | Decentraland's avatar is built in |

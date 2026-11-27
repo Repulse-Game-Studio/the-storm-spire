@@ -38,6 +38,7 @@ import { T } from '@shared/spire/tuning'
 import { place, v3 } from './lib'
 import { ASSET_ROOT } from './paths'
 import { screen } from './state'
+import { takeTouch } from './touch'
 
 export type Clip = 'intro' | 'outro'
 type Step = 'off' | 'in' | 'load' | 'play'
@@ -174,7 +175,7 @@ function finish(callDone: boolean) {
 function update(dt: number) {
   if (cinema.step === 'off') return
   cinema.t += dt
-  const skip = cinema.step !== 'in' && inputSystem.isTriggered(InputAction.IA_PRIMARY, PointerEventType.PET_DOWN)
+  const skip = cinema.step !== 'in' && (inputSystem.isTriggered(InputAction.IA_PRIMARY, PointerEventType.PET_DOWN) || takeTouch('skip'))
   if (cinema.step === 'in') {
     cinema.black = Math.min(1, cinema.t / C.fadeIn)
     if (cinema.t >= C.fadeIn) cutIn()

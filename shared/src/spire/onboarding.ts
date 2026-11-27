@@ -235,6 +235,30 @@ export const BANNERS = {
 /** The hint in the corner while a cinematic plays. */
 export const CINEMA_SKIP = 'E  SKIP'
 
+// ---------------- Touch (phones: no keyboard) ----------------
+
+/**
+ * What the HUD says on a touch screen instead of naming keys. The ability squares are the buttons there (tap the
+ * Ward and the Dash, hold the Lance), the level-up cards and the end screen's buttons are tapped.
+ */
+export const TOUCH = {
+  /** A key's name on a touch screen, by the key ('' = no key). */
+  keys: { F: 'WARD', '1': 'DASH', '2': 'LANCE', E: 'TAP' } as Record<string, string>,
+  /** The kit card's key column: what you do with each square. */
+  kitTap: 'TAP',
+  kitHold: 'HOLD',
+  /** The level-up foot: one line, no keys. */
+  trayLine: 'TAP A CARD, TAP IT AGAIN TO TAKE IT',
+  trayPaused: 'PAUSED',
+  cinemaSkip: 'TAP TO SKIP',
+  /** The first phase's subtitle and the parry tip, without keys. */
+  phaseSub0: 'WARD · DASH · READ THE CAST',
+  parryTip: 'Tap the Ward just as a Storm Orb reaches you. A parry sends it back into the Titan.'
+}
+
+/** `key` as the HUD shows it: itself, or its TOUCH name on a touch screen. */
+export const keyLabel = (key: string, touch: boolean) => (touch ? TOUCH.keys[key] ?? key : key)
+
 // ---------------- End screen ----------------
 
 export const END = {

@@ -623,6 +623,22 @@ no level-up before the gate). They come back when the run resets to the lobby.
   faint magenta held under 30 % HP.
 - **Top left (dev only)**: the **Debug** button at left 360, only when `world.json` `debug.hud` is true.
 
+**Screen sizes and phones.** The HUD's virtual canvas takes the screen's shape (`shared/src/spire/screenfit.ts`,
+`platforms/dcl/src/hud/view.ts`): 1920 x 1080 on a 16:9 desktop, wider on an ultrawide and taller on a 16:10 screen,
+so the pieces on an edge sit on that edge. On a phone the canvas is 900 tall (the HUD 1.2x bigger), inside the
+device's safe area, and the layout changes for touch:
+
+- The ability squares are the buttons: a column on the right, under the clock and above the client's own buttons.
+  Tap the Ward and the Dash, hold the Lance. They have no key tabs.
+- The blade and the wisp badge sit at the bottom centre, between the client's stick and its buttons.
+- Text names no keys (`TOUCH` in onboarding.ts): the kit card says TAP / HOLD, the cast slot WARD, the level-up
+  "tap a card, tap it again to take it", the end screen's buttons are tapped, and a tap anywhere skips a cinematic.
+- The level-up and the end screen tighten up to fit the shorter canvas; the boss's cast and the cast slot wait while
+  the cards are open.
+
+`world.json` `debug.mobile: true` forces the phone layout on a desktop (resize the window to 20:9 to see a phone's
+shape); it must be false when deploying.
+
 A missing image draws a plain colour instead and a missing font falls back to the built-in sans:
 `tools/sync-dcl.mjs` lists the files that exist in `platforms/dcl/src/hud/art.generated.json`.
 

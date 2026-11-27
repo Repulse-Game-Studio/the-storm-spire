@@ -4,16 +4,19 @@
 // the icon big in an ink medallion ringed in the wisp/player colour, the name, the description, rank pips and NEW! or
 // the rank this pick reaches. The selected card is yellow with a white rim, near-black text, and sits higher.
 import ReactEcs, { UiEntity } from '@dcl/sdk/react-ecs'
-import { TRAY } from '@shared/spire/onboarding'
+import { TOUCH, TRAY } from '@shared/spire/onboarding'
 import { T } from '@shared/spire/tuning'
 import { clickPick } from '../progression'
 import { hud, run, screen } from '../state'
 import { fitSize, Glyph, Img, KeyCap, Pip, SlabBox, slabBoxW, textW, Txt } from './parts'
 import { INKCARD } from './shapes'
 import { C, easeOut, wave, withA } from './theme'
+import { view } from './view'
 
 const H = T.HUD
+/** The tray's top on a full-height canvas, and its height (title, cards with their lift, the foot). */
 const TOP = 230
+const TRAY_H = 720
 const { w: CW, h: CH, inset: O, medal: M, medalY: MY } = INKCARD
 const ICON = 140
 /** The card body inside the box: from O + 4 to O + 4 + (CW - 2 O - 16) across. */
@@ -92,6 +95,16 @@ function Card(props: { key?: string; i: number }) {
 }
 
 function Foot() {
+  if (view.touch) {
+    const w = Math.ceil(textW(TOUCH.trayLine, 22, 'archivo') + 12)
+    const w2 = Math.ceil(textW(TOUCH.trayPaused, 18, 'archivo') + 12)
+    return (
+      <UiEntity uiTransform={{ flexDirection: 'column', alignItems: 'center', margin: { top: 18 } }}>
+        <Txt v={TOUCH.trayLine} size={22} w={w} h={50} face="archivo" shadow={2} />
+        <Txt v={TOUCH.trayPaused} size={18} w={w2} h={30} face="archivo" color={C.yel} shadow={2} />
+      </UiEntity>
+    )
+  }
   const next = TRAY.next
   const take = TRAY.take
   const w1 = Math.ceil(textW(next, 22, 'archivo') + 12)
@@ -122,8 +135,10 @@ export function LevelUp() {
   const title = tags.every((t) => t === 'aspect') ? TRAY.aspectTitle : tags.every((t) => t === 'form') ? TRAY.formTitle : TRAY.title
   const tw = Math.ceil(textW(title, 64, 'archivo') + 30)
   const enter = easeOut(hud.trayT / H.cardRise)
+  // Under the boss block when there's room; higher on a short canvas (the boss's cast hides meanwhile).
+  const top = Math.min(TOP, Math.max(16, view.h - TRAY_H - 40))
   return (
-    <UiEntity uiTransform={{ positionType: 'absolute', position: { top: TOP, left: 0 }, width: '100%', flexDirection: 'column', alignItems: 'center' }}>
+    <UiEntity uiTransform={{ positionType: 'absolute', position: { top, left: 0 }, width: '100%', flexDirection: 'column', alignItems: 'center' }}>
       <UiEntity uiTransform={{ height: 90, flexDirection: 'row', alignItems: 'center', opacity: enter }}>
         <Txt v={title} size={64} w={tw} h={90} face="archivo" color={C.yel} outline={3} shadow={5} />
       </UiEntity>
