@@ -4,11 +4,12 @@
 // CAMP_ROUTE) is long enough to read it on the way; the practice crystals at the foot of the trail show the wisp at work.
 import ReactEcs, { UiEntity } from '@dcl/sdk/react-ecs'
 import { Color4 } from '@dcl/sdk/math'
-import { KIT_CARD, LOBBY } from '@shared/spire/onboarding'
+import { KIT_CARD, LOBBY, TOUCH } from '@shared/spire/onboarding'
 import { run } from '../state'
 import { Glyph, Img, SlabBox, slabBoxW, StrokeBox, textW, Txt } from './parts'
 import { LOBBYCLOCK, SLABS } from './shapes'
 import { C } from './theme'
+import { view } from './view'
 
 const W = 640
 const PAD = 26
@@ -56,11 +57,14 @@ function AutoTag(props: { top: number; left: number }) {
 
 /**
  * A key cap: the same slanted yellow chip as the ability slots' key tabs (player.tsx Slot), bigger, with the store
- * page's hard ink shadow under it.
+ * page's hard ink shadow under it. On a touch screen it says what to do with the square instead (TAP, HOLD), smaller.
  */
 function KitKey(props: { k: string; top: number; left: number }) {
   const h = SLABS.key.h
-  const w = slabBoxW('key', h)
+  const word = props.k.length > 1
+  const size = word ? 14 : 24
+  const body = word ? Math.max(h, Math.ceil(textW(props.k, size, 'archivo') + 10)) : h
+  const w = slabBoxW('key', body)
   return (
     <UiEntity
       uiTransform={{
@@ -72,7 +76,7 @@ function KitKey(props: { k: string; top: number; left: number }) {
     >
       <SlabBox name="key" w={w} tint={C.ink} abs={{ top: KEY_SHADOW, left: KEY_SHADOW }} />
       <SlabBox name="key" w={w} tint={C.yel} abs={{ top: 0, left: 0 }}>
-        <Txt v={props.k} size={24} w={h} h={h} face="archivo" color={C.ink} />
+        <Txt v={props.k} size={size} w={body} h={h} face="archivo" color={C.ink} />
       </SlabBox>
     </UiEntity>
   )
@@ -131,7 +135,7 @@ export function KitCard() {
   // title tab's top to the gate call's bottom, is centred down the screen.
   const goalTop = h + GOAL_GAP
   const span = TITLE_H / 2 + goalTop + GOAL_H
-  const top = Math.round((1080 - span) / 2 + TITLE_H / 2)
+  const top = Math.max(TITLE_H / 2 + 8, Math.round((view.h - span) / 2 + TITLE_H / 2))
   return (
     <UiEntity
       uiTransform={{ positionType: 'absolute', position: { top, right: 90 }, width: W, height: h }}
@@ -148,7 +152,7 @@ export function KitCard() {
             uiTransform={{ positionType: 'absolute', position: { top, left: 0 }, width: W, height: ROW }}
           >
             {r.key ? (
-              <KitKey k={r.key} top={(ROW - SLABS.key.h) / 2 - 4} left={PAD} />
+              <KitKey k={view.touch ? (r.glyph === 'lance' ? TOUCH.kitHold : TOUCH.kitTap) : r.key} top={(ROW - SLABS.key.h) / 2 - 4} left={PAD} />
             ) : (
               <AutoTag top={(ROW - SLABS.key.h) / 2 - 4} left={PAD - 4} />
             )}

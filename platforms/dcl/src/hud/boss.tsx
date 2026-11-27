@@ -3,7 +3,7 @@
 // drain line. The cast slot also carries warnings, status lines and the urgent objective when nothing is casting.
 import ReactEcs, { UiEntity } from '@dcl/sdk/react-ecs'
 import { Color4 } from '@dcl/sdk/math'
-import { BOSS } from '@shared/spire/onboarding'
+import { BOSS, keyLabel } from '@shared/spire/onboarding'
 import { T } from '@shared/spire/tuning'
 import { currentObjective } from '../guide'
 import { bossFrac, hud, run, screen, warning } from '../state'
@@ -11,6 +11,7 @@ import { cast } from '../stormkit'
 import { barX, BrushBar, fitSize, Img, slabBoxW, StrokeBox, textW, Txt } from './parts'
 import { BOLT, BRUSH, INKCLOCK, SLABS, slabGeom, STAGE_COL, STROKE } from './shapes'
 import { anim, C, clamp01, easeBack, fmt, hex, mix, wave, withA } from './theme'
+import { isShort, view } from './view'
 
 const H = T.HUD
 const TOP = 34
@@ -71,6 +72,8 @@ const CAST_W = 520
  * inside it and the seconds left at its right end. Full and flickering while live. */
 function BossCast() {
   if (run.flow !== 'fight' || cast.state === 'off') return null
+  // On a short canvas the level-up's title sits here (the fight is paused anyway).
+  if (run.picks.length > 0 && isShort()) return null
   const live = cast.state === 'live'
   const k = live ? 1 : Math.min(1, cast.t / Math.max(0.01, cast.len))
   const flick = live && Math.floor(anim.t * 4) % 2 === 0
@@ -136,7 +139,7 @@ const stageColor = () => STAGE[Math.min(run.stage, STAGE.length - 1)]
 function Clock() {
   const v = fmt(run.timeLeft)
   const last = run.timeLeft <= 30
-  const box = { top: TOP, left: 1920 - CLOCK_RIGHT - CLOCK_W }
+  const box = { top: TOP, left: view.w - CLOCK_RIGHT - CLOCK_W }
   return (
     <UiEntity uiTransform={{ positionType: 'absolute', position: box, width: CLOCK_W, height: CLOCK_H }}>
       <Img name="inkclock" w={CLOCK_W} h={CLOCK_H} color={last ? C.late : C.violet} abs={{ top: 0, left: 0 }} fallback={C.violet} />
@@ -156,7 +159,7 @@ function PhaseChip() {
   const k = body / STROKE.w
   const art = { w: Math.round((STROKE.w + STROKE.pad * 2 + STROKE.shadow) * k), h: STROKE.h + STROKE.pad * 2 + STROKE.shadow }
   const top = TOP + CI + CH - 12
-  const mid = 1920 - CLOCK_RIGHT - CLOCK_W + CI + CW / 2
+  const mid = view.w - CLOCK_RIGHT - CLOCK_W + CI + CW / 2
   return (
     <UiEntity uiTransform={{ positionType: 'absolute', position: { top, left: Math.round(mid - body / 2) }, width: body, height: STROKE.h }}>
       <Img name="stroke" w={art.w} h={art.h} color={color} abs={{ top: -STROKE.pad, left: -Math.round(STROKE.pad * k) }} fallback={color} />
@@ -172,7 +175,7 @@ export function BossHud() {
   const enter = clamp01(anim.fightT / 0.2)
   return (
     <UiEntity uiTransform={{ positionType: 'absolute', position: { top: 0, left: 0 }, width: '100%', height: 220, opacity: enter }}>
-      <UiEntity uiTransform={{ positionType: 'absolute', position: { top: -16 * (1 - enter), left: (1920 - W) / 2 }, width: W, height: 200 }}>
+      <UiEntity uiTransform={{ positionType: 'absolute', position: { top: -16 * (1 - enter), left: Math.round((view.w - W) / 2) }, width: W, height: 200 }}>
         <BarGlow />
         <BossRow />
         <BarLabel />
@@ -207,7 +210,7 @@ function trackCastTips() {
  * the urgent objective. The cast itself is under the boss bar (BossCast). */
 function slotNow(): SlotView | null {
   if (run.flow !== 'fight') return null
-  if (cast.state !== 'off' && castTips.show) return { name: '', nameTint: C.magenta, key: cast.key, todo: cast.todo, todoColor: C.white }
+  if (cast.state !== 'off' && castTips.show) return { name: '', nameTint: C.magenta, key: keyLabel(cast.key, view.touch), todo: cast.todo, todoColor: C.white }
   if (warning.t > 0 && warning.text) {
     const tint = warning.color === 'gold' ? C.yel : warning.color === 'cyan' ? C.cyan : warning.color === 'orange' ? C.yel : C.magenta
     const name = warning.countdown ? `${warning.text.toUpperCase()} ${warning.t.toFixed(1)}` : warning.text.toUpperCase()
@@ -275,10 +278,12 @@ export function CastSlot() {
   const boxW = Math.max(nameW, doW)
   const doTop = v.name ? NAME_H_TIP + 8 : 0
   const pickOpen = run.picks.length > 0
+  // A short canvas has no room over the level-up cards: the slot waits for the pick.
+  if (pickOpen && isShort()) return null
   const top = pickOpen ? 206 : 330 // clear of the boss's cast bar
   const dist = H.castSlideDist
   return (
-    <UiEntity uiTransform={{ positionType: 'absolute', position: { top, left: Math.round((1920 - boxW) / 2) }, width: boxW, height: doTop + DO_H_TIP, opacity: fade }}>
+    <UiEntity uiTransform={{ positionType: 'absolute', position: { top, left: Math.round((view.w - boxW) / 2) }, width: boxW, height: doTop + DO_H_TIP, opacity: fade }}>
       {v.name ? (
         <StrokeBox w={nameW} h={NAME_H_TIP} tint={v.nameTint} abs={{ top: 0, left: Math.round((boxW - nameW) / 2 - dist * (1 - k1)) }} opacity={a1}>
           <Txt v={v.name} size={NAME_SIZE} w={nameBody - 32} h={NAME_H_TIP} face="archivo" color={C.ink} />

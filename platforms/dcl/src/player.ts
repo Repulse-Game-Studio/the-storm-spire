@@ -13,6 +13,7 @@
 // Healing: the potions on the tiers (potions.ts), drunk by walking over them. Keys 3 and 4 are unbound.
 import { engine, Entity, InputAction, inputSystem, Physics, PointerEventType, Transform } from '@dcl/sdk/ecs'
 import { Color4, Quaternion, Vector3 } from '@dcl/sdk/math'
+import { takeTouch, touchHeld, touchUp } from './touch'
 import { addHooks, aliveShards, damageShard, hittable, shardCenter, Shardling, shardlings } from './adds'
 import { climbHooks } from './climb'
 import { emberBurst, glassBurst, glintBurst, pulse, rise } from './fx'
@@ -945,26 +946,35 @@ export function updatePlayer(dt: number, fdt: number) {
     if (run.lanceCharge >= 0) cancelLance()
     return
   }
-  // Every key press flashes its slot, even on cooldown, so each press is answered.
-  for (const [a, id] of KEYS) if (pressed(a)) hud.slotFlash[id] = 0.1
-  if (inputSystem.isTriggered(InputAction.IA_SECONDARY, PointerEventType.PET_DOWN)) {
+  // A key, or its square on a touch screen (touch.ts). Every press flashes its slot, even on cooldown, so each press
+  // is answered.
+  const hit = {} as Record<AbilityId, boolean>
+  for (const [a, id] of KEYS) {
+    hit[id] = pressed(a) || takeTouch(id)
+    if (hit[id]) hud.slotFlash[id] = 0.1
+  }
+  if (hit.ward) {
     if (ready('ward')) castWard()
     else cooling('ward')
   }
-  if (inputSystem.isTriggered(InputAction.IA_ACTION_3, PointerEventType.PET_DOWN)) {
+  if (hit.dash) {
     if (ready('dash')) castDash()
     else cooling('dash')
   }
-  // Beacon Lance: hold 2, release to fire.
-  if (inputSystem.isTriggered(InputAction.IA_ACTION_4, PointerEventType.PET_DOWN)) {
+  // Beacon Lance: hold 2 (or its square), release to fire.
+  if (hit.lance) {
     if (ready('lance') && run.lanceCharge < 0) startLance()
     else if (run.lanceCharge < 0) cooling('lance')
   }
   if (run.lanceCharge >= 0) {
     run.lanceCharge += fdt * lance.chargeRate() // Quickdraw and Swift Beacon charge it faster
     lanceHeld += fdt // the auto-release goes by real time held, not charge
-    const released = inputSystem.isTriggered(InputAction.IA_ACTION_4, PointerEventType.PET_UP) || !inputSystem.isPressed(InputAction.IA_ACTION_4)
-    if (released || lanceHeld >= T.LANCE_AUTO_RELEASE) releaseLance()
+    const keyUp = inputSystem.isTriggered(InputAction.IA_ACTION_4, PointerEventType.PET_UP) || !inputSystem.isPressed(InputAction.IA_ACTION_4)
+    const released = keyUp && !touchHeld('lance')
+    if (released || lanceHeld >= T.LANCE_AUTO_RELEASE) {
+      releaseLance()
+      touchUp('lance') // a lost finger-up (or the auto-release) never leaves the square held
+    }
   }
 }
 
