@@ -18,5 +18,3 @@ assets/textures/fantasy/
 tools/.cache/
 # The FX lab borrows platforms/dcl/node_modules/@dcl through links (tools/sync-dcl.mjs --scene)
 platforms/dcl-fxlab/node_modules/
-# Review comments written by the HUD preview server (tools/hud-preview/serve.mjs)
-tools/hud-preview/comments.json

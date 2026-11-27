@@ -31,7 +31,6 @@
     "fxlab": "npm --prefix platforms/dcl-fxlab start --",
     "fantasy": "node tools/fetch-fantasy.mjs",
     "hud": "node tools/make-hud.mjs",
-    "hud:preview": "node tools/hud-preview/serve.mjs",
     "preview:art": "node tools/preview-art.mjs"
   },
   "devDependencies": {
