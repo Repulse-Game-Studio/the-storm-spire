@@ -7,11 +7,11 @@ before changing code.
 
 **The Storm Spire**, our entry for **Game Over 2026: The Final Boss Fight**
 (https://itch.io/jam/game-over-2026, hosted by DCL Regenesis Labs), due
-**2026-11-30 23:59 UTC**. It's a 5:00 boss fight: climb a ruined observatory through a
-thunderstorm while your wisp companion shoots the Stormglass Sentinel, turn its
+**2026-11-30 23:59 UTC**. It's a 5:00 boss fight: climb the Bowl, a ruined garden arena of stacked stone
+tiers, while your wisp companion shoots the Tempest Titan, turn its
 attacks against it, and level up and pick talents within the run. You have
 three abilities from the start (Grounding Ward on F, Gale Dash on 1, Beacon
-Lance on 2); the boss is our own model, the Tempest Titan. The design,
+Lance on 2); the boss is our own model. The design,
 numbers and client checklist are in [docs/GAME.md](docs/GAME.md).
 
 The entry ships as a Decentraland World. The plan is to also release it as a
@@ -85,7 +85,7 @@ shared/
   test/                 node --test suites for shared/src/spire (npm test)
 platforms/
   dcl/                  Decentraland SDK7 scene: the Storm Spire runtime
-    src/index.ts          main(): sets up the level, Sentinel, adds, wisp, fight and HUD
+    src/index.ts          main(): sets up the level, Titan, adds, wisp, fight and HUD
     src/*.ts              The fight runtime (direct ECS; see "The one exception" above)
     src/ui.tsx            React-ECS HUD root; src/hud/ holds its pieces (shapes.ts = every shape's numbers, shared with tools/make-hud.mjs)
     src/vfx.ts            The boss-fight particle effects (pools fired by the attack files); src/particles.ts maps fx.ts recipes onto ParticleSystem
@@ -184,7 +184,7 @@ The port is a sequence of small moves, each one leaving both builds working:
    Decentraland-only copy.
 
 The arena (`shared/src/level.ts`) is the first slice: the web build already
-builds the pads, shelters, decoration and Sentinel from the shared data.
+builds the pads, shelters, decoration and Titan from the shared data.
 
 ## The Platform contract (`shared/src/platform.ts`)
 

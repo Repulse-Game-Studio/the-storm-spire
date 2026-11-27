@@ -134,7 +134,7 @@ export const POP = { dodged: 'DODGED', jumped: 'JUMPED', parry: 'PARRY', stomp: 
 export type PopKind = keyof typeof POP
 /** Boss block text. */
 export const BOSS = {
-  name: 'STORMGLASS SENTINEL',
+  name: 'TEMPEST TITAN',
   /** The state label under the boss bar. */
   staggered: 'STAGGERED',
   /** The cast bar's seconds while the attack is live. */
@@ -228,7 +228,7 @@ export const BANNERS = {
   climbSub: (tier: string) => `RIDE THE UPDRAFTS TO THE ${String(tier).toUpperCase()}`,
   climb: (tier: string) => `The storm climbs: ride the updrafts to the ${tier}`,
   win: 'SHATTERED',
-  winKicker: 'THE SENTINEL',
+  winKicker: 'THE TITAN',
   winSub: 'THE STORM BREAKS APART OVER THE PEAK'
 }
 
@@ -238,7 +238,7 @@ export const CINEMA_SKIP = 'E  SKIP'
 // ---------------- End screen ----------------
 
 export const END = {
-  won: 'THE SENTINEL SHATTERS',
+  won: 'THE TITAN SHATTERS',
   lost: 'THE STORM BROKE YOU',
   retry: 'RETRY',
   back: 'BACK TO START',
@@ -259,16 +259,16 @@ export const END = {
     total: 'TOTAL',
     best: 'BEST THIS SESSION',
     fell: 'YOU FELL HERE',
-    hpLeft: 'OF THE SENTINEL LEFT',
+    hpLeft: 'OF THE TITAN LEFT',
     phase: (n: number, of: number) => `PHASE ${n} OF ${of}`,
     wonLine: (left: string) => `CLEARED WITH ${left} ON THE CLOCK`
   },
   tips: {
-    time: 'The storm breaks at 0:00. Your wisp is your damage: take wisp talents and keep it in sight of the Sentinel.',
+    time: 'The storm breaks at 0:00. Your wisp is your damage: take wisp talents and keep it in sight of the Titan.',
     wash: 'Ride the updrafts, not the edges. A fall washes you back and costs HP.',
-    parry: 'Press F just as a Storm Orb reaches you. A parry sends it back into the Sentinel.',
+    parry: 'Press F just as a Storm Orb reaches you. A parry sends it back into the Titan.',
     skyfall: 'Skyfall drops lightning on red circles, one under your feet. Step out of it and stand between them.',
-    sweep: "Jump the prism sweep as the beam reaches you, or get out of the Sentinel's sight.",
+    sweep: "Jump the prism sweep as the beam reaches you, or get out of the Titan's sight.",
     potion: 'Every tier has one green potion (a green light marks it). Walk over it to heal 35 %.',
     move: 'Keep moving. Jump the rings, stay off charged stone, stomp the runes in an Overload.'
   }
