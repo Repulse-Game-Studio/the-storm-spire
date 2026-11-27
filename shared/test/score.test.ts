@@ -18,6 +18,14 @@ test('a fast flawless win is SSS; each hit drops it: 1 hit SS, 2 hits S, 3 or mo
   assert.equal(win({ ...strong, hitsTaken: 6 }, 127).rank, 'A')
 })
 
+test('weak-spot Lances lift the rank but cannot buy back a third hit', () => {
+  assert.equal(win({ ...strong, weakSpots: 0 }, 127).rank, 'SS', 'flawless without a weak spot is SS')
+  assert.equal(win({ ...strong, weakSpots: 0, hitsTaken: 2 }, 127).rank, 'A')
+  assert.equal(win({ ...strong, weakSpots: 4, lanceHits: 9, hitsTaken: 3 }, 127).rank, 'A')
+  const one = win({ ...strong, weakSpots: 1 }, 127).total - win({ ...strong, weakSpots: 0 }, 127).total
+  assert.equal(one, 1000)
+})
+
 test('each hit takes 10 % of the rest, compounding, in the last row', () => {
   const { rows, total } = win({ ...strong, hitsTaken: 3 }, 127)
   const hurt = rows[rows.length - 1]

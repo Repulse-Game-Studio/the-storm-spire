@@ -1,7 +1,8 @@
 // The style score on the end screen (Devil May Cry style): every move worth something adds points, mistakes take
 // some away, and the total (in the thousands) earns a rank from D to SSS. Pure data and maths, so the web build and
-// the tests can use it too. Tuned against real runs (2026-11-27): a fast flawless win (2:07 left, 9 Lances,
-// 22 dodges) is about 23.8k (SSS); each hit takes 10 % of the total, so 1 hit is SS, 2 are S and 3 are A.
+// the tests can use it too. Tuned against real runs (2026-11-27): a fast flawless win (2:07 left, 9 Lances, 22 dodges)
+// is about 23.2k before weak spots: SS. Two weak-spot Lances (+1,000 each) make it SSS; each hit takes 10 % of the
+// total, so with those two, 1 hit is SS, 2 are S and 3 are A.
 
 /** The fight stats the score reads (a subset of the client's run.stats). */
 export type ScoreStats = {
@@ -25,7 +26,7 @@ export type ScoreRowId = 'dodges' | 'parries' | 'weakSpots' | 'lanceHits' | 'sto
 export const SCORE: Record<ScoreRowId, { each: number; icon: string }> = {
   dodges: { each: 150, icon: 'dash' }, // a move that came through without hitting you
   parries: { each: 400, icon: 'ward' }, // a Storm Orb sent back into the eye
-  weakSpots: { each: 300, icon: 'keen' }, // a Beacon Lance on the core while it casts (on top of its Lance hit; the wisp's core hits don't count)
+  weakSpots: { each: 1000, icon: 'keen' }, // a Beacon Lance on the core while it casts (on top of its Lance hit; the wisp's core hits don't count)
   lanceHits: { each: 500, icon: 'lance' }, // a Beacon Lance that reached the eye
   stomps: { each: 300, icon: 'thunderstep' }, // a rune stomped in an Overload
   shardlings: { each: 100, icon: 'splitspark' }, // a Shardling shattered
@@ -41,9 +42,9 @@ export const RANKS: { letter: string; name: string; min: number }[] = [
   { letter: 'C', name: 'CLOUDBURST', min: 2500 },
   { letter: 'B', name: 'BARRAGE', min: 7000 },
   { letter: 'A', name: 'ASCENDANT', min: 11000 },
-  { letter: 'S', name: 'STORMBORN', min: 17500 },
-  { letter: 'SS', name: 'SUPERCELL', min: 21000 },
-  { letter: 'SSS', name: 'SKY SHATTERER', min: 23000 }
+  { letter: 'S', name: 'STORMBORN', min: 20000 },
+  { letter: 'SS', name: 'SUPERCELL', min: 22000 },
+  { letter: 'SSS', name: 'SKY SHATTERER', min: 24500 }
 ]
 
 export type ScoreRow = { id: ScoreRowId; count: number; points: number }

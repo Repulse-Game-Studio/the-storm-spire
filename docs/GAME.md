@@ -549,7 +549,7 @@ tuned on 2026-11-27 against two playtest wins):
 |---|---|
 | A move dodged | +150 |
 | A parry | +400 |
-| A weak-spot hit (a Beacon Lance on the core while it casts; the wisp's core hits don't count) | +300 |
+| A weak-spot Lance (a Beacon Lance on the core while it casts, on top of its Lance hit; the wisp's core hits don't count) | +1 000 |
 | A Beacon Lance that reached the boss | +500 |
 | A rune stomped | +300 |
 | A Shardling shattered | +100 |
@@ -559,10 +559,11 @@ tuned on 2026-11-27 against two playtest wins):
 | Each hit taken (charged-stone ticks and wash-backs aren't hits): the last row, it takes 10 % of everything above it, compounding (3 hits keep 73 %) | −10 % |
 
 The total (never below 0) earns a rank: **D** Drizzle, **C** Cloudburst (2 500), **B** Barrage (7 000), **A**
-Ascendant (11 000), **S** Stormborn (17 500), **SS** Supercell (21 000), **SSS** Sky Shatterer (23 000). For scale, the
-flawless playtest win (2:07 left, 9 Lances, 22 dodges, 3 parries) is about 23 800: SSS with no hits, SS with 1, S
-with 2 and A from 3. A messy win (10 hits, 30 s left) keeps about 3 000 (C). The best score and the best win are kept
-for the session.
+Ascendant (11 000), **S** Stormborn (20 000), **SS** Supercell (22 000), **SSS** Sky Shatterer (24 500). For scale, the
+flawless playtest win (2:07 left, 9 Lances, 22 dodges, 3 parries) is about 23 200 before weak spots: SS. With two
+weak-spot Lances it is 25 200: SSS with no hits, SS with 1, S with 2 and A from 3. Without weak spots, 1 hit is S and 2
+are A. A messy win (10 hits, 30 s left) keeps about 3 000 (C). The best score and the best win are kept for the
+session.
 
 ## Onboarding and HUD
 

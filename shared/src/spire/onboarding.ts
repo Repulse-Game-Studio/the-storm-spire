@@ -246,7 +246,7 @@ export const END = {
     rows: {
       dodges: 'Last-second dodges',
       parries: 'Perfect parries',
-      weakSpots: 'Weak-spot hits',
+      weakSpots: 'Weak-spot Lances',
       lanceHits: 'Lance hits',
       stomps: 'Rune stomps',
       shardlings: 'Shardlings shattered',
