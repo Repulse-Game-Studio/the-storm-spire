@@ -2,8 +2,8 @@
 // each key does (onboarding.ts KIT_CARD), with the fight timer stuck on its bottom right corner and the gate call (a
 // yellow stroke) centred under it, the whole column centred down the screen. It goes as the fight starts. The forest path (layout.ts
 // CAMP_ROUTE) is long enough to read it on the way; the practice crystals at the foot of the trail show the wisp at work.
-// A moment after it opens an X fades in on its corner: closing it leaves a ? button (and the gate call) that opens it
-// again, and every return to the lobby opens it afresh (tuning.ts KIT_UI).
+// A moment after it opens an X fades in on its corner: closing it (the gate call too) leaves a ? button in the same
+// spot that opens it again, and every return to the lobby opens it afresh (tuning.ts KIT_UI).
 import ReactEcs, { UiEntity } from '@dcl/sdk/react-ecs'
 import { Color4 } from '@dcl/sdk/math'
 import { KIT_CARD, LOBBY, TOUCH } from '@shared/spire/onboarding'
@@ -107,6 +107,9 @@ const openKit = () => {
 }
 
 const HIT = 60 // a corner button's tap area (its key cap is 40 px tall)
+// The X and the ? share one spot: on the card's top right corner, straddling its top edge like the title tab on the left.
+const BTN_TOP = -HIT / 2
+const BTN_LEFT = W - HIT - 12
 /**
  * A corner button: a key cap (yellow, the ink shadow) with one character, inside a HIT x HIT tap area so it's easy to
  * hit on a phone. Not drawn (so not clickable) at opacity 0.
@@ -187,13 +190,12 @@ export function KitCard() {
       <Txt v={LOBBY.goal} size={34} w={goalW - 80} h={GOAL_H} face="anton" color={C.ink} />
     </StrokeBox>
   )
-  // Closed: only the ? button where the card's corner was, and the gate call. The holder has no listener or background,
-  // so the rest of its rect lets clicks through.
+  // Closed: only the ? button, exactly where the X was (the gate call is part of the card and goes with it). The
+  // holder has no listener or background, so the rest of its rect lets clicks through.
   if (!kit.open)
     return (
       <UiEntity uiTransform={{ positionType: 'absolute', position: { top, right: 90 }, width: W, height: h }}>
-        <CornerBtn v={KIT_CARD.help} top={-HIT / 2} left={W - HIT} opacity={1} onClick={openKit} />
-        {gate}
+        <CornerBtn v={KIT_CARD.help} top={BTN_TOP} left={BTN_LEFT} opacity={1} onClick={openKit} />
       </UiEntity>
     )
   const closeA = Math.max(0, Math.min(1, (kit.t - KIT_UI.closeAfter) / KIT_UI.fadeIn))
@@ -240,7 +242,7 @@ export function KitCard() {
       {/* The fight timer, tilted, on the bottom right corner (its words are baked into the art). */}
       <Img name="lobbyclock" w={LOBBYCLOCK.w} h={LOBBYCLOCK.h} abs={{ top: h - 104, left: W - LOBBYCLOCK.w + 56 }} />
       {gate}
-      <CornerBtn v={KIT_CARD.close} top={6} left={W - HIT - 6} opacity={closeA} onClick={closeKit} />
+      <CornerBtn v={KIT_CARD.close} top={BTN_TOP} left={BTN_LEFT} opacity={closeA} onClick={closeKit} />
     </UiEntity>
   )
 }
