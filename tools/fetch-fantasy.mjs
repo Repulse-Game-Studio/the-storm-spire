@@ -14,7 +14,7 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { compact, normalise, readGlb, writeGlb, bounds } from './glb.mjs'
-import { FANTASY, FANTASY_FLOORS } from '../shared/src/spire/fantasy.ts'
+import { CAMP_TEXTURES, FANTASY, FANTASY_FLOORS } from '../shared/src/spire/fantasy.ts'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const ROOT = join(here, '..')
@@ -116,6 +116,15 @@ for (const [slug, spec] of Object.entries(FANTASY)) {
   writeFileSync(join(MODELS, `${slug}.glb`), writeGlb(doc))
   out[slug] = { size: size.map((v) => Math.round(v * 1000) / 1000), tris: tris(doc.json), src: glb }
   console.log(`${slug.padEnd(30)} ${String(out[slug].tris).padStart(5)} tris  ${out[slug].size.join(' x ')}`)
+}
+
+// The camp models' textures (CAMP_TEXTURES), from any pack, next to the models.
+for (const t of Object.values(CAMP_TEXTURES)) {
+  const a = packs.find((p) => p.name === t.pack)?.assets.find((x) => x.name === t.name)
+  if (!a) throw new Error(`no catalog asset "${t.name}" in ${t.pack}`)
+  const file = Object.keys(a.contents).find((k) => k.endsWith('/' + t.file) || k === t.file)
+  if (!file) throw new Error(`${t.name}: no ${t.file}`)
+  copyFileSync(await fetchTo(file, a.contents[file]), join(MODELS, t.out))
 }
 
 // The ground textures: the Ground items' GLBs are 16 m planes; their textures are what the looks tile.

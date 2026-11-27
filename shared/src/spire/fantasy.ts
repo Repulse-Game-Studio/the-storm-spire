@@ -82,3 +82,12 @@ export const FANTASY_FLOORS = {
   grey_flagstone: { name: 'Grey Flagstone', file: 'Floor_Rock_03.jpg' }
 } as const
 export type FloorKey = keyof typeof FANTASY_FLOORS
+
+/**
+ * Textures tools/make-camp.mjs's models use, from any Creator Hub pack: fetch-fantasy copies each `file` of the asset
+ * `name` in `pack` to assets/models/fantasy/<out>, next to the models that name it.
+ */
+export const CAMP_TEXTURES = {
+  // Decentraland's own stylised grass (the Genesis City "Bermuda Grass" ground), tiled over the camp's land.
+  grass: { pack: 'Genesis City', name: 'Bermuda Grass', file: 'Floor_Grass01.png.png', out: 'camp_grass.png' }
+} as const

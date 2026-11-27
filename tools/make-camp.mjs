@@ -29,8 +29,12 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const OUT = join(ROOT, 'assets', 'models', 'fantasy')
 const ATLAS = 'FanstasyPack_TX.png'
 const BED_TX = 'swamp_bed.png' // the bed's depth gradient (written below)
-const LAND_TX = 'camp_land.png' // the land's colours: grass to worn earth to stone (u), dark to light (v)
+const LAND_TX = 'camp_land.png' // (no longer used: the land is grass, GRASS_TX, with dirt patches over it)
+const GRASS_TX = 'camp_grass.png' // Decentraland's own grass ground texture (fantasy.ts CAMP_TEXTURES), tiled
+const DIRT_TX = 'camp_dirt.png' // a soft-edged patch of worn earth (written below), laid over the grass
+const GRASS_TILE = 5 // m per repeat of the grass
 if (!existsSync(join(OUT, ATLAS))) throw new Error(`missing ${ATLAS}: run npm run fantasy first`)
+if (!existsSync(join(OUT, GRASS_TX))) throw new Error(`missing ${GRASS_TX}: run npm run fantasy first`)
 
 // ---------------- The palette: every flat colour cell of the atlas, with a UV at its middle ----------------
 const img = readPng(readFileSync(join(OUT, ATLAS)))
@@ -174,15 +178,19 @@ function glb(name, prims) {
     accessors
   }
   // The blended textures this model uses, each with linear filtering (clamped): its colours blend across a face.
-  const extra = { bed: BED_TX, land: LAND_TX }
+  // uri, repeat (tiled) or clamped, alpha-blended or opaque
+  const extra = { bed: [BED_TX, false, false], land: [LAND_TX, false, false], grass: [GRASS_TX, true, false], dirt: [DIRT_TX, false, true] }
   const index = { atlas: 0 }
   for (const key of Object.keys(extra)) {
     if (!primitives.some((q) => q.material === key)) continue
+    const [uri, repeat, blend] = extra[key]
     index[key] = json.materials.length
-    json.images.push({ uri: extra[key], mimeType: 'image/png' })
-    json.samplers.push({ magFilter: 9729, minFilter: 9729, wrapS: 33071, wrapT: 33071 })
+    json.images.push({ uri, mimeType: 'image/png' })
+    json.samplers.push(repeat ? { magFilter: 9729, minFilter: 9987, wrapS: 10497, wrapT: 10497 } : { magFilter: 9729, minFilter: 9729, wrapS: 33071, wrapT: 33071 })
     json.textures.push({ source: json.images.length - 1, sampler: json.samplers.length - 1 })
-    json.materials.push({ name: `camp_${key}`, pbrMetallicRoughness: { baseColorTexture: { index: json.textures.length - 1 }, metallicFactor: 0, roughnessFactor: 1 } })
+    const mat = { name: `camp_${key}`, pbrMetallicRoughness: { baseColorTexture: { index: json.textures.length - 1 }, metallicFactor: 0, roughnessFactor: 1 } }
+    if (blend) mat.alphaMode = 'BLEND'
+    json.materials.push(mat)
   }
   for (const q of primitives) q.material = index[q.material]
   writeFileSync(join(OUT, `${name}.glb`), writeGlb({ json, bin }))
@@ -269,6 +277,48 @@ function landUV(x, z) {
 /** How far (m) a bed point is from land: the shore or the causeway's sides. Its gradient UV is this over 14 m. */
 const bedDepth = (x, z) => Math.min(z - L.shoreZ(x), toLine(x, z, pathL), toLine(x, z, pathR))
 
+/** A soft-edged patch of worn earth: brown with darker and lighter flecks, its alpha falling off in a ragged edge. */
+function writeDirtTexture() {
+  const N = 256
+  const img = image(N, N)
+  for (let y = 0; y < N; y++)
+    for (let x = 0; x < N; x++) {
+      const u = (x + 0.5) / N - 0.5, v = (y + 0.5) / N - 0.5
+      const a = Math.atan2(v, u), r = Math.hypot(u, v) * 2
+      const edge = 0.72 + 0.12 * Math.sin(a * 3 + 1.3) + 0.08 * Math.sin(a * 7 + 0.4) + 0.05 * (noise(x * 0.09, y * 0.09) - 0.5)
+      const alpha = Math.min(1, Math.max(0, (edge - r) / 0.28)) ** 1.5 * 0.92
+      const f = noise(x * 0.12 + 7, y * 0.12) * 0.6 + noise(x * 0.5, y * 0.5 + 3) * 0.4
+      const c = [0.34 + 0.12 * f, 0.26 + 0.09 * f, 0.17 + 0.06 * f]
+      img.data.set([...c, alpha], (y * N + x) * 4)
+    }
+  writePng(join(OUT, DIRT_TX), img)
+}
+
+/**
+ * Worn earth laid over the grass: one flat quad per patch (DIRT_TX, alpha-blended), turned and sized at random, where
+ * people walk and sit: round the fire, a ring round the plaza, the walk from the plaza into the ring, the path's mouth.
+ */
+function buildDirt() {
+  const m = mesh()
+  let s = 777
+  const r = () => ((s = (Math.imul(s, 1103515245) + 12345) & 0x7fffffff) / 0x7fffffff)
+  const patch = (x, z, size) => {
+    const a = r() * Math.PI, c = Math.cos(a) * size / 2, sn = Math.sin(a) * size / 2, y = LAND_Y + 0.008 + r() * 0.004
+    const P = [[x - c + sn, y, z - sn - c], [x + c + sn, y, z + sn - c], [x + c - sn, y, z + sn + c], [x - c - sn, y, z - sn + c]]
+    const U = [[0, 0], [1, 0], [1, 1], [0, 1]]
+    triV(m, [P[0], P[1], P[2]], [U[0], U[1], U[2]])
+    triV(m, [P[0], P[2], P[3]], [U[0], U[2], U[3]])
+  }
+  patch(F.x, F.z, 9.5) // the ring
+  for (let k = 0; k < 6; k++) patch(F.x + (r() - 0.5) * 5, F.z + (r() - 0.5) * 5, 3 + r() * 2.5)
+  // A ring round the plaza, its walk into the ring and the path's mouth.
+  for (let x = P.x0; x <= P.x1; x += 2.2 + r()) for (const z of [P.z0 - 0.4, P.z1 + 0.4]) patch(x + (r() - 0.5), z + (r() - 0.5) * 0.6, 2.4 + r() * 1.6)
+  for (let z = P.z0; z <= P.z1; z += 2.2 + r()) for (const x of [P.x0 - 0.4, P.x1 + 0.4]) patch(x + (r() - 0.5) * 0.6, z + (r() - 0.5), 2.4 + r() * 1.6)
+  for (let x = F.x + 3; x < P.x0; x += 1.4) patch(x, F.z + (r() - 0.5) * 0.6, 2.6 + r())
+  for (let z = P.z1; z < L.PATH_HEAD_Z; z += 1.3) patch(L.SPAWN.x + (r() - 0.5) * 1.2, z, 3.2 + r() * 1.2)
+  return m
+}
+
 function buildGround() {
   const m = mesh(), bed = mesh(), land = mesh()
   const STEP = 2, LAND_ROWS = 12, BED_ROWS = 14
@@ -277,7 +327,7 @@ function buildGround() {
     const s = L.shoreZ(x), pts = []
     for (let j = 0; j <= LAND_ROWS; j++) {
       const z = L.SCENE_MIN_Z + ((s - BANK_IN - L.SCENE_MIN_Z) * j) / LAND_ROWS
-      pts.push([x, j === LAND_ROWS ? LAND_Y + 0.01 : LAND_Y + 0.012 * noise(x * 0.7, z * 0.7), z]) // nearly flat: less faceting
+      pts.push([x, LAND_Y, z]) // flat: the grass texture carries the detail, and flat faces don't facet
     }
     for (let j = 0; j <= BED_ROWS; j++) {
       // Dense by the shore (where the bed's colour changes), wide out in the open water.
@@ -309,13 +359,13 @@ function buildGround() {
         tri(m, ...t2, colour)
         continue
       }
-      // The land: a UV per corner on the land texture, blended across the triangle.
-      const uv = (q) => landUV(q[0], q[2])
-      triUV(land, t1, t1.map(uv))
-      triUV(land, t2, t2.map(uv))
+      // The land: the grass texture tiled in world space (GRASS_TILE m per repeat); the worn earth is dirt patches over it.
+      const uv = (q) => [q[0] / GRASS_TILE, q[2] / GRASS_TILE]
+      triV(land, t1, t1.map(uv))
+      triV(land, t2, t2.map(uv))
     }
   }
-  return [{ m, material: 'atlas' }, { m: land, material: 'land' }, { m: bed, material: 'bed' }]
+  return [{ m, material: 'atlas' }, { m: land, material: 'grass' }, { m: bed, material: 'bed' }, { m: buildDirt(), material: 'dirt' }]
 }
 
 // ---------------- The edge stones ----------------
@@ -358,26 +408,40 @@ function buildEdgeStone() {
  */
 function buildFlagstones() {
   const m = mesh()
-  const CELL = 1.15, PAD = 0.7, TOP = L.APPROACH_PATH.flatY, BOT = LAND_Y - 0.03
+  const TOP = L.APPROACH_PATH.flatY, BOT = LAND_Y - 0.03
   let count = 0
-  for (let x = P.x0 - PAD + CELL / 2; x < P.x1 + PAD; x += CELL)
-    for (let z = P.z0 - PAD + CELL / 2; z < P.z1 + PAD; z += CELL) {
-      const inside = plazaDist(x, z) === 0
-      if (rnd() > (inside ? 0.96 : 0.45)) continue
-      const cx = x + jit(-0.14, 0.14), cz = z + jit(-0.14, 0.14), r = jit(0.44, 0.54), turn = jit(0, Math.PI)
-      const top = TOP + jit(-0.012, 0.012)
-      const ring = Array.from({ length: 6 }, (_, k) => {
-        const a = turn + (k / 6) * Math.PI * 2 + jit(-0.32, 0.32), rr = r * jit(0.72, 1.12) // irregular, not a honeycomb
-        return [cx + rr * Math.cos(a), cz + rr * Math.sin(a)]
-      })
-      // Cool blue-greys from the atlas: neutral greys read pink in the warm afternoon light.
-      const uv = cell(rnd() < 0.15 ? pick([0x5c7039, 0x4f6431], rnd()) : pick([0x8b8b95, 0x848488, 0x91929d, 0x6e6f7a], rnd()))
-      const T = ring.map(([px, pz]) => [px, top, pz]), B = ring.map(([px, pz]) => [px, BOT, pz]), mid = [cx, (top + BOT) / 2, cz]
-      for (let k = 1; k < 5; k++) tri(m, T[0], T[k], T[k + 1], uv)
-      const side = cell(pick([0x5f5f5f, 0x656565], rnd()))
-      for (let k = 0; k < 6; k++) quad(m, B[k], B[(k + 1) % 6], T[(k + 1) % 6], T[k], side, mid)
-      count++
-    }
+  /**
+   * One flagstone: an irregular slab of 5-8 sides, stretched along a random direction, about `r` m across its middle,
+   * its top at `top`. Mostly the cool greys, now and then mossy.
+   */
+  const slab = (cx, cz, r, top) => {
+    const sides = 5 + Math.floor(rnd() * 4), turn = rnd() * Math.PI * 2, stretch = jit(0.75, 1.3), dir = rnd() * Math.PI
+    const cd = Math.cos(dir), sd = Math.sin(dir)
+    const ring = Array.from({ length: sides }, (_, k) => {
+      const a = turn + (k / sides) * Math.PI * 2 + jit(-0.35, 0.35) / sides * 3, rr = r * jit(0.72, 1.12)
+      let u = rr * Math.cos(a), v = rr * Math.sin(a)
+      const along = (u * cd + v * sd) * stretch, across = (-u * sd + v * cd) / stretch
+      return [cx + along * cd - across * sd, cz + along * sd + across * cd]
+    })
+    const uv = cell(rnd() < 0.15 ? pick([0x5c7039, 0x4f6431], rnd()) : pick([0x8b8b95, 0x848488, 0x91929d, 0x6e6f7a, 0x7c7d86], rnd()))
+    const T = ring.map(([px, pz]) => [px, top, pz]), B = ring.map(([px, pz]) => [px, BOT, pz]), mid = [cx, (top + BOT) / 2, cz]
+    for (let k = 1; k + 1 < sides; k++) tri(m, T[0], T[k], T[k + 1], uv)
+    const side = cell(pick([0x5f5f5f, 0x656565], rnd()))
+    for (let k = 0; k < sides; k++) quad(m, B[k], B[(k + 1) % sides], T[(k + 1) % sides], T[k], side, mid)
+    count++
+  }
+  // The plaza: stones of mixed sizes thrown at random (dart throwing), each kept clear of the others by a little grass;
+  // dense inside the plaza, thinning out past its edge so the edge is ragged.
+  const placed = []
+  const PAD = 0.9
+  for (let tries = 0; tries < 2600; tries++) {
+    const x = jit(P.x0 - PAD, P.x1 + PAD), z = jit(P.z0 - PAD, P.z1 + PAD), d = plazaDist(x, z)
+    if (d > 0 && rnd() > 0.55 - d * 0.5) continue
+    const r = jit(0.3, 0.62)
+    if (placed.some((q) => Math.hypot(q.x - x, q.z - z) < (q.r + r) * 1.05 + jit(0.05, 0.14))) continue
+    placed.push({ x, z, r })
+    slab(x, z, r, TOP + jit(-0.012, 0.012))
+  }
   // The path's first stretch, from the plaza to the water: a lane of the same stones, three abreast, so the plaza runs
   // on into the path. The brick causeway starts where the water does (make-pads.mjs drawFrom).
   for (const sp of L.routeSpots(1.1, 0.6, 0)) {
@@ -387,17 +451,7 @@ function buildFlagstones() {
       const ox = o + jit(-0.18, 0.18), cx = sp.x + ox * c + jit(-0.1, 0.1), cz = sp.z + ox * sn + jit(-0.1, 0.1)
       if (plazaDist(cx, cz) < 0.2) continue // the plaza's own stones are there
       if (cz > L.PATH_HEAD_Z + 0.05) continue // the brick causeway starts here (make-pads.mjs); its edge overlaps them
-      const r = jit(0.46, 0.55), turn = jit(0, Math.PI), top = TOP + jit(-0.01, 0.01)
-      const ring = Array.from({ length: 6 }, (_, q) => {
-        const a = turn + (q / 6) * Math.PI * 2 + jit(-0.32, 0.32), rr = r * jit(0.75, 1.1)
-        return [cx + rr * Math.cos(a), cz + rr * Math.sin(a)]
-      })
-      const uv = cell(rnd() < 0.15 ? pick([0x5c7039, 0x4f6431], rnd()) : pick([0x8b8b95, 0x848488, 0x91929d, 0x6e6f7a], rnd()))
-      const T = ring.map(([px, pz]) => [px, top, pz]), B = ring.map(([px, pz]) => [px, BOT, pz]), mid = [cx, (top + BOT) / 2, cz]
-      for (let q = 1; q < 5; q++) tri(m, T[0], T[q], T[q + 1], uv)
-      const side = cell(pick([0x5f5f5f, 0x656565], rnd()))
-      for (let q = 0; q < 6; q++) quad(m, B[q], B[(q + 1) % 6], T[(q + 1) % 6], T[q], side, mid)
-      count++
+      slab(cx, cz, jit(0.36, 0.58), TOP + jit(-0.01, 0.01))
     }
   }
   // One row right along the causeway's head, tucked under its edge (the brick sits higher), so no earth shows between.
@@ -405,40 +459,19 @@ function buildFlagstones() {
     const z = L.PATH_HEAD_Z - 0.3, half = L.CAMP_PATH_W / 2 + 0.3
     const mid = L.SHORE_S > 0 ? L.routeSpots(0.25, 0, 0).find((p) => p.z >= z) ?? { x: L.SPAWN.x } : { x: L.SPAWN.x }
     for (let x = mid.x - half + 0.45; x <= mid.x + half - 0.4; x += jit(0.95, 1.1)) {
-      const cx = x + jit(-0.06, 0.06), cz = z + jit(-0.06, 0.06), r = jit(0.44, 0.52), turn = jit(0, Math.PI), top = TOP + jit(-0.01, 0.005)
-      const ring = Array.from({ length: 6 }, (_, q) => {
-        const a = turn + (q / 6) * Math.PI * 2 + jit(-0.3, 0.3), rr = r * jit(0.8, 1.1)
-        return [cx + rr * Math.cos(a), cz + rr * Math.sin(a)]
-      })
-      const uv = cell(pick([0x8b8b95, 0x848488, 0x91929d, 0x6e6f7a], rnd()))
-      const T = ring.map(([px, pz]) => [px, top, pz]), B = ring.map(([px, pz]) => [px, BOT, pz]), c = [cx, (top + BOT) / 2, cz]
-      for (let q = 1; q < 5; q++) tri(m, T[0], T[q], T[q + 1], uv)
-      const side = cell(pick([0x5f5f5f, 0x656565], rnd()))
-      for (let q = 0; q < 6; q++) quad(m, B[q], B[(q + 1) % 6], T[(q + 1) % 6], T[q], side, c)
-      count++
+      slab(x + jit(-0.06, 0.06), z + jit(-0.06, 0.06), jit(0.42, 0.54), TOP + jit(-0.01, 0.005))
     }
   }
   // A trail of the same stones from the plaza's west edge into the ring's open side.
   for (let x = P.x0 - 0.7, k = 0; x > F.x + 2.2; x -= jit(0.85, 1.0), k++) { // into the open side, short of the pit
-    const cx = x, cz = F.z + (k % 2 ? 0.32 : -0.28) + jit(-0.1, 0.1), r = jit(0.36, 0.44), turn = jit(0, Math.PI)
-    const top = LAND_Y + 0.04
-    const ring = Array.from({ length: 6 }, (_, q) => {
-      const a = turn + (q / 6) * Math.PI * 2 + jit(-0.32, 0.32), rr = r * jit(0.75, 1.1)
-      return [cx + rr * Math.cos(a), cz + rr * Math.sin(a)]
-    })
-    const uv = cell(pick([0x8b8b95, 0x848488, 0x91929d], rnd()))
-    const T = ring.map(([px, pz]) => [px, top, pz]), B = ring.map(([px, pz]) => [px, BOT, pz]), mid = [cx, (top + BOT) / 2, cz]
-    for (let q = 1; q < 5; q++) tri(m, T[0], T[q], T[q + 1], uv)
-    const side = cell(pick([0x5f5f5f, 0x656565], rnd()))
-    for (let q = 0; q < 6; q++) quad(m, B[q], B[(q + 1) % 6], T[(q + 1) % 6], T[q], side, mid)
-    count++
+    slab(x, F.z + (k % 2 ? 0.32 : -0.28) + jit(-0.1, 0.1), jit(0.34, 0.48), LAND_Y + 0.04)
   }
   console.log(`  ${count} flagstones`)
   return m
 }
 
 writeBedTexture()
-writeLandTexture()
+writeDirtTexture()
 glb('swamp_ground', buildGround())
 for (let k = 0; k < EDGE_STONES; k++) glb(`edge_stone_${k}`, [{ m: buildEdgeStone(), material: 'atlas' }])
 glb('camp_flagstones', [{ m: buildFlagstones(), material: 'atlas' }])
