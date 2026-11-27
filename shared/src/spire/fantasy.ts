@@ -7,9 +7,11 @@
 // `pivot`: 'base' = the bottom centre is the origin (stands on a floor); 'top' = the top centre (hangs from a slab).
 // `id`: the catalog asset id, for an item from another Creator Hub pack (Genesis City, Western, …) or when names repeat.
 // `copy`: our own model in the pack's style (a repo path, textures embedded), placed like the rest; no download.
+// `swatch`: recolour a one-colour model by pointing all its UVs at this [u, v] spot of the shared palette atlas
+// (FanstasyPack_TX.png; glTF UVs, v down). Same material and texture as before, so no extra draw cost.
 // No runtime imports (tests and tools load this with node --test).
 
-export type FantasyModel = { name: string; pivot?: 'base' | 'top'; id?: string; copy?: string }
+export type FantasyModel = { name: string; pivot?: 'base' | 'top'; id?: string; copy?: string; swatch?: [number, number] }
 
 export const FANTASY: Record<string, FantasyModel> = {
   // Shelters and the gate
@@ -21,8 +23,9 @@ export const FANTASY: Record<string, FantasyModel> = {
   // Crystals (hanging under the tiers, and the practice crystals)
   blue_crystal: { name: 'Blue Crystal' },
   // Plants
-  vines: { name: 'Vines', pivot: 'top' },
-  low_hanging_vines: { name: 'Low Hanging Vines', pivot: 'top' },
+  // The pack's vines are olive brown (#566030) and vanish against the dark tier walls: brighter palette greens.
+  vines: { name: 'Vines', pivot: 'top', swatch: [0.767, 0.823] }, // #399142
+  low_hanging_vines: { name: 'Low Hanging Vines', pivot: 'top', swatch: [0.8, 0.823] }, // #528c39
   tall_pink_acacia_tree: { name: 'Tall Pink Acacia Tree' },
   tall_turquoise_acacia_tree: { name: 'Tall Turquoise Acacia Tree' },
   grass_mound_large: { name: 'Large Light Green Grass Mound' },
