@@ -45,6 +45,7 @@ import { place, playerChest, v3, V3 } from './lib'
 import { ASSET_ROOT } from './paths'
 import { run } from './state'
 import { placedDecor } from './looks'
+import { setSeatSolids } from './campsolids'
 
 /** The fire as placed (setupHearth reads it from the decoration; CAMPFIRE's until then). */
 let F = CAMPFIRE.fire
@@ -73,8 +74,21 @@ let probed = false
 function sit(spot: Spot) {
   if (run.flow !== 'lobby' || spot.taken) return
   const at = v3(F.x, 0.9, F.z)
+  setSeatSolids(false) // the log's or stump's collider would push you off the seat (campsolids.ts)
+  seated = spot
   void movePlayerTo({ newRelativePosition: spot.stand, avatarTarget: at, cameraTarget: v3(F.x, 0.6, F.z) })
   pending = { spot, t: 0 }
+}
+
+let seated: Spot | null = null
+/** Once you've stood up and walked off (STAND_OFF m from where you sat), the seats are solid again. */
+const STAND_OFF = 1.2
+function updateSeated() {
+  if (!seated || pending) return
+  const p = playerChest(), s = seated.stand
+  if (Math.hypot(p.x - s.x, p.z - s.z) < STAND_OFF) return
+  seated = null
+  setSeatSolids(true)
 }
 
 /** After the move lands (or HEARTH.arriveMax s), play the sitting emote. */
@@ -228,6 +242,7 @@ export function setupHearth() {
   }
   engine.addSystem((dt) => {
     updateSit(dt)
+    updateSeated()
     updateTaken(dt)
     updateFire(dt)
   })

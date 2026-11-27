@@ -13,6 +13,7 @@ import { setupVfx } from './vfx'
 import { setupGuide } from './guide'
 import { setupHearth } from './hearth'
 import { setupSwampWalls } from './swampwalls'
+import { setupCampSolids } from './campsolids'
 import { setupLevel } from './level'
 import { setupPlayer } from './player'
 import { setupPotions } from './potions'
@@ -43,6 +44,7 @@ export function main() {
   setupVfx()
   setupLevel()
   setupSwampWalls() // the swamp's edges: you walk the camp and the path, not the water
+  setupCampSolids() // the camp's props (pillars, fountain, fire ring, seats, torches) are solid
   setupGuide() // after the level: it marks its vents and runes
   setupSentinel()
   setupStorm()
