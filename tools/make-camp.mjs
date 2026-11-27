@@ -392,12 +392,12 @@ function buildFlagstones() {
   // The path's first stretch, from the plaza to the water: a lane of the same stones, three abreast, so the plaza runs
   // on into the path. The brick causeway starts where the water does (make-pads.mjs drawFrom).
   for (const sp of L.routeSpots(1.1, 0.6, 0)) {
-    if (sp.i * 1.1 + 0.6 > L.SHORE_S - 0.25) break
     const c = Math.cos((sp.yaw * Math.PI) / 180), sn = Math.sin((sp.yaw * Math.PI) / 180)
     for (const o of [-1.45, 0, 1.45]) {
       if (rnd() > 0.93) continue
       const ox = o + jit(-0.18, 0.18), cx = sp.x + ox * c + jit(-0.1, 0.1), cz = sp.z + ox * sn + jit(-0.1, 0.1)
       if (plazaDist(cx, cz) < 0.2) continue // the plaza's own stones are there
+      if (cz > L.PATH_HEAD_Z - 0.45) continue // the brick causeway starts here (make-pads.mjs)
       const r = jit(0.46, 0.55), turn = jit(0, Math.PI), top = TOP + jit(-0.01, 0.01)
       const ring = Array.from({ length: 6 }, (_, q) => {
         const a = turn + (q / 6) * Math.PI * 2 + jit(-0.32, 0.32), rr = r * jit(0.75, 1.1)

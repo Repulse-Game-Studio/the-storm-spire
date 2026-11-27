@@ -461,6 +461,11 @@ export function shoreZ(x: number): number {
   const z = 2.2 + 0.9 * Math.sin(0.21 * x + 0.7) + 0.45 * Math.sin(0.67 * x + 2.1)
   return Math.max(Math.abs(x - CENTER.x) < 9 ? 1.8 : 1, z)
 }
+/**
+ * Where the swamp look's brick causeway starts: a straight east-west line just short of the shore at the path's
+ * mouth (the plaza's flagstones lead up to it; tools/make-pads.mjs and make-camp.mjs).
+ */
+export const PATH_HEAD_Z = shoreZ(CENTER.x) - 0.4
 /** The walking height s m along the path: flat, then each step's top. */
 export function pathY(s: number): number {
   if (s < STAIR_S0) return FLAG_Y

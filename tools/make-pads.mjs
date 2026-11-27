@@ -47,7 +47,7 @@ function part() {
    * cm long and the quad isn't quite convex, so one winding for both halves would flip one of them.
    */
   const quad = (a, b, c, d) => (tri(a, b, c), tri(a, c, d))
-  return { pos, nrm, uv, idx, vert, quad }
+  return { pos, nrm, uv, idx, vert, quad, tri }
 }
 
 // ---------------- Arcs (a tier's pads) ----------------
@@ -118,7 +118,7 @@ function along(line, s) {
  * stair's walls stop at its underside, a slant from the ground at its foot up to P.stair.under (the Terrace slab's
  * underside) at the top, so the stair joins the platform as a slab as thick as the platform's, not a block to the ground.
  */
-function buildPath(P, look, drawFrom = 0) {
+function buildPath(P, look, headZ = null) {
   const T = look.top, S = look.side ?? look.top
   const R = look.under[0] ? look.under[0].mesh ?? look.under[0].s : S
   const tT = T.tile ?? 4, tS = S.tile ?? 4, tR = R.tile ?? 4
@@ -135,8 +135,31 @@ function buildPath(P, look, drawFrom = 0) {
     return st ? st.y - 0.005 : P.flatY + 0.03
   }
   // Stations: every centre-line sample, plus each step's start (a riser stands there).
-  // From `drawFrom` on (the swamp look starts the brick at the water's edge: the plaza's flagstones lead up to it).
-  const stations = [...new Set([drawFrom, ...P.line.map((p) => p.s), ...P.steps.map((k) => k.s0), P.length].filter((v) => v >= drawFrom).map((v) => Math.round(v * 1e4) / 1e4))].sort((a, b) => a - b)
+  // `headZ`: the swamp look starts the brick at a straight east-west line by the water (layout.ts PATH_HEAD_Z): the
+  // first stretch is clipped to z >= headZ, so its front edge is straight, not square to the curving path.
+  const cut = headZ !== null
+  const crossS = (k) => {
+    for (let s = 0; s < P.length; s += 0.01) {
+      const c = along(P.line, s)
+      if (c.z + k * w * c.rz >= headZ) return s
+    }
+    return 0
+  }
+  const sLo = cut ? Math.max(0, Math.min(crossS(-1), crossS(1)) - 0.05) : 0
+  const clipZ = (poly) => {
+    // Sutherland-Hodgman against z >= headZ, on {x, z} points.
+    const out = []
+    for (let i = 0; i < poly.length; i++) {
+      const p = poly[i], q = poly[(i + 1) % poly.length], pin = p.z >= headZ, qin = q.z >= headZ
+      if (pin) out.push(p)
+      if (pin !== qin) {
+        const t = (headZ - p.z) / (q.z - p.z)
+        out.push({ x: p.x + (q.x - p.x) * t, z: headZ })
+      }
+    }
+    return out
+  }
+  const stations = [...new Set([sLo, ...P.line.map((p) => p.s), ...P.steps.map((k) => k.s0), P.length].filter((v) => v >= sLo).map((v) => Math.round(v * 1e4) / 1e4))].sort((a, b) => a - b)
   for (let i = 0; i + 1 < stations.length; i++) {
     const s0 = stations[i], s1 = stations[i + 1]
     if (s1 - s0 < 1e-4) continue
@@ -144,12 +167,25 @@ function buildPath(P, look, drawFrom = 0) {
     const a = along(P.line, s0), b = along(P.line, s1)
     const edge = (c, k) => ({ x: c.x + k * w * c.rx, z: c.z + k * w * c.rz })
     const aL = edge(a, -1), aR = edge(a, 1), bL = edge(b, -1), bR = edge(b, 1)
-    // Tread
-    const q = [aL, aR, bR, bL].map((p) => top.vert(V(p.x, y, p.z), N(0, 1, 0), [p.x / tT, p.z / tT]))
-    top.quad(q[0], q[1], q[2], q[3])
+    // Tread (clipped at the head line)
+    if (cut && Math.min(aL.z, aR.z, bL.z, bR.z) < headZ) {
+      const poly = clipZ([aL, aR, bR, bL])
+      if (poly.length < 3) continue
+      const q = poly.map((p) => top.vert(V(p.x, y, p.z), N(0, 1, 0), [p.x / tT, p.z / tT]))
+      for (let k = 1; k + 1 < q.length; k++) top.tri(q[0], q[k], q[k + 1])
+    } else {
+      const q = [aL, aR, bR, bL].map((p) => top.vert(V(p.x, y, p.z), N(0, 1, 0), [p.x / tT, p.z / tT]))
+      top.quad(q[0], q[1], q[2], q[3])
+    }
     // Side walls, down to the ground (the scene floor covers their foot) or, on the stair, to its underside
     const fa = floorAt(s0), fb = floorAt(s1)
-    for (const [sd, pa, pb, c] of [[-1, aL, bL, a], [1, aR, bR, a]]) {
+    for (let [sd, pa, pb, c] of [[-1, aL, bL, a], [1, aR, bR, a]]) {
+      if (cut && (pa.z < headZ || pb.z < headZ)) {
+        if (pa.z < headZ && pb.z < headZ) continue
+        const t = (headZ - pa.z) / (pb.z - pa.z), hit = { x: pa.x + (pb.x - pa.x) * t, z: headZ }
+        if (pa.z < headZ) pa = hit
+        else pb = hit
+      }
       const n = N(sd * c.rx, 0, sd * c.rz)
       const v = [[pa, y, s0], [pb, y, s1], [pb, fb, s1], [pa, fa, s0]].map(([p, yy, ss]) => side.vert(V(p.x, yy, p.z), n, [ss / tS, yy / tS]))
       side.quad(v[0], v[1], v[2], v[3])
@@ -169,12 +205,15 @@ function buildPath(P, look, drawFrom = 0) {
       side.quad(v[0], v[1], v[2], v[3])
     }
   }
-  // A drawn-late start gets a front face: the head of the causeway, from its top down to the ground.
-  if (drawFrom > 0) {
-    const a = along(P.line, drawFrom), y = yAt(drawFrom + 0.01)
-    const aL = { x: a.x - w * a.rx, z: a.z - w * a.rz }, aR = { x: a.x + w * a.rx, z: a.z + w * a.rz }
-    const n = N(-a.dx, 0, -a.dz)
-    const v = [[aL, y], [aR, y], [aR, 0], [aL, 0]].map(([p, yy], j) => side.vert(V(p.x, yy, p.z), n, [(j === 0 || j === 3 ? -w : w) / tS, yy / tS]))
+  // The clipped start gets a front face along the head line: the head of the causeway, from its top to the ground.
+  if (cut) {
+    const edgeAt = (k) => {
+      const c = along(P.line, crossS(k))
+      return { x: c.x + k * w * c.rx, z: headZ }
+    }
+    const pL = edgeAt(-1), pR = edgeAt(1), y = yAt(sLo + 0.1)
+    const n = N(0, 0, -1)
+    const v = [[pL, y], [pR, y], [pR, 0], [pL, 0]].map(([p, yy]) => side.vert(V(p.x, yy, p.z), n, [p.x / tS, yy / tS]))
     side.quad(v[0], v[1], v[2], v[3])
   }
   // The end face at the Terrace edge, down to the stair's underside (inside the platform's slab: it closes the mesh).
@@ -193,7 +232,7 @@ function buildPath(P, look, drawFrom = 0) {
 export function pathGlb(look, textureFile = (floor) => join(floors, `${floor}.jpg`)) {
   const spec = pathMesh(L, look)
   if (!spec) return null
-  const parts = buildPath(L.APPROACH_PATH, look, look.water ? L.SHORE_S - 0.3 : 0)
+  const parts = buildPath(L.APPROACH_PATH, look, look.water ? L.PATH_HEAD_Z : null)
   const surfaces = Object.fromEntries(spec.nodes.map((n) => [n.path.split('/')[1], n.s]))
   return { spec, bytes: glb(spec.root, parts, surfaces, textureFile), tris: Object.values(parts).reduce((t, m) => t + m.idx.length / 3, 0), parts: Object.keys(parts) }
 }
