@@ -73,7 +73,7 @@ const deadStats = () => {
     wispShots: 612,
     wispHits: 540,
     crits: 61,
-    weakSpots: 38,
+    weakSpots: 2,
     parries: 3,
     stomps: 4,
     shardlings: 9,
@@ -405,7 +405,7 @@ export const SCENARIOS: Scenario[] = [
     setup: () => {
       fight({ stage: 3, boss: 0, level: 7, hp: 0.62, time: 54, talents: { wispedge: 3, keen: 2, splitspark: 1, prismheart: 1 } })
       deadStats()
-      Object.assign(run.stats, { damageDealt: T.BOSS_HP, elapsed: 246, phaseReached: 3, parries: 6, hitsTaken: 7, damageTaken: 214, skyfallsDodged: 2, dodges: 14, weakSpots: 38, lanceHits: 3, stomps: 4, shardlings: 9, washBacks: 1 })
+      Object.assign(run.stats, { damageDealt: T.BOSS_HP, elapsed: 246, phaseReached: 3, parries: 6, hitsTaken: 7, damageTaken: 214, skyfallsDodged: 2, dodges: 14, weakSpots: 2, lanceHits: 3, stomps: 4, shardlings: 9, washBacks: 1 })
       run.flow = 'won'
       run.endDelay = 0
       run.bestWinLeft = 54

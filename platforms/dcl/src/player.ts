@@ -378,7 +378,7 @@ function updateBolts(dt: number) {
         const dealt = b.dmg * (crit ? T.CRIT_MUL : 1)
         if (playerHooks.damageBoss(dealt, 'wisp', b.pos, crit, weak)) {
           run.stats.wispHits++
-          if (weak) run.stats.weakSpots++
+          // The wisp homes on the core, so its core hits still crit but aren't counted: only the Lance scores weak spots.
           if (crit) run.stats.crits++
         }
         onEyeHit(b.pos, dealt, crit)

@@ -542,24 +542,27 @@ spots, the entry pads, the shelters and the Terrace gate. Shardlings don't drop 
 
 ### Style score and rank
 
-The end screen adds up a **style score** (`shared/src/spire/score.ts`; the point values are a first pass):
+The end screen adds up a **style score** (`shared/src/spire/score.ts`, tested in `shared/test/score.test.ts`;
+tuned on 2026-11-27 against two playtest wins):
 
 | Row | Points |
 |---|---|
 | A move dodged | +150 |
 | A parry | +400 |
-| A weak-spot hit (the core while it casts) | +50 |
+| A weak-spot hit (a Beacon Lance on the core while it casts; the wisp's core hits don't count) | +300 |
 | A Beacon Lance that reached the boss | +500 |
 | A rune stomped | +300 |
 | A Shardling shattered | +100 |
 | On a win: each second left on the clock | +100 |
 | On a loss: each point of damage dealt | +1 |
-| Each HP lost | −10 |
 | Each wash-back | −500 |
+| Each hit taken (charged-stone ticks and wash-backs aren't hits): the last row, it takes 10 % of everything above it, compounding (3 hits keep 73 %) | −10 % |
 
-The total (never below 0) earns a rank: **D** Drizzle, **C** Cloudburst (6 000), **B** Barrage (10 000), **A**
-Ascendant (15 000), **S** Stormborn (20 000), **SS** Supercell (26 000), **SSS** Sky Shatterer (33 000). The best
-score and the best win are kept for the session.
+The total (never below 0) earns a rank: **D** Drizzle, **C** Cloudburst (2 500), **B** Barrage (7 000), **A**
+Ascendant (11 000), **S** Stormborn (17 500), **SS** Supercell (21 000), **SSS** Sky Shatterer (23 000). For scale, the
+flawless playtest win (2:07 left, 9 Lances, 22 dodges, 3 parries) is about 23 800: SSS with no hits, SS with 1, S
+with 2 and A from 3. A messy win (10 hits, 30 s left) keeps about 3 000 (C). The best score and the best win are kept
+for the session.
 
 ## Onboarding and HUD
 
