@@ -270,5 +270,86 @@ export const FANTASY_GLB: Record<string, { size: [number, number, number]; tris:
     ],
     "tris": 794,
     "src": "Mountain_03/Mountain_03.glb"
+  },
+  "large_green_grass_mound": {
+    "size": [
+      5.099,
+      0.195,
+      5.696
+    ],
+    "tris": 150,
+    "src": "GrassPatchLarge_04/GrassPatchLarge_04.glb"
+  },
+  "purple_oyster_plant": {
+    "size": [
+      1.107,
+      0.971,
+      0.877
+    ],
+    "tris": 540,
+    "src": "Plant_02/Plant_02.glb"
+  },
+  "red_leaf_shrub": {
+    "size": [
+      1.544,
+      0.785,
+      1.316
+    ],
+    "tris": 384,
+    "src": "Vegetation_08/Vegetation_08.glb"
+  },
+  "tri_spike_grass": {
+    "size": [
+      0.725,
+      0.886,
+      0.476
+    ],
+    "tris": 27,
+    "src": "Grass_05/Grass05.glb"
+  },
+  "rocky_balboa": {
+    "size": [
+      0.814,
+      1.08,
+      0.946
+    ],
+    "tris": 72,
+    "src": "Rock_06/Rock_06.glb"
+  },
+  "pete_rock": {
+    "size": [
+      1.315,
+      2.489,
+      1.637
+    ],
+    "tris": 84,
+    "src": "Rock_02/Rock_02.glb"
+  },
+  "rock_with_you": {
+    "size": [
+      0.451,
+      0.759,
+      0.443
+    ],
+    "tris": 96,
+    "src": "Rock_07/Rock_07.glb"
+  },
+  "ancient_stone_path": {
+    "size": [
+      1.23,
+      0.018,
+      1.179
+    ],
+    "tris": 144,
+    "src": "RockFloor_Module_1M/RockFloor_Module_1M.glb"
+  },
+  "banner_pillar": {
+    "size": [
+      1.094,
+      3.2,
+      1.936
+    ],
+    "tris": 466,
+    "src": "docs/concepts/props/banner-pillar/banner_pillar.glb"
   }
 }
