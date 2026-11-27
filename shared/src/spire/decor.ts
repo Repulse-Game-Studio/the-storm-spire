@@ -11,11 +11,15 @@
 // Yaw uses the layout convention (local +X = world (cos yaw, sin yaw)); level.ts converts it for the SDK.
 import type * as Layout from './layout'
 import type { Pad, Shelter } from './layout'
+import type { Quat } from '../types'
 
-/** What a placement is for: tests check each role's rules. */
-export type DecoRole = 'peak' | 'under' | 'hang' | 'ruin' | 'shelter' | 'gate' | 'camp' | 'crag' | 'cloud'
-/** `flip`: upside down (180 deg about the model's local X), so a base-pivot model hangs down from (x, y, z). */
-export type Deco = { m: string; role: DecoRole; x: number; y: number; z: number; sx: number; sy: number; sz: number; yaw: number; flip?: boolean }
+/** What a placement is for: tests check each role's rules. `placed`: added by hand in the Creator Hub (placements.ts). */
+export type DecoRole = 'peak' | 'under' | 'hang' | 'ruin' | 'shelter' | 'gate' | 'camp' | 'crag' | 'cloud' | 'placed'
+/**
+ * `flip`: upside down (180 deg about the model's local X), so a base-pivot model hangs down from (x, y, z).
+ * `q`: a hand-placed rotation (world space, placements.ts) that replaces yaw and flip.
+ */
+export type Deco = { m: string; role: DecoRole; x: number; y: number; z: number; sx: number; sy: number; sz: number; yaw: number; flip?: boolean; q?: Quat }
 
 export const SLAB = 1 // pad slab thickness (level.ts uses the same)
 export const MAX_Y = 81

@@ -21,6 +21,7 @@
     "sync:dcl": "node tools/sync-dcl.mjs",
     "assets:placeholders": "node tools/generate-placeholder-assets.mjs",
     "models": "node tools/make-models.mjs",
+    "pads": "node tools/make-pads.mjs",
     "check:titan": "node tools/check-titan.mjs",
     "check:shardling": "node tools/check-shardling.mjs",
     "check:wisps": "node tools/check-wisps.mjs",
@@ -29,9 +30,11 @@
     "sfx": "node tools/make-audio.mjs",
     "fx": "node tools/make-fx.mjs",
     "fxlab": "npm --prefix platforms/dcl-fxlab start --",
-    "fantasy": "node tools/fetch-fantasy.mjs",
+    "fantasy": "node tools/fetch-fantasy.mjs && node tools/make-pads.mjs",
     "hud": "node tools/make-hud.mjs",
-    "preview:art": "node tools/preview-art.mjs"
+    "preview:art": "node tools/preview-art.mjs",
+    "hub:export": "node tools/hub.mjs export",
+    "hub:import": "node tools/hub.mjs import"
   },
   "devDependencies": {
     "@gltf-transform/core": "^4.5.1",

@@ -275,9 +275,9 @@ platform and a Gallery gap to the gate on the Terrace.
 
 | Tier | Name | Height | Shape | Shelters | Vents up |
 |---|---|---|---|---|---|
-| 0 | Terrace | y 4 | a ring around the 6 m pit, r 6–17, three arcs (16° gaps on 30°, 150° and 210°: 4.7 m at the outer edge, 1.7 m at the pit), about 690 m² | 3 stone **arch lean-tos** (roof 3 m up, back wall towards the centre) | 4, at r 15.3 |
-| 1 | Gallery | y 16 | r 18.5–27, four arcs with 14° gaps on 0°, 90°, 180°, 270° (4.5 m at the inner edge), about 1,030 m² | 4 collapsed roof **slabs** leaning on a back wall (roof 2.5 m up) | 4, at r 26.3 |
-| 2 | Ramparts | y 28 | six platforms on r 29.5–36 centred on 30°, 90° … 330°, gaps about 3.1–3.8 m, about 1,200 m² | 3 **parapet** walls (2.5 m high, 6.75 m wide, at r 33, floor behind them to the edge) | 3, at r 35 |
+| 0 | Terrace | y 4 (reached from the camp by a curved path to the foot of a straight 20-step stair up to the gate, ~36 m in all, walked) | one full ring around the 6 m pit, r 6–17, no gaps, about 790 m² (one generated mesh in the Garden look, `npm run pads`) | none (shelters removed) | 3, mid-platform (r 11.5) at 60°, 180°, 300°; the lift tosses you out onto a Gallery arc |
+| 1 | Gallery | y 16 | r 18.5–27, 3 arcs centred N, 210°, 330° (compass N, 120°, 240°) with 10° gaps (3.2–4.7 m) at 30°, 150° and due S, about 1,050 m² | none (shelters removed) | 3, in the middle of each arc (r 22.75); the lift tosses you out onto the Ramparts |
+| 2 | Ramparts | y 28 | r 29.5–36, 6 arcs with 7° gaps (3.6–4.4 m) every 60°, each gap halfway between two Gallery gaps (never over one), about 1,200 m² | none (shelters removed) | 3, in the middle of three arcs (r 32.75); the lift tosses you out onto the Crown |
 | 3 | Crown | y 40 | a full ring along the cliff, r 38–44 (the outer edge 4 m from the scene edge), about 1,550 m² | 4 stone **arch lean-tos** (4 m deep) | – |
 
 The eye hovers 7.2 / 9.65 / 13.5 / 15.6 m above the fight tier (55.6 m over the Crown) and nothing goes above 81 m.

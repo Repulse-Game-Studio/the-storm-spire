@@ -50,7 +50,7 @@ export const FX_TEXTURES = {
 export type FxTex = keyof typeof FX_TEXTURES
 
 /** Colour names. Each platform maps them onto its palette (Decentraland: platforms/dcl/src/palette.ts HUE). */
-export type FxHue = 'lightning' | 'sweep' | 'you' | 'clap' | 'tall' | 'orb' | 'shard' | 'heal' | 'updraft' | 'white' | 'storm' | 'smoke'
+export type FxHue = 'lightning' | 'sweep' | 'you' | 'clap' | 'tall' | 'orb' | 'shard' | 'heal' | 'updraft' | 'white' | 'storm' | 'smoke' | 'fire' | 'ember'
 
 export type FxShape = { point: true } | { sphere: number } | { cone: { angle: number; radius: number } } | { box: [number, number, number] }
 
@@ -212,6 +212,21 @@ export const FX = {
   gustStreaks: {
     tex: 'streak', hue: 'storm', alpha: 0.7, rate: 12, life: 0.7, size: [1.2, 2.2], grow: [1, 1], speed: [0.5, 1],
     shape: { box: [22, 6, 22] }, face: true, world: true, force: [40, 0, 0], max: 40
+  },
+  // THE HEARTH RING (base camp, lobby only; platforms/dcl/src/hearth.ts): the campfire's embers and smoke, and a
+  // rising spray of sparks when company gathers. The flames are a model (campfire_flame): particle flames rendered,
+  // but in the lobby's afternoon light they read as smoke puffs (tried in the FX lab, 2026-11-27).
+  hearthEmbers: {
+    tex: 'spark', hue: 'ember', hot: 0.6, rate: 6, life: 1.8, size: [0.14, 0.24], grow: [1, 0], speed: [0.3, 0.8],
+    force: [0, 1.4, 0], shape: { sphere: 0.3 }, spin: 90, max: 12
+  },
+  hearthSmoke: {
+    tex: 'smoke', hue: 'smoke', alpha: 0.26, rate: 3, life: 3.5, size: [0.6, 1], grow: [0.6, 2.2], speed: [0.15, 0.35],
+    force: [0, 0.6, 0], shape: { sphere: 0.3 }, spin: 20, max: 11
+  },
+  hearthFlare: {
+    tex: 'spark', hue: 'ember', hot: 0.7, burst: 16, life: 1.3, size: [0.16, 0.3], speed: [2, 4], gravity: -0.3,
+    shape: { cone: { angle: 25, radius: 0.3 } }, max: 16
   }
 } as const satisfies Record<string, FxEmitter>
 export type FxName = keyof typeof FX

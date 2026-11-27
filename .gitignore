@@ -14,7 +14,16 @@ platforms/dcl/src/preload.generated.json
 # (they belong to the Decentraland Foundation; see LICENSE)
 assets/models/fantasy/
 assets/textures/fantasy/
+# The meshed pads embed a Fantasy texture: built by tools/make-pads.mjs (npm run fantasy, and every sync)
+assets/models/pads/
 # Downloaded model sources (tools/make-models.mjs) and the art preview (tools/preview-art.mjs)
 tools/.cache/
 # The FX lab borrows platforms/dcl/node_modules/@dcl through links (tools/sync-dcl.mjs --scene)
 platforms/dcl-fxlab/node_modules/
+# The Creator Hub's own copies of the Decentraland SDK skills and its editor state (install the skills in your user scope)
+platforms/dcl/.claude/
+platforms/dcl/.agents/
+platforms/dcl/skills-lock.json
+platforms/dcl/.editor/
+platforms/dcl/.mcp.json
+platforms/dcl/assets/scene/entity-names.ts

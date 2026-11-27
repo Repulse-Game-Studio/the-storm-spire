@@ -28,7 +28,9 @@ const catalogPath = ['platforms/dcl/node_modules/@dcl/asset-packs/catalog.json',
   .map((p) => join(ROOT, p))
   .find(existsSync)
 if (!catalogPath) throw new Error('no @dcl/asset-packs catalog: run npm install in platforms/dcl')
-const pack = JSON.parse(readFileSync(catalogPath, 'utf8')).assetPacks.find((p) => p.name === 'Fantasy')
+const packs = JSON.parse(readFileSync(catalogPath, 'utf8')).assetPacks
+const pack = packs.find((p) => p.name === 'Fantasy')
+const byId = new Map(packs.flatMap((p) => p.assets.map((a) => [a.id, a])))
 
 async function fetchTo(file, hash) {
   const dest = join(CACHE, file)
@@ -40,10 +42,13 @@ async function fetchTo(file, hash) {
   return dest
 }
 
-/** The catalog asset for a name; with duplicates (two "Cyan Magic Stone"s) the one with the biggest GLB. */
-async function assetFor(name) {
-  const all = pack.assets.filter((a) => a.name === name)
-  if (!all.length) throw new Error(`no Fantasy asset named "${name}"`)
+/**
+ * The catalog asset for a model: by `id` (any pack) when it has one, else the Fantasy asset with its name; with
+ * duplicates (two "Cyan Magic Stone"s) the one with the biggest GLB.
+ */
+async function assetFor(name, id) {
+  const all = id ? [byId.get(id)].filter(Boolean) : pack.assets.filter((a) => a.name === name)
+  if (!all.length) throw new Error(id ? `no catalog asset ${id} ("${name}")` : `no Fantasy asset named "${name}"`)
   let best = null
   for (const a of all) {
     const glb = Object.keys(a.contents).find((f) => f.endsWith('.glb'))
@@ -71,7 +76,8 @@ mkdirSync(FLOORS, { recursive: true })
 const out = {}
 let atlasDone = false
 for (const [slug, spec] of Object.entries(FANTASY)) {
-  const { a, path, glb } = await assetFor(spec.name)
+  // `copy`: one of our own models in the same style, read from the repo instead of the catalog (textures embedded).
+  const { a, path, glb } = spec.copy ? { a: { contents: {} }, path: join(ROOT, spec.copy), glb: spec.copy } : await assetFor(spec.name, spec.id)
   const doc = readGlb(new Uint8Array(readFileSync(path)))
   const native = Math.max(...bounds(doc.json).size)
   const size = normalise(doc.json, { fit: { axis: 'max', size: native }, pivot: spec.pivot ?? 'base' })

@@ -8,6 +8,8 @@ import { CENTER, PADS, SCENE_MIN_Z, SCENE_SIZE, SHELTERS, TIER_Y, VENTS } from '
 import type { ArenaBox } from './spire/arena'
 import { padBoxes, shelterParts } from './spire/arena'
 import { buildDecor } from './spire/decor'
+import { HAND_PLACED } from './spire/handplaced'
+import { applyPlacements } from './spire/placements'
 import { TITAN, titanHover, titanScale } from './spire/look'
 import { T } from './spire/tuning'
 
@@ -55,12 +57,15 @@ export function buildLevel(p: Platform) {
   }
   // The vent model is unit radius; same turn per vent as the Decentraland build (platforms/dcl/src/level.ts).
   VENTS.forEach((v, i) => {
-    p.spawnModel(Assets.model('vent'), { position: vec3(v.x, v.y, v.z), rotation: yawQ((i * 47) % 360), scale: vec3(v.r, v.r, v.r) }, { collider: false })
+    const vent = p.spawnModel(Assets.model('vent'), { position: vec3(v.x, v.y + T.VENT_WIND.LIFT, v.z), rotation: yawQ((i * 47) % 360), scale: vec3(v.r, v.r, v.r) }, { collider: false })
+    p.playAnimation(vent, 'spin', { loop: true })
   })
 
-  const { decor, clouds } = buildDecor(Layout)
+  const generated = buildDecor(Layout)
+  const { clouds } = generated
+  const decor = applyPlacements(generated.decor, HAND_PLACED.classic) // the Creator Hub edits (npm run hub:import)
   for (const d of decor) {
-    p.spawnModel(Assets.model(d.m), { position: vec3(d.x, d.y, d.z), rotation: yawQ(d.yaw), scale: vec3(d.sx, d.sy, d.sz) }, { collider: false })
+    p.spawnModel(Assets.model(d.m), { position: vec3(d.x, d.y, d.z), rotation: d.q ?? yawQ(d.yaw), scale: vec3(d.sx, d.sy, d.sz) }, { collider: false })
   }
   const ring = p.spawnEmpty({ position: vec3(CENTER.x, 0, CENTER.z) })
   for (const d of clouds) {

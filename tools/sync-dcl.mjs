@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Prepares platforms/dcl before every start/build/deploy (wired as npm pre-scripts):
-//   0. Fetches the Creator Hub Fantasy assets into assets/ if any is missing (tools/fetch-fantasy.mjs; not in git).
+//   0. Fetches the Creator Hub Fantasy assets into assets/ if any is missing (tools/fetch-fantasy.mjs; not in git),
+//      then builds the meshed pads, which embed one of their textures (tools/make-pads.mjs; not in git either).
 //   1. Copies the shared assets/ folder to platforms/dcl/assets/shared/
 //      (Decentraland can only load files inside the scene folder; the copy is git-ignored).
 //   2. Writes title, parcels, base, spawn point and worldConfiguration from
@@ -112,6 +113,8 @@ async function ensureFantasy() {
 
 if (!existsSync(SRC)) throw new Error(`Missing ${SRC}`)
 await ensureFantasy()
+// The meshed pads embed a Fantasy texture, so they're built here, not committed (tools/make-pads.mjs).
+if (spawnSync(process.execPath, [join(REPO, 'tools/make-pads.mjs')], { stdio: 'inherit' }).status !== 0) throw new Error('[sync-dcl] npm run pads failed')
 copyAssets()
 if (SCENE) {
   const nm = join(SCENE, 'node_modules')

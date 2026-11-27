@@ -46,6 +46,33 @@ export function writeGlb({ json, bin }) {
   return out
 }
 
+/**
+ * Add a looping clip `clip` that turns node `nodeName` one full revolution about its local Y axis in `seconds`
+ * (counter-clockwise seen from above). Replaces a clip of the same name. The keys are 90 degrees apart: glTF slerps.
+ */
+export function addSpin(doc, { node: nodeName, clip, seconds }) {
+  const { json } = doc
+  const node = json.nodes.findIndex((n) => n.name === nodeName)
+  if (node < 0) throw new Error(`addSpin: no node named ${nodeName}`)
+  const times = new Float32Array([0, 0.25, 0.5, 0.75, 1].map((k) => k * seconds))
+  const rots = new Float32Array([0, 1, 2, 3, 4].flatMap((k) => [0, Math.sin((k * Math.PI) / 4), 0, Math.cos((k * Math.PI) / 4)]))
+  const base = doc.bin.length + ((4 - (doc.bin.length % 4)) % 4)
+  const bin = new Uint8Array(base + times.byteLength + rots.byteLength)
+  bin.set(doc.bin, 0)
+  bin.set(new Uint8Array(times.buffer), base)
+  bin.set(new Uint8Array(rots.buffer), base + times.byteLength)
+  doc.bin = bin
+  json.buffers[0].byteLength = bin.length
+  json.bufferViews ??= []
+  json.accessors ??= []
+  const view = (byteOffset, byteLength) => json.bufferViews.push({ buffer: 0, byteOffset, byteLength }) - 1
+  const input = json.accessors.push({ bufferView: view(base, times.byteLength), componentType: 5126, count: 5, type: 'SCALAR', min: [0], max: [seconds] }) - 1
+  const output = json.accessors.push({ bufferView: view(base + times.byteLength, rots.byteLength), componentType: 5126, count: 5, type: 'VEC4' }) - 1
+  json.animations = (json.animations ?? []).filter((a) => a.name !== clip)
+  json.animations.push({ name: clip, samplers: [{ input, output, interpolation: 'LINEAR' }], channels: [{ sampler: 0, target: { node, path: 'rotation' } }] })
+  return doc
+}
+
 // ---- 4x4 column-major matrices ----
 export const ident = () => [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
 export function mul(a, b) {
