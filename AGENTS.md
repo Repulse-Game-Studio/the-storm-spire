@@ -429,7 +429,9 @@ so a preview or a publish never shows the copies twice; you see the edits in
 **Play** only after `hub:import`. A decoration's id is `<role>.<model>.<n>`, so
 changing the generator in `decor.ts`/`lookdecor.ts` can re-target or drop old
 edits (an edit whose model no longer matches is ignored). Clouds aren't exported.
-Other gameplay pieces (pads, shelters, runes) still move only in code.
+The Hearth Ring's fire ring, logs and stumps can be moved too: `campfire.ts` `placedHearth` reads the fire and the
+sit spots from the placed models, so the flames, light and seats follow (a log or stump duplicated within 6 m of
+the fire gets seats; a deleted one loses them). Other gameplay pieces (pads, shelters, runes) still move only in code.
 
 After each deploy Decentraland converts the models and textures into asset
 bundles; until that finishes the client loads raw files, which is slower. Check

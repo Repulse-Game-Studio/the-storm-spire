@@ -306,24 +306,24 @@ export function buildLookDecor(L: typeof Layout, key: FantasyLook, sizes: Sizes,
     // Moss carpets: flattened grass mounds whose edges sink under the floor plane (FLOOR_Y), so they read as moss
     // growing over the keystone. The first one lies low under the ring (the fire ring and seats stand on it).
     fit('large_green_grass_mound', F.x, 0, F.z, { w: 10, h: 0.12, d: 10 }, 20)
-    const moss: [number, number, number][] = [[31.5, -7.6, 7], [30.5, -1.4, 7], [25, -5, 8], [19, -8.2, 7], [18.5, -1, 7], [39.6, -9.9, 5.5], [34, 1.6, 6], [13, -4.5, 6]]
+    const moss: [number, number, number][] = [[31.5, -7.6, 7], [30.5, -1.4, 7], [25, -5, 8], [19, -8.2, 7], [39.6, -9.9, 5.5], [34, 1.6, 6]]
     for (const [x, z, w] of moss) fit('large_green_grass_mound', x, 0, z, { w, h: j2(0.15, 0.19), d: w * j2(0.85, 1.1) }, j2(0, 360))
 
-    // Two acacias behind the ring, against the crags.
+    // An acacia behind the ring, against the crags (one: they cost ~950 triangles each).
     fit('tall_pink_acacia_tree', 33.2, 0, -10, { h: 7.4 }, j2(0, 360))
-    fit('tall_turquoise_acacia_tree', 40.8, 0, -10.2, { h: 6.6 }, j2(0, 360))
     claim(33.2, -10, 1.4)
-    claim(40.8, -10.2, 1.4)
 
     // Planting clusters: a shrub (pink-heavy, like the concept's flowering bushes), grass tufts round it, often a rock.
     const cluster = (x: number, z: number) => {
       if (!free(x, z, 0.9)) return
       claim(x, z, 1.1)
-      if (r2() < 0.85) {
+      // Shrubs cost 370-540 triangles, tufts 27: half the clusters are grass and rock only (the triangle budget).
+      const shrub = r2() < 0.5
+      if (shrub) {
         const m = p2(['purple_oyster_plant', 'purple_oyster_plant', 'red_leaf_shrub', 'purple_heart_plant', 'cyan_leaf_shrub', 'dracaena'])
         at(m, x, 0, z, m === 'dracaena' || m === 'cyan_leaf_shrub' ? j2(1, 1.4) : j2(1.3, 1.9), j2(0, 360))
       }
-      for (let k = 0, n = 2 + Math.floor(r2() * 3); k < n; k++) {
+      for (let k = 0, n = (shrub ? 2 : 3) + Math.floor(r2() * 3); k < n; k++) {
         const a = j2(0, 360), d = j2(0.8, 1.5)
         at('tri_spike_grass', x + d * Math.cos(rad(a)), 0, z + d * Math.sin(rad(a)), j2(0.9, 1.5), j2(0, 360))
       }
@@ -333,9 +333,9 @@ export function buildLookDecor(L: typeof Layout, key: FantasyLook, sizes: Sizes,
         at(roll < 0.15 ? 'pete_rock' : p2(['rocky_balboa', 'rock_with_you']), x + d * Math.cos(rad(a)), 0, z + d * Math.sin(rad(a)), roll < 0.15 ? j2(0.55, 0.8) : j2(0.8, 1.4), j2(0, 360))
       }
     }
-    for (let x = 12.5; x < 41; x += j2(2.8, 3.6)) cluster(x, j2(-10.4, -8.8)) // the south edge, at the crags' feet
-    for (let z = -6.5; z < 3; z += j2(3, 3.8)) cluster(j2(11.5, 14), z) // the west edge
-    for (const [x, z] of [[22, -4.2], [26.5, -9], [24, 1.6], [17, -5.5]]) cluster(x + j2(-1, 1), z + j2(-0.8, 0.8)) // between
+    for (let x = 12.5; x < 41; x += j2(3.4, 4.4)) cluster(x, j2(-10.4, -8.8)) // the south edge, at the crags' feet
+    for (let z = -6.5; z < 3; z += j2(3.8, 4.6)) cluster(j2(11.5, 14), z) // the west edge
+    for (const [x, z] of [[22, -4.2], [24, 1.6]]) cluster(x + j2(-1, 1), z + j2(-0.8, 0.8)) // between
     for (let x = 26; x < 38; x += j2(3.6, 4.4)) cluster(x, j2(1.2, 3)) // framing the north-west side
 
     // Stepping stones out of the ring's open east side to the plaza, just above the floor plane (looks.ts FLOOR_Y 0.08).
@@ -344,6 +344,25 @@ export function buildLookDecor(L: typeof Layout, key: FantasyLook, sizes: Sizes,
     // Banner pillars flanking the path mouth, outside the torches, each arm reaching in over the path so the banners
     // face whoever walks out of camp. The model's arm points along its local -Z, which is world (sin yaw, -cos yaw).
     for (const side of [-1, 1]) fit('banner_pillar', cx + side * 5.2, 0, -0.6, { h: 3.2 }, side < 0 ? 90 : -90)
+
+    // Tie the plaza in: moss creeping up to its edges (the raised flagstones hide the half under them), low planting
+    // against its sides and corners so it stops reading as a slab dropped on the paving, and more stones so the walk
+    // from the plaza into the ring is one trail. Appended after everything above so no existing id moves.
+    const mossEdge: [number, number, number][] = [[40.8, -7, 4.5], [40.8, -1.8, 4.5], [42.4, 0.7, 5], [53.6, 0.7, 5], [55.8, -3, 5], [55.8, -7.6, 5], [44.5, -10.3, 5], [51.5, -10.3, 5]]
+    for (const [x, z, w] of mossEdge) fit('large_green_grass_mound', x, 0, z, { w, h: j2(0.14, 0.17), d: w * j2(0.85, 1.05) }, j2(0, 360))
+    const edge = (x: number, z: number) => {
+      // Low plants only (the plaza stays readable from the ring), with the tufts and rocks of the clusters above.
+      at(p2(['purple_heart_plant', 'red_leaf_shrub', 'purple_heart_plant', 'purple_oyster_plant']), x, 0, z, j2(1.1, 1.5), j2(0, 360))
+      for (let k = 0, n = 2 + Math.floor(r2() * 2); k < n; k++) {
+        const a = j2(0, 360), d = j2(0.7, 1.2)
+        at('tri_spike_grass', x + d * Math.cos(rad(a)), 0, z + d * Math.sin(rad(a)), j2(0.9, 1.4), j2(0, 360))
+      }
+      if (r2() < 0.5) at(p2(['rocky_balboa', 'rock_with_you']), x + j2(-0.9, 0.9), 0, z + j2(-0.9, 0.9), j2(0.8, 1.2), j2(0, 360))
+    }
+    // West side (either side of the trail into the ring), the north corners by the banner pillars, east, south.
+    for (const [x, z] of [[41.2, -8.1], [41.1, -1.4], [41, 0.6], [55.1, 0.4], [55, -3.4], [55.1, -7.3], [45.4, -9.8], [50.6, -9.8]]) edge(x, z)
+    // The trail: the three stones above, plus one at the ring's mouth and two more along the walk to the plaza.
+    for (const [x, z, yaw] of [[39, -4.6, 60], [40.7, -5.3, 80], [41.7, -3.7, 20]]) fit('ancient_stone_path', x, 0.09, z, { w: 1.1 }, yaw)
   }
 
   // ---------------- The cliff rim (Fantasy rock spires; decor.ts explains the rule) ----------------

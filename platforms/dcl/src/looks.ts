@@ -7,7 +7,7 @@ import { Color3, Color4, Quaternion } from '@dcl/sdk/math'
 import { Assets } from '@shared'
 import * as Layout from '@shared/spire/layout'
 import { ARC_STEP, SLAB } from '@shared/spire/arena'
-import { buildDecor } from '@shared/spire/decor'
+import { buildDecor, type Deco } from '@shared/spire/decor'
 import { buildLookDecor } from '@shared/spire/lookdecor'
 import { FANTASY_GLB } from '@shared/spire/fantasyglb'
 import { HAND_PLACED } from '@shared/spire/handplaced'
@@ -16,6 +16,10 @@ import { buildLookParts, DEFAULT_LOOK, LookKey, LookPart, LOOKS, padMeshes, PadM
 import type { TierCharge } from '@shared/spire/rules'
 import { model, paint, place, v3 } from './lib'
 import { ASSET_ROOT } from './paths'
+
+/** The decoration of the look built last, with the Creator Hub edits applied (hearth.ts reads the ring from it). */
+let placed: Deco[] = []
+export const placedDecor = (): readonly Deco[] => placed
 
 /** The look now. */
 export const lookState = { key: DEFAULT_LOOK as LookKey }
@@ -159,6 +163,7 @@ export function applyLook(key: LookKey) {
   const generated = key === 'classic' ? buildDecor(Layout) : buildLookDecor(Layout, key, FANTASY_GLB, undersideDepth(look, SLAB), look)
   const { clouds } = generated
   const decor = applyPlacements(generated.decor, HAND_PLACED[key]) // the Creator Hub edits (npm run hub:import)
+  placed = decor
   for (const d of decor) built.push(model(d.m, v3(d.x, d.y, d.z), v3(d.sx, d.sy, d.sz), { rotation: d.q ? Quaternion.create(d.q.x, d.q.y, d.q.z, d.q.w) : rot(d.yaw, false, d.flip) }))
   ring = engine.addEntity()
   built.push(ring)

@@ -364,6 +364,16 @@ const RING_R = 3.2 // seat ring radius round the fire
 const LOG_SEAT_H = 0.5 // a Medium Log's top (the model is 0.496 m tall)
 const STUMP_SEAT_H = 0.5 // a Tree Stump (0.48 m) scaled to the log's height: the sitting emotes put the hips ~0.72 m up
 const LOG_SPOTS = [-0.75, 0.75] // two sit spots per log, m along it from its middle
+/** The sit spots on a ring's logs (two each, along the log) and stumps (one each, on top). */
+export function ringSeats(logs: RingProp[], stumps: RingProp[]): Seat[] {
+  const seats: Seat[] = []
+  logs.forEach((l, base) => {
+    const c = Math.cos(rad(l.yaw)), s = Math.sin(rad(l.yaw))
+    for (const o of LOG_SPOTS) seats.push({ x: l.x + o * c, y: LOG_SEAT_H, z: l.z + o * s, kind: 'log', base })
+  })
+  stumps.forEach((p, base) => seats.push({ x: p.x, y: STUMP_SEAT_H, z: p.z, kind: 'stump', base }))
+  return seats
+}
 /**
  * The fire pit, the seats round it and the props beside it. Logs lie tangent to the ring at N, W and S (two spots
  * each), stumps stand on the four diagonals: 10 spots, every one facing the fire. The east side stays open toward
@@ -375,12 +385,7 @@ export const CAMPFIRE = (() => {
   const at = (r: number, deg: number) => ({ x: fire.x + r * Math.cos(rad(deg)), z: fire.z + r * Math.sin(rad(deg)) })
   const logs: RingProp[] = [90, 180, 270].map((deg) => ({ ...at(RING_R, deg), yaw: tangentYaw(deg) }))
   const stumps: RingProp[] = [45, 135, 225, 315].map((deg) => ({ ...at(RING_R, deg), yaw: deg }))
-  const seats: Seat[] = []
-  logs.forEach((l, base) => {
-    const c = Math.cos(rad(l.yaw)), s = Math.sin(rad(l.yaw))
-    for (const o of LOG_SPOTS) seats.push({ x: l.x + o * c, y: LOG_SEAT_H, z: l.z + o * s, kind: 'log', base })
-  })
-  stumps.forEach((p, base) => seats.push({ x: p.x, y: STUMP_SEAT_H, z: p.z, kind: 'stump', base }))
+  const seats = ringSeats(logs, stumps)
   return {
     fire,
     /** The seat ring's radius; the company zone (2+ players inside it flare the fire) is `company` m. */
