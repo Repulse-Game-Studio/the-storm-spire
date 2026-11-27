@@ -577,7 +577,7 @@ gate · 5:00 on the clock". It shows for 6 s and goes early once you walk 2.5 m 
 enough to read the **kit card** on the right of the screen (`hud/kitcard.tsx`, text in `onboarding.ts KIT_CARD`), which
 shows the whole lobby: your wisp ("shoots for you, all on its own. You dodge"), F Grounding Ward, 1 Gale Dash,
 2 Beacon Lance, jumping the rings and riding the updrafts. Just before the steps stand three **practice crystals**
-(`layout.ts PRACTICE_CRYSTALS`, `practice.ts`): your wisp shoots any within 11 m of you, three sparks break one, and
+(`layout.ts PRACTICE_CRYSTALS`, `practice.ts`): your wisp shoots any within 11 m of you, one spark breaks one, and
 each gives 10 XP ("Crystal shattered: +10 XP"), which carries into the fight (30 in all, under the 60 of level 2, so
 no level-up before the gate). They come back when the run resets to the lobby.
 

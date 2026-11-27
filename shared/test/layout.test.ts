@@ -118,6 +118,22 @@ test('approach leads from SPAWN to GATE', () => {
   assert.ok(onTier(0, edge.x, edge.z), 'last approach pad overlaps terrace')
 })
 
+test('no two overlapping approach pads share a top height (their textured tops would z-fight)', () => {
+  const boxes = PADS.filter((p): p is Extract<(typeof PADS)[number], { kind: 'box' }> => p.tier === -1 && p.kind === 'box')
+  // Sample each pad's top on a grid (inset 5 cm) and look for another pad at the same height covering the point.
+  for (const a of boxes) {
+    const c = Math.cos((a.yawDeg * Math.PI) / 180), sn = Math.sin((a.yawDeg * Math.PI) / 180)
+    for (let i = 0; i <= 12; i++) for (let j = 0; j <= 12; j++) {
+      const lx = (i / 12 - 0.5) * (a.w - 0.1), lz = (j / 12 - 0.5) * (a.d - 0.1)
+      const x = a.x + lx * c - lz * sn, z = a.z + lx * sn + lz * c
+      for (const b of boxes) {
+        if (b === a || Math.abs(b.y - a.y) >= 0.005) continue
+        assert.ok(!padContains(b, x, z, -0.05), `approach pads at (${a.x.toFixed(1)}, ${a.z.toFixed(1)}) and (${b.x.toFixed(1)}, ${b.z.toFixed(1)}) overlap at y ${a.y}`)
+      }
+    }
+  }
+})
+
 test('the practice crystals stand beside the path, off it, within the wisp\'s reach from it', () => {
   assert.ok(PRACTICE_CRYSTALS.length >= 2)
   const route = CAMP_ROUTE

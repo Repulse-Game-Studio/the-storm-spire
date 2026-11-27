@@ -514,7 +514,7 @@ export const T = {
 
   // ---- Practice crystals at the foot of the trail (layout.ts PRACTICE_CRYSTALS; lobby only) ----
   PRACTICE_RANGE: 11, // the wisp shoots a crystal within this of you (horizontal), in the lobby
-  PRACTICE_HITS: 3, // sparks to shatter one
+  PRACTICE_HITS: 1, // sparks to shatter one
   PRACTICE_XP: 10, // XP per crystal (3 of them stay under the 60 of level 2: no level-up before the gate)
   PRACTICE_HIT_RADIUS: 0.8, // a spark this close to a crystal's centre hits it
   PRACTICE_SIZE: 1.5, // the crystal's height (m)
@@ -878,7 +878,7 @@ export const T = {
     fadeIn: 0.35, // the screen goes black this fast before the cut to the video
     outroDelay: 1.4, // seconds of the in-game kill (white flash, the death clip starting) before the outro cuts in
     loadTimeout: 4, // a clip that hasn't started playing by then is skipped (straight on with the game)
-    volume: 1,
+    volume: 0.5, // the clips play at half volume
     fov: 60, // the cinema camera's vertical field of view (the screen is sized to fill it)
     overscan: 1.06, // the screen is drawn this much bigger than the view, so no edge shows on any aspect ratio
   },

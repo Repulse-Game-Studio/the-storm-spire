@@ -6,7 +6,7 @@ import { Animator, engine, Entity, InputModifier } from '@dcl/sdk/ecs'
 import { Color4 } from '@dcl/sdk/math'
 import { movePlayerTo, triggerEmote } from '~system/RestrictedActions'
 import { aliveShards, clearShardlings, resetAdds, updateAdds } from './adds'
-import { Clip, cinemaActive, playCinematic, stopCinematic, videoUnsupported } from './cinema'
+import { Clip, cinema, cinemaActive, playCinematic, stopCinematic, videoUnsupported } from './cinema'
 import { advanceTo, armWashGrace, climb, climbHooks, nearestEntry, readyForAttacks, resetClimb, setTierImmediate, updateClimb } from './climb'
 import { resetCompanion, updateCompanion } from './companion'
 import { resetGuide, updateGuide } from './guide'
@@ -452,9 +452,11 @@ function update(dt: number) {
     const settled = screen.titleT < T.TITLE_CARD_SECONDS - 1
     if (run.flow === 'lobby' && settled && playerFeet().z > SPAWN.z + T.TITLE_DISMISS_Z) screen.titleT = Math.min(screen.titleT, 0.6)
   }
-  // The intro video is the Titan's entrance: until it has played, the lobby has no Titan. A client that can't play
-  // the video shows it from the start; every fight shows it.
-  setSentinelShown(run.flow !== 'lobby' || introSeen || videoUnsupported('intro'))
+  // The intro video is the Titan's entrance: until it has played, the lobby has no Titan. It stays hidden through the
+  // fade to black after the gate too, and appears only once the screen is black and the video has cut in. A client
+  // that can't play the video shows it from the start; every fight shows it.
+  const introFading = cinema.clip === 'intro' && cinema.step === 'in'
+  setSentinelShown(run.flow !== 'lobby' || (introSeen && !introFading) || videoUnsupported('intro'))
 
   updateFeetCalibration(dt) // first: every height check below uses the feet
   updateSentinel(fdt, playerChest())

@@ -103,13 +103,19 @@ export const CAMP_ROUTE: { x: number; z: number }[] = [
 ]
 /** Layout yaw of a box whose local +Z (its length, `d`) runs from a to b. */
 const yawAlong = (a: { x: number; z: number }, b: { x: number; z: number }) => (Math.atan2(-(b.x - a.x), b.z - a.z) * 180) / Math.PI
-/** The path's legs and its corner squares as pads. Corners sit a hair higher than the legs: no coplanar overlap. */
+/**
+ * The path's legs and its corner squares as pads. Nothing that overlaps is coplanar (that z-fights): neighbouring legs
+ * alternate between two heights (at a sharp bend they overlap well past the corner square), the corners sit above both
+ * and the first leg sits above the plaza. 1 cm apart: enough for the depth buffer at walking distance, too little to trip on.
+ */
+const LEG_Y = [FLAG_Y + 0.01, FLAG_Y + 0.02]
+const CORNER_Y = FLAG_Y + 0.03
 function routePads(): Pad[] {
   const out: Pad[] = []
   for (let i = 0; i + 1 < CAMP_ROUTE.length; i++) {
     const a = CAMP_ROUTE[i], b = CAMP_ROUTE[i + 1]
-    out.push({ tier: -1, kind: 'box', y: FLAG_Y + 0.006, x: (a.x + b.x) / 2, z: (a.z + b.z) / 2, w: CAMP_PATH_W, d: Math.hypot(b.x - a.x, b.z - a.z), yawDeg: yawAlong(a, b) })
-    if (i > 0) out.push({ tier: -1, kind: 'box', y: FLAG_Y + 0.018, x: a.x, z: a.z, w: CAMP_PATH_W, d: CAMP_PATH_W, yawDeg: (yawAlong(CAMP_ROUTE[i - 1], a) + yawAlong(a, b)) / 2 })
+    out.push({ tier: -1, kind: 'box', y: LEG_Y[i % 2], x: (a.x + b.x) / 2, z: (a.z + b.z) / 2, w: CAMP_PATH_W, d: Math.hypot(b.x - a.x, b.z - a.z), yawDeg: yawAlong(a, b) })
+    if (i > 0) out.push({ tier: -1, kind: 'box', y: CORNER_Y, x: a.x, z: a.z, w: CAMP_PATH_W, d: CAMP_PATH_W, yawDeg: (yawAlong(CAMP_ROUTE[i - 1], a) + yawAlong(a, b)) / 2 })
   }
   return out
 }
