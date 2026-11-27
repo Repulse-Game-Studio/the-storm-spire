@@ -142,7 +142,7 @@ export function EndScreen() {
   const y0 = Math.round((1080 - colH) / 2)
   return (
     <UiEntity uiTransform={{ positionType: 'absolute', position: { top: 0, left: 0 }, width: '100%', height: '100%' }} uiBackground={{ color: withA(C.ink, 0.84) }}>
-      <StrokeBox w={titleW} h={110} tint={C.violet} abs={{ top: 60, left: LEFT - 10 }}>
+      <StrokeBox w={titleW} h={110} tint={C.violet} drop={0.02} abs={{ top: 60, left: LEFT - 10 }}>
         <Txt v={title} size={titleSize} w={titleW - 120} h={110} face="archivo" color={accent} />
       </StrokeBox>
       {won ? (
@@ -170,7 +170,7 @@ export function EndScreen() {
       ) : (
         <Txt v={rank.letter} size={fitSize(rank.letter, 280, SPL * 0.8, 'archivo')} w={SPL} h={SPL} face="archivo" color={accent} outline={4} shadow={6} abs={{ top: y0, left: RANK_X - SPL / 2 }} />
       )}
-      <StrokeBox w={nameW} h={64} tint={C.white} abs={{ top: y0 + SPL - 25, left: RANK_X - nameW / 2 }}>
+      <StrokeBox w={nameW} h={64} tint={C.white} drop={0.02} abs={{ top: y0 + SPL - 25, left: RANK_X - nameW / 2 }}>
         <Txt v={rank.name} size={34} w={nameW - 80} h={64} face="archivo" color={C.ink} />
       </StrokeBox>
       <UiEntity uiTransform={{ positionType: 'absolute', position: { top: y0 + SPL + 65, left: RANK_L }, width: RANK_W, height: 56, flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'center' }}>
