@@ -270,5 +270,158 @@ export const FANTASY_GLB: Record<string, { size: [number, number, number]; tris:
     ],
     "tris": 794,
     "src": "Mountain_03/Mountain_03.glb"
+  },
+  "large_green_grass_mound": {
+    "size": [
+      5.099,
+      0.195,
+      5.696
+    ],
+    "tris": 150,
+    "src": "GrassPatchLarge_04/GrassPatchLarge_04.glb"
+  },
+  "purple_oyster_plant": {
+    "size": [
+      1.107,
+      0.971,
+      0.877
+    ],
+    "tris": 540,
+    "src": "Plant_02/Plant_02.glb"
+  },
+  "red_leaf_shrub": {
+    "size": [
+      1.544,
+      0.785,
+      1.316
+    ],
+    "tris": 384,
+    "src": "Vegetation_08/Vegetation_08.glb"
+  },
+  "tri_spike_grass": {
+    "size": [
+      0.725,
+      0.886,
+      0.476
+    ],
+    "tris": 27,
+    "src": "Grass_05/Grass05.glb"
+  },
+  "rocky_balboa": {
+    "size": [
+      0.814,
+      1.08,
+      0.946
+    ],
+    "tris": 72,
+    "src": "Rock_06/Rock_06.glb"
+  },
+  "pete_rock": {
+    "size": [
+      1.315,
+      2.489,
+      1.637
+    ],
+    "tris": 84,
+    "src": "Rock_02/Rock_02.glb"
+  },
+  "rock_with_you": {
+    "size": [
+      0.451,
+      0.759,
+      0.443
+    ],
+    "tris": 96,
+    "src": "Rock_07/Rock_07.glb"
+  },
+  "ancient_stone_path": {
+    "size": [
+      1.23,
+      0.018,
+      1.179
+    ],
+    "tris": 144,
+    "src": "RockFloor_Module_1M/RockFloor_Module_1M.glb"
+  },
+  "banner_pillar": {
+    "size": [
+      1.094,
+      3.2,
+      1.936
+    ],
+    "tris": 466,
+    "src": "docs/concepts/props/banner-pillar/banner_pillar.glb"
+  },
+  "scary_dead_tree": {
+    "size": [
+      4.543,
+      5.728,
+      4.366
+    ],
+    "tris": 611,
+    "src": "Tree_Dead_02/Tree_Dead_02.glb"
+  },
+  "ominous_dead_tree": {
+    "size": [
+      5.186,
+      6.401,
+      6.029
+    ],
+    "tris": 1120,
+    "src": "Tree_Dead_01/Tree_Dead_01.glb"
+  },
+  "green_birch_tree": {
+    "size": [
+      5.99,
+      13.388,
+      6.086
+    ],
+    "tris": 728,
+    "src": "green_birch_tree/green_birch_tree.glb"
+  },
+  "shore_grass": {
+    "size": [
+      1.984,
+      2.453,
+      2.089
+    ],
+    "tris": 219,
+    "src": "shore_grass/shore_grass.glb"
+  },
+  "lily_pads": {
+    "size": [
+      0.515,
+      0.09,
+      0.582
+    ],
+    "tris": 20,
+    "src": "lily_pads/lily_pads.glb"
+  },
+  "spiky_grass_plant": {
+    "size": [
+      1.129,
+      0.426,
+      0.967
+    ],
+    "tris": 42,
+    "src": "spiky_grass_plant/spiky_grass_plant.glb"
+  },
+  "swamp_lily_pad": {
+    "size": [
+      0.419,
+      0.036,
+      0.473
+    ],
+    "tris": 156,
+    "src": "Vegetation_01/Vegetation_01.glb"
+  },
+  "two_spiked_grass": {
+    "size": [
+      0.36,
+      0.618,
+      0.181
+    ],
+    "tris": 18,
+    "src": "Grass_03/Grass03.glb"
   }
 }

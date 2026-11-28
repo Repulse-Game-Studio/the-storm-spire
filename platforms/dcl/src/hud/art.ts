@@ -5,6 +5,7 @@
 import { Assets } from '@shared'
 import { ASSET_ROOT } from '../paths'
 import manifest from './art.generated.json'
+import atlas from './atlas.generated.json'
 
 const files = new Set<string>((manifest as { files: string[] }).files.map((f) => ASSET_ROOT + f))
 
@@ -15,6 +16,23 @@ export const hasFile = (path: string) => files.has(path)
 export function ui(name: string): string {
   const p = ASSET_ROOT + Assets.ui(name)
   return hasFile(p) ? p : ''
+}
+
+const ATLAS_SRC = ASSET_ROOT + Assets.ui(atlas.file)
+const RECTS = atlas.rects as Record<string, number[]>
+const FULL = [0, 0, 0, 1, 1, 1, 1, 0]
+
+/**
+ * Where to draw HUD image `name` from: the shared atlas (tools/pack-hud.mjs) and its rectangle there as UVs when it's
+ * packed (one texture for most of the fight's HUD: the scene may have 54 in all), else its own file. `uvs` (the
+ * client's order: bottom-left, top-left, top-right, bottom-right, v up) picks part of the image either way.
+ * src '' while the file isn't in the scene.
+ */
+export function uiArt(name: string, uvs?: number[]): { src: string; uvs?: number[] } {
+  const r = RECTS[name]
+  if (!r || !hasFile(ATLAS_SRC)) return { src: ui(name), uvs }
+  const [W, H] = atlas.size, [x, y, w, h] = r, q = uvs ?? FULL
+  return { src: ATLAS_SRC, uvs: q.map((t, i) => (i % 2 === 0 ? (x + t * w) / W : 1 - (y + (1 - t) * h) / H)) }
 }
 
 export type FontName = 'archivo' | 'anton'

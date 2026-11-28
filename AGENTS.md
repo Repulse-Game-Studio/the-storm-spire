@@ -123,6 +123,7 @@ tools/
   make-hud.mjs          Draws assets/ui/*.png (HUD shapes, glyphs, markers) from SVG with headless Chrome
   preview-art.mjs       Writes a quick three.js art preview to tools/.cache/preview.html
   make-pads.mjs         Builds assets/models/pads/<mesh>_<look>.glb: one model per tier (all its arcs) and the curved approach path + stair (layout.ts `mesh`, APPROACH_PATH) as one textured model each, embedding their Fantasy textures (git-ignored; npm run fantasy and every sync rebuild them)
+  make-camp.mjs         Builds the garden look's swamp (looks.ts `water`): assets/models/fantasy/swamp_ground.glb (the camp's land to a wavy shore, a bank, the swamp's bed darkening away from land) edge_stone_<k>.glb (unit edge stones: lookdecor.ts places one decoration per stone along layout.ts SWAMP_EDGES, role `edge`, movable in the Creator Hub) and camp_flagstones.glb (the plaza, the lane to the causeway, the trail into the ring), coloured with the Fantasy palette texture like the pack's own models (git-ignored; npm run fantasy, npm run camp and every sync rebuild them)
   hub.mjs               Moving decoration by hand in the Creator Hub: export writes it into main.composite, import reads the edits into handplaced.ts
   preview-wind.mjs      Writes tools/.cache/wind-preview.html: the updraft strokes (updraft.ts) in three.js from the side, 45° and above
   generate-placeholder-assets.mjs  Regenerates the placeholder floor/sky/marker
@@ -375,6 +376,8 @@ Elsewhere, `npm run dcl` does both. Leave both running until the user asks to st
 | `npm run audio` | Rebuild `assets/sfx/*.mp3` and `assets/music/*.ogg` (and `assets/ambience/*.ogg` if any) from `tools/audio.recipes.mjs` (downloads sources once into `tools/.cache/audio/`, `-- --offline` uses only the cache); also writes `shared/src/spire/audioclips.ts` and the audio credits. `npm run sfx` is the same |
 | `npm run fx` | Rebuild `assets/textures/fx/` (both sets; downloads Kenney's packs once into `tools/.cache/kenney/`); `-- gen` or `-- kenney` builds one |
 | `npm run fantasy` | Fetch the Creator Hub Fantasy models and ground texture (`shared/src/spire/fantasy.ts`) into `assets/models/fantasy/`, `assets/textures/fantasy/` (git-ignored: they're never committed, see `LICENSE`), and write `shared/src/spire/fantasyglb.ts`. `npm run setup` and every scene sync run it when a file is missing |
+| `npm run water` | Rebuild the swamp water's colour and ripple normal map (`tools/make-water.mjs` -> `assets/textures/water/`, seamless). A scene can't have its own shader, so the water is the standard PBR material with these two textures, scrolled by `Tween.setTextureMoveContinuous` (`platforms/dcl/src/looks.ts` `water()`; tiling and drift there, tint, roughness and see-through in `looks.ts` `water`) |
+| `npm run camp` | Rebuild the swamp's ground and edge stones (`tools/make-camp.mjs`) after changing `shoreZ`, `SWAMP_EDGES` or the camp's ground colours. Players can't walk into the water: `platforms/dcl/src/swampwalls.ts` puts a collider on every edge stone as placed (move a stone in the Hub and its collider follows; each is 0.5 m longer than its stone so neighbours close the gaps): default layers up to 1.7 m over the walking height (a physics-only box didn't stop the avatar in the desktop client), physics only above (a box with both layers blocks the third-person camera), and in the lobby anyone who still ends up in the water is moved back to the nearest dry spot |
 | `npm run fxlab -- --no-client --port 8001` | The FX lab scene (`platforms/dcl-fxlab`); open it with `DCL_PORT=8001 npm run dcl:proton` |
 | `npm run hud` | Redraw `assets/ui/*.png` and the HUD font metrics (`tools/make-hud.mjs`; needs Chrome or Chromium, `CHROME=` to point at it). Shape numbers live in `platforms/dcl/src/hud/shapes.ts` |
 | `npm run preview:art` | Write `tools/.cache/preview.html`, a quick three.js look at the art (see `docs/GAME.md`, Art) |
@@ -429,7 +432,9 @@ so a preview or a publish never shows the copies twice; you see the edits in
 **Play** only after `hub:import`. A decoration's id is `<role>.<model>.<n>`, so
 changing the generator in `decor.ts`/`lookdecor.ts` can re-target or drop old
 edits (an edit whose model no longer matches is ignored). Clouds aren't exported.
-Other gameplay pieces (pads, shelters, runes) still move only in code.
+The Hearth Ring's fire ring, logs and stumps can be moved too: `campfire.ts` `placedHearth` reads the fire and the
+sit spots from the placed models, so the flames, light and seats follow (a log or stump duplicated within 6 m of
+the fire gets seats; a deleted one loses them). Other gameplay pieces (pads, shelters, runes) still move only in code.
 
 After each deploy Decentraland converts the models and textures into asset
 bundles; until that finishes the client loads raw files, which is slower. Check

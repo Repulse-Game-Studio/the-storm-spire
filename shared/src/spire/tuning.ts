@@ -1043,3 +1043,13 @@ export const HEARTH = {
   // The company flare: 2+ avatars inside CAMPFIRE.company m of the fire (flames: the flame model's scale).
   flare: { light: 1.6, flames: 1.3, embers: 2.5 },
 } as const;
+
+/**
+ * The kit card in the lobby (platforms/dcl/src/hud/kitcard.tsx): its close button (X) fades in `closeAfter` s after the
+ * card opens, over `fadeIn` s. Closed, the card leaves a ? button that reopens it; every return to the lobby (a
+ * restart, a death) opens it again.
+ */
+export const KIT_UI = {
+  closeAfter: 2.5,
+  fadeIn: 0.3
+}

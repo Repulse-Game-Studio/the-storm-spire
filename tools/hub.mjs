@@ -251,6 +251,8 @@ function exportScene() {
   padMeshes(L, look).forEach((spec, i) => glb(add(`hub/ref/look/${spec.root}.${i}`, ref, { p: [L.CENTER.x, spec.y, L.CENTER.z], q: yawQ(spec.yaw) }), modelSrc(spec.model)))
   const path = pathMesh(L, look)
   if (path) glb(add(`hub/ref/look/${path.root}`, ref, { p: [0, 0, 0] }), modelSrc(path.model))
+  // The swamp's ground, edge stones and the plaza's flagstones (tools/make-camp.mjs): world-space models at the origin.
+  for (const m of look.swamp ?? []) glb(add(`hub/ref/look/${m.split('/').pop()}`, ref, { p: [0, 0, 0] }), modelSrc(m))
   // The look's visual parts: textured pad tops and sides, edge bands, the stepped undersides, roof tops, the floor.
   const parts = group('hub/ref/look')
   buildLookParts(L, look, SLAB, ARC_STEP).forEach((p, i) => {

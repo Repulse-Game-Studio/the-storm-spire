@@ -4,7 +4,7 @@
 import ReactEcs, { Label, UiEntity } from '@dcl/sdk/react-ecs'
 import { Color4 } from '@dcl/sdk/math'
 import { cellUvs } from '@shared/spire/uiatlas'
-import { FontName, fontSrc, ui } from './art'
+import { FontName, fontSrc, ui, uiArt } from './art'
 import metrics from './metrics.generated.json'
 import { BRUSH, SHADOW, SLABS, STROKE, SLANT, Slab, SlabName, slabGeom } from './shapes'
 import { C, clamp01, hex } from './theme'
@@ -230,14 +230,14 @@ export function Img(props: {
   opacity?: number
   uvs?: number[]
 }) {
-  const tex = ui(props.name)
+  const art = uiArt(props.name, props.uvs)
   const t = props.abs
     ? { width: props.w, height: props.h, positionType: 'absolute' as const, position: props.abs, opacity: props.opacity ?? 1 }
     : { width: props.w, height: props.h, flexShrink: 0, opacity: props.opacity ?? 1 }
-  if (!tex) return <UiEntity uiTransform={t} uiBackground={props.fallback ? { color: props.fallback } : undefined} />
-  const bg = props.uvs
-    ? { textureMode: 'stretch' as const, texture: { src: tex }, uvs: props.uvs, color: props.color ?? C.white }
-    : { textureMode: 'stretch' as const, texture: { src: tex }, color: props.color ?? C.white }
+  if (!art.src) return <UiEntity uiTransform={t} uiBackground={props.fallback ? { color: props.fallback } : undefined} />
+  const bg = art.uvs
+    ? { textureMode: 'stretch' as const, texture: { src: art.src }, uvs: art.uvs, color: props.color ?? C.white }
+    : { textureMode: 'stretch' as const, texture: { src: art.src }, color: props.color ?? C.white }
   return <UiEntity uiTransform={t} uiBackground={bg} />
 }
 

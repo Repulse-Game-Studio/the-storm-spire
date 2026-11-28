@@ -1,5 +1,7 @@
 // The Hearth Ring at base camp (layout.ts CAMPFIRE, numbers in tuning.ts HEARTH; docs/concepts/camp-hub, concept A).
-// The models are decoration (lookdecor.ts, role 'camp'); this file adds what they can't do on their own:
+// The models are decoration (lookdecor.ts, role 'camp'); this file adds what they can't do on their own. It puts all
+// of it on the models as placed (campfire.ts placedHearth), so moving the fire or a seat in the Creator Hub moves
+// its flames, light and sit spots too:
 //
 // - Sitting. Every sit spot has an invisible pointer-only box (decoration never collides, so nothing here blocks
 //   walking). A click moves the avatar to stand just in front of the spot, facing the fire, and once it has arrived
@@ -32,7 +34,9 @@ import {
 import { Color3, Quaternion } from '@dcl/sdk/math'
 import { movePlayerTo, triggerEmote } from '~system/RestrictedActions'
 import { Assets } from '@shared'
+import * as Layout from '@shared/spire/layout'
 import { CAMPFIRE, Seat } from '@shared/spire/layout'
+import { placedHearth } from '@shared/spire/campfire'
 import { FX, FX_GAME_SET } from '@shared/spire/fx'
 import { HEARTH_HOVER } from '@shared/spire/onboarding'
 import { HEARTH } from '@shared/spire/tuning'
@@ -40,8 +44,11 @@ import { emitter, fire as fireBurst, setRate } from './particles'
 import { place, playerChest, v3, V3 } from './lib'
 import { ASSET_ROOT } from './paths'
 import { run } from './state'
+import { placedDecor } from './looks'
+import { setSeatSolids } from './campsolids'
 
-const F = CAMPFIRE.fire
+/** The fire as placed (setupHearth reads it from the decoration; CAMPFIRE's until then). */
+let F = CAMPFIRE.fire
 
 /** Where the avatar root stands to sit on `s`: HEARTH.hipBack m from the spot toward the fire. */
 export function standPoint(s: Seat): V3 {
@@ -67,8 +74,21 @@ let probed = false
 function sit(spot: Spot) {
   if (run.flow !== 'lobby' || spot.taken) return
   const at = v3(F.x, 0.9, F.z)
+  setSeatSolids(false) // the log's or stump's collider would push you off the seat (campsolids.ts)
+  seated = spot
   void movePlayerTo({ newRelativePosition: spot.stand, avatarTarget: at, cameraTarget: v3(F.x, 0.6, F.z) })
   pending = { spot, t: 0 }
+}
+
+let seated: Spot | null = null
+/** Once you've stood up and walked off (STAND_OFF m from where you sat), the seats are solid again. */
+const STAND_OFF = 1.2
+function updateSeated() {
+  if (!seated || pending) return
+  const p = playerChest(), s = seated.stand
+  if (Math.hypot(p.x - s.x, p.z - s.z) < STAND_OFF) return
+  seated = null
+  setSeatSolids(true)
 }
 
 /** After the move lands (or HEARTH.arriveMax s), play the sitting emote. */
@@ -205,7 +225,9 @@ function updateFire(dt: number) {
 // ---------------- Setup ----------------
 
 export function setupHearth() {
-  for (const seat of CAMPFIRE.seats) {
+  const ring = placedHearth(Layout, placedDecor()) // after setupLevel built the look
+  F = ring.fire
+  for (const seat of ring.seats) {
     const e = engine.addEntity()
     // A box round the spot, from the ground to a little above the seat, turned to face the fire.
     const yawDeg = (Math.atan2(F.x - seat.x, F.z - seat.z) * 180) / Math.PI
@@ -220,6 +242,7 @@ export function setupHearth() {
   }
   engine.addSystem((dt) => {
     updateSit(dt)
+    updateSeated()
     updateTaken(dt)
     updateFire(dt)
   })

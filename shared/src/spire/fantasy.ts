@@ -11,7 +11,7 @@
 // (FanstasyPack_TX.png; glTF UVs, v down). Same material and texture as before, so no extra draw cost.
 // No runtime imports (tests and tools load this with node --test).
 
-export type FantasyModel = { name: string; pivot?: 'base' | 'top'; id?: string; copy?: string; swatch?: [number, number] }
+export type FantasyModel = { name: string; pivot?: 'base' | 'top'; id?: string; copy?: string; swatch?: [number, number]; flat?: boolean }
 
 export const FANTASY: Record<string, FantasyModel> = {
   // Shelters and the gate
@@ -52,7 +52,34 @@ export const FANTASY: Record<string, FantasyModel> = {
   rock_hudson: { name: 'Rock Hudson' },
   chris_rock: { name: 'Chris Rock' },
   el_cap_stone: { name: 'El Cap Stone' },
-  dog_mountain: { name: 'Dog Mountain' }
+  dog_mountain: { name: 'Dog Mountain' },
+  // Camp dressing round the Hearth Ring (lookdecor.ts): moss carpets, planting, small rocks, stepping stones and the
+  // banner pillars at the path mouth. All on the shared atlas, so no new textures.
+  large_green_grass_mound: { name: 'Large Green Grass Mound', swatch: [0.8, 0.856] }, // olive #74903f read mustard: moss #448034
+  purple_oyster_plant: { name: 'Purple Oyster Plant' },
+  red_leaf_shrub: { name: 'Red Leaf Shrub' },
+  tri_spike_grass: { name: 'Tri-Spike Grass' },
+  rocky_balboa: { name: 'Rocky Balboa' },
+  pete_rock: { name: 'Pete Rock' },
+  rock_with_you: { name: 'Rock With You' },
+  ancient_stone_path: { name: 'Ancient Stone Path' },
+  // Ours (docs/concepts/props/banner-pillar/build_banner_pillar.py): a mossy stone post with a wooden arm toward its
+  // -Z and a bright red banner (gold leaf sprig) hanging under it, faces to +-X. The pack's Long Red Banner was maroon
+  // and read as a dark strip on the post.
+  banner_pillar: { name: 'Banner Pillar', copy: 'docs/concepts/props/banner-pillar/banner_pillar.glb' },
+  // The swamp (looks.ts water). In the water: dead trees, cattails and lily
+  // pads where plants stood; on the camp's land, Genesis City trees with real leaf textures instead of the acacias, and
+  // grass tufts (lookdecor.ts, the swamp pass). Genesis City items are by id.
+  scary_dead_tree: { name: 'Scary Dead Tree' },
+  ominous_dead_tree: { name: 'Ominous Dead Tree' },
+  // `flat`: normal maps dropped (fetch-fantasy.mjs): a texture each, against the scene's 54, for little you'd see.
+  green_birch_tree: { name: 'Green Birch Tree', id: '88b96dee-8658-5c95-9fb9-dfe01fb37b60', flat: true },
+  shore_grass: { name: 'Shore Grass', id: 'e0cbef67-93d4-5254-b2ff-c190a491fe61' },
+  lily_pads: { name: 'Lily Pads', id: '5cd05fba-d274-54ee-92d3-35d5bd82c48d', flat: true },
+  spiky_grass_plant: { name: 'Spiky Grass Plant', id: '9d623309-204c-5ef8-a8c0-e50a50d0fcfc', flat: true },
+  // (older) lily pads on the water and reeds along the shore
+  swamp_lily_pad: { name: 'Swamp Lily Pad' },
+  two_spiked_grass: { name: 'Two-Spiked Grass' }
 }
 
 /**
@@ -65,3 +92,12 @@ export const FANTASY_FLOORS = {
   grey_flagstone: { name: 'Grey Flagstone', file: 'Floor_Rock_03.jpg' }
 } as const
 export type FloorKey = keyof typeof FANTASY_FLOORS
+
+/**
+ * Textures tools/make-camp.mjs's models use, from any Creator Hub pack: fetch-fantasy copies each `file` of the asset
+ * `name` in `pack` to assets/models/fantasy/<out>, next to the models that name it.
+ */
+export const CAMP_TEXTURES = {
+  // Decentraland's own stylised grass (the Genesis City "Bermuda Grass" ground), tiled over the camp's land.
+  grass: { pack: 'Genesis City', name: 'Bermuda Grass', file: 'Floor_Grass01.png.png', out: 'camp_grass.png' }
+} as const

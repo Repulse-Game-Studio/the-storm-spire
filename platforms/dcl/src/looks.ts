@@ -2,20 +2,24 @@
 // sides, edge bands, stepped undersides, roof tops), its decoration and clouds, sky and fog, and repaints the boxes
 // level.ts owns (pad bodies, roofs, trims, ground, cliff). applyLook() tears any old look down and builds the new
 // one (the game builds DEFAULT_LOOK at setup). Colliders never change: level.ts keeps them.
-import { engine, Entity, EnvironmentFog, GltfNodeModifiers, Material, MeshRenderer, SkyboxTime, TextureWrapMode, Transform, TransitionMode } from '@dcl/sdk/ecs'
-import { Color3, Color4, Quaternion } from '@dcl/sdk/math'
+import { engine, Entity, EnvironmentFog, GltfNodeModifiers, Material, MaterialTransparencyMode, MeshRenderer, SkyboxTime, TextureWrapMode, Transform, TransitionMode, Tween } from '@dcl/sdk/ecs'
+import { Color3, Color4, Quaternion, Vector2 } from '@dcl/sdk/math'
 import { Assets } from '@shared'
 import * as Layout from '@shared/spire/layout'
 import { ARC_STEP, SLAB } from '@shared/spire/arena'
-import { buildDecor } from '@shared/spire/decor'
+import { buildDecor, type Deco } from '@shared/spire/decor'
 import { buildLookDecor } from '@shared/spire/lookdecor'
 import { FANTASY_GLB } from '@shared/spire/fantasyglb'
 import { HAND_PLACED } from '@shared/spire/handplaced'
 import { applyPlacements } from '@shared/spire/placements'
-import { buildLookParts, DEFAULT_LOOK, LookKey, LookPart, LOOKS, padMeshes, PadMeshNode, pathMesh, RGB, skyAt, Surface, undersideDepth } from '@shared/spire/looks'
+import { buildLookParts, DEFAULT_LOOK, LookKey, LookPart, LOOKS, padMeshes, PadMeshNode, pathMesh, RGB, skyAt, Surface, undersideDepth, WATER_Y } from '@shared/spire/looks'
 import type { TierCharge } from '@shared/spire/rules'
 import { model, paint, place, v3 } from './lib'
 import { ASSET_ROOT } from './paths'
+
+/** The decoration of the look built last, with the Creator Hub edits applied (hearth.ts reads the ring from it). */
+let placed: Deco[] = []
+export const placedDecor = (): readonly Deco[] => placed
 
 /** The look now. */
 export const lookState = { key: DEFAULT_LOOK as LookKey }
@@ -60,6 +64,11 @@ function pbrOf(s: Surface, tint?: Tint): Pbr {
   const k = tint?.k ?? 0
   const col = tint ? [0, 1, 2].map((i) => base[i] * (1 - k) + [tint.color.r, tint.color.g, tint.color.b][i] * k) : base
   const mat: Pbr = { albedoColor: Color4.create(col[0], col[1], col[2], 1), roughness: s.rough ?? 0.85, emissiveIntensity: 0 }
+  if (s.metallic !== undefined) mat.metallic = s.metallic
+  if (s.alpha !== undefined && s.alpha < 1) {
+    mat.albedoColor = Color4.create(col[0], col[1], col[2], s.alpha)
+    mat.transparencyMode = MaterialTransparencyMode.MTM_ALPHA_BLEND
+  }
   if (s.floor) mat.texture = Material.Texture.Common({ src: ASSET_ROOT + Assets.floor(s.floor), wrapMode: TextureWrapMode.TWM_REPEAT })
   const glow = tint ? tint.glow : (s.glow ?? 0)
   if (glow > 0) {
@@ -81,6 +90,32 @@ function meshSurface(m: MeshSkin, tint?: Tint) {
   GltfNodeModifiers.createOrReplace(m.e, {
     modifiers: m.nodes.filter((n) => n.tint).map((n) => ({ path: n.path, material: { material: { $case: 'pbr' as const, pbr: pbrOf(n.s, tint) } } }))
   })
+}
+
+/**
+ * The swamp's water surface (looks.ts `water`): a scene can't have its own shader, so it's the standard PBR material
+ * with a murky colour texture and a ripple normal map (tools/make-water.mjs), one repeat every WATER_TILE m, scrolled
+ * slowly so the ripples drift and catch the light. See-through, so the bed's depth gradient (make-camp.mjs) shows.
+ */
+const WATER_TILE = 11 // m per repeat of both textures
+const WATER_DRIFT = 0.018 // texture repeats per second (about 13 cm/s)
+function water(s: Surface): Entity {
+  const e = engine.addEntity()
+  const w = Layout.SCENE_SIZE, d = Layout.SCENE_SIZE - Layout.SCENE_MIN_Z
+  Transform.create(e, { position: v3(w / 2, WATER_Y, Layout.SCENE_MIN_Z + d / 2), scale: v3(w, d, 1), rotation: rot(0, true) })
+  MeshRenderer.setPlane(e, planeUvs([w / WATER_TILE, d / WATER_TILE]))
+  const tex = (src: string) => Material.Texture.Common({ src: ASSET_ROOT + src, wrapMode: TextureWrapMode.TWM_REPEAT })
+  Material.setPbrMaterial(e, {
+    texture: tex(Assets.textures.waterMud),
+    bumpTexture: tex(Assets.textures.waterRipples),
+    albedoColor: Color4.create(s.color[0], s.color[1], s.color[2], s.alpha ?? 1),
+    transparencyMode: MaterialTransparencyMode.MTM_ALPHA_BLEND,
+    roughness: s.rough ?? 0.5,
+    metallic: s.metallic ?? 0,
+    castShadows: false
+  })
+  Tween.setTextureMoveContinuous(e, Vector2.create(1, 0.4), WATER_DRIFT)
+  return e
 }
 
 function partEntity(p: LookPart): Entity {
@@ -154,11 +189,15 @@ export function applyLook(key: LookKey) {
   // The approach path and its stair: one generated model, its vertices in world space.
   const path = pathMesh(Layout, look)
   if (path) built.push(model(path.model, v3(0, 0, 0), v3(1, 1, 1)))
+  // The swamp's ground and edge stones (tools/make-camp.mjs): world-space models at the origin, like the path.
+  for (const m of look.swamp ?? []) built.push(model(m, v3(0, 0, 0), v3(1, 1, 1)))
+  if (look.water) built.push(water(look.water))
 
   // Decoration and the turning cloud ring.
   const generated = key === 'classic' ? buildDecor(Layout) : buildLookDecor(Layout, key, FANTASY_GLB, undersideDepth(look, SLAB), look)
   const { clouds } = generated
   const decor = applyPlacements(generated.decor, HAND_PLACED[key]) // the Creator Hub edits (npm run hub:import)
+  placed = decor
   for (const d of decor) built.push(model(d.m, v3(d.x, d.y, d.z), v3(d.sx, d.sy, d.sz), { rotation: d.q ? Quaternion.create(d.q.x, d.q.y, d.q.z, d.q.w) : rot(d.yaw, false, d.flip) }))
   ring = engine.addEntity()
   built.push(ring)

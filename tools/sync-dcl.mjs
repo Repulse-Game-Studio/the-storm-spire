@@ -115,6 +115,8 @@ if (!existsSync(SRC)) throw new Error(`Missing ${SRC}`)
 await ensureFantasy()
 // The meshed pads embed a Fantasy texture, so they're built here, not committed (tools/make-pads.mjs).
 if (spawnSync(process.execPath, [join(REPO, 'tools/make-pads.mjs')], { stdio: 'inherit' }).status !== 0) throw new Error('[sync-dcl] npm run pads failed')
+// The swamp's ground and edge stones share the Fantasy palette texture, so they're built here too (tools/make-camp.mjs).
+if (spawnSync(process.execPath, [join(REPO, 'tools/make-camp.mjs')], { stdio: 'inherit' }).status !== 0) throw new Error('[sync-dcl] npm run camp failed')
 copyAssets()
 if (SCENE) {
   const nm = join(SCENE, 'node_modules')

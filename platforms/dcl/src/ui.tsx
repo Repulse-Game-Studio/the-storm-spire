@@ -9,7 +9,7 @@ import { BossHud, CastSlot, tickCastSlot } from './hud/boss'
 import { Cinema, Fade, Flash, LanceBar, PhaseChange, SkillPop, Vignette } from './hud/banner'
 import { cinema } from './cinema'
 import { Debug } from './hud/debug'
-import { KitCard } from './hud/kitcard'
+import { KitCard, tickKit } from './hud/kitcard'
 import { LevelUp } from './hud/levelup'
 import { BottomHud, tickPlayerHud } from './hud/player'
 import { EndScreen, Lobby } from './hud/screens'
@@ -65,4 +65,5 @@ export function uiTick(dt: number) {
   anim.fightT = run.flow === 'lobby' ? 0 : anim.fightT + dt
   tickCastSlot(dt)
   tickPlayerHud(dt)
+  tickKit(dt)
 }

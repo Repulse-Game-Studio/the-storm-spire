@@ -96,6 +96,11 @@ const TERRACE_SOUTH_Z = CENTER.z - TERRACE_R.rOut // the Terrace's outer edge, d
 const AZ = TERRACE_SOUTH_Z - 9 // where the old straight trail started: the practice crystals still sit by it
 const CAMP_Z = SCENE_MIN_Z + 11 // the base camp's centre: a 12 x 8 m flagged plaza (the cliff rim behind it)
 const FLAG_Y = 0.15 // clear of the ground box (top 0.05) and a look's textured floor (looks.ts FLOOR_Y 0.08)
+/**
+ * The plaza's walking height: just over the camp's grass (looks.ts FLOOR_Y 0.08, where the swamp look's floor collider
+ * is), so its flagstones (tools/make-camp.mjs, tops here) sit 2 cm proud and stepping on and off them is level.
+ */
+export const PLAZA_Y = 0.1
 const PATH_Z0 = CAMP_Z + 4 // the path runs from the plaza's north edge …
 /** The path's width (m). */
 export const CAMP_PATH_W = 4.5
@@ -241,7 +246,8 @@ export function routeSpots(every: number, from = 1, to = 0.5): { x: number; z: n
   }
   return out
 }
-const APPROACH: Pad[] = [{ tier: -1, kind: 'box', y: FLAG_Y, x: CENTER.x, z: CAMP_Z, w: 12, d: 8, yawDeg: 0 }, ...pathPads()]
+// The plaza (mesh 'camp': a textured look draws it as tools/make-camp.mjs's flagstones, the box only walks), then the path.
+const APPROACH: Pad[] = [{ tier: -1, kind: 'box', y: PLAZA_Y, x: CENTER.x, z: CAMP_Z, w: 12, d: 8, yawDeg: 0, mesh: 'camp' }, ...pathPads()]
 
 export const PADS: Pad[] = [...APPROACH, ...TERRACE, ...GALLERY, ...RAMPARTS, ...CROWN]
 
@@ -364,6 +370,16 @@ const RING_R = 3.2 // seat ring radius round the fire
 const LOG_SEAT_H = 0.5 // a Medium Log's top (the model is 0.496 m tall)
 const STUMP_SEAT_H = 0.5 // a Tree Stump (0.48 m) scaled to the log's height: the sitting emotes put the hips ~0.72 m up
 const LOG_SPOTS = [-0.75, 0.75] // two sit spots per log, m along it from its middle
+/** The sit spots on a ring's logs (two each, along the log) and stumps (one each, on top). */
+export function ringSeats(logs: RingProp[], stumps: RingProp[]): Seat[] {
+  const seats: Seat[] = []
+  logs.forEach((l, base) => {
+    const c = Math.cos(rad(l.yaw)), s = Math.sin(rad(l.yaw))
+    for (const o of LOG_SPOTS) seats.push({ x: l.x + o * c, y: LOG_SEAT_H, z: l.z + o * s, kind: 'log', base })
+  })
+  stumps.forEach((p, base) => seats.push({ x: p.x, y: STUMP_SEAT_H, z: p.z, kind: 'stump', base }))
+  return seats
+}
 /**
  * The fire pit, the seats round it and the props beside it. Logs lie tangent to the ring at N, W and S (two spots
  * each), stumps stand on the four diagonals: 10 spots, every one facing the fire. The east side stays open toward
@@ -375,12 +391,7 @@ export const CAMPFIRE = (() => {
   const at = (r: number, deg: number) => ({ x: fire.x + r * Math.cos(rad(deg)), z: fire.z + r * Math.sin(rad(deg)) })
   const logs: RingProp[] = [90, 180, 270].map((deg) => ({ ...at(RING_R, deg), yaw: tangentYaw(deg) }))
   const stumps: RingProp[] = [45, 135, 225, 315].map((deg) => ({ ...at(RING_R, deg), yaw: deg }))
-  const seats: Seat[] = []
-  logs.forEach((l, base) => {
-    const c = Math.cos(rad(l.yaw)), s = Math.sin(rad(l.yaw))
-    for (const o of LOG_SPOTS) seats.push({ x: l.x + o * c, y: LOG_SEAT_H, z: l.z + o * s, kind: 'log', base })
-  })
-  stumps.forEach((p, base) => seats.push({ x: p.x, y: STUMP_SEAT_H, z: p.z, kind: 'stump', base }))
+  const seats = ringSeats(logs, stumps)
   return {
     fire,
     /** The seat ring's radius; the company zone (2+ players inside it flare the fire) is `company` m. */
@@ -443,3 +454,64 @@ export function tierOuterR(tier: number): number {
   }
   return r
 }
+
+// ---- The swamp (looks.ts `water`): where the camp's land ends, and the stone edges you can't cross ----
+/** How far the edge stones sit out from the path's side (their middle), m. */
+export const KERB_OUT = 0.35
+/**
+ * The camp's shoreline: the z of the water's edge at x. Wavy (two sines), never closer than 1 m to the plaza's
+ * north edge line, and held back 1.8 m or more round the path's mouth so the banner pillars stand on dry land.
+ */
+export function shoreZ(x: number): number {
+  const z = 2.2 + 0.9 * Math.sin(0.21 * x + 0.7) + 0.45 * Math.sin(0.67 * x + 2.1)
+  return Math.max(Math.abs(x - CENTER.x) < 9 ? 1.8 : 1, z)
+}
+/**
+ * Where the swamp look's brick causeway starts: a straight east-west line just short of the shore at the path's
+ * mouth (the plaza's flagstones lead up to it; tools/make-pads.mjs and make-camp.mjs).
+ */
+export const PATH_HEAD_Z = shoreZ(CENTER.x) - 0.4
+/** The walking height s m along the path: flat, then each step's top. */
+export function pathY(s: number): number {
+  if (s < STAIR_S0) return FLAG_Y
+  for (const st of APPROACH_PATH.steps) if (s < st.s1) return st.y
+  return APPROACH_PATH.steps[APPROACH_PATH.steps.length - 1].y
+}
+/** The path's arc length where its centre line leaves the camp's land (crosses the shore). */
+export const SHORE_S = (() => {
+  for (let s = 0; s < PATH_LEN; s += 0.25) {
+    const a = along(s)
+    if (a.z > shoreZ(a.x)) return s
+  }
+  return 0
+})()
+/** A point on an edge line, with the height you walk at beside it. */
+export type EdgePoint = { x: number; z: number; y: number }
+/**
+ * The swamp's edges, every ~1 m: the shore either side of the path's mouth (west, then east), and the path's left
+ * and right sides from the shore to the Terrace. The edge stones (tools/make-camp.mjs) and their colliders
+ * (platforms/dcl/src/swampwalls.ts) both follow these lines, so you bump into the stones you see.
+ */
+export const SWAMP_EDGES: EdgePoint[][] = (() => {
+  const side = (k: -1 | 1): EdgePoint[] => {
+    const out: EdgePoint[] = []
+    for (let s = SHORE_S; s <= PATH_LEN; s = Math.min(PATH_LEN, s + 1)) {
+      // On the stair the stones sit on its own edge (beside it there's only air); along the flat path, just outside it.
+      const a = along(s), c = Math.cos(rad(a.yaw)), sn = Math.sin(rad(a.yaw)), o = k * (s >= STAIR_S0 ? CAMP_PATH_W / 2 - 0.3 : CAMP_PATH_W / 2 + KERB_OUT)
+      out.push({ x: a.x + o * c, z: a.z + o * sn, y: pathY(s) })
+      if (s === PATH_LEN) break
+    }
+    return out
+  }
+  const left = side(-1), right = side(1)
+  const shore = (x0: number, x1: number): EdgePoint[] => {
+    const n = Math.max(1, Math.round(Math.abs(x1 - x0)))
+    return Array.from({ length: n + 1 }, (_, i) => {
+      const x = x0 + ((x1 - x0) * i) / n
+      return { x, z: shoreZ(x), y: 0 }
+    })
+  }
+  // The shore runs to where each path side starts, so the stones close round the path's mouth.
+  const join = (q: EdgePoint): EdgePoint => ({ x: q.x, z: q.z, y: 0 })
+  return [[...shore(0, left[0].x), join(left[0])], [join(right[0]), ...shore(right[0].x, SCENE_SIZE)], left, right]
+})()
