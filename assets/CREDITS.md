@@ -2,7 +2,7 @@
 
 Every asset that ships (in Decentraland or on the web) is listed here. See
 "Licences" in `AGENTS.md` for what is allowed. Everything marked "Own" is
-the team's work, under the MIT licence in [`LICENSE`](../LICENSE).
+the team's work, under the MIT licence in [`LICENSE`](../LICENSE); [`NOTICE.md`](../NOTICE.md) has the licence notes.
 
 | File(s) in `assets/` | What | Source | Author | Licence |
 |---|---|---|---|---|
@@ -24,7 +24,7 @@ the team's work, under the MIT licence in [`LICENSE`](../LICENSE).
 | `ui-src/logo.png` | The lobby title logo (source for `ui/logo.png`) | AI-generated with OpenAI's image generation (via Codex) | This project | Own |
 | `ui-src/lance_ink.png` | The hand-inked lance of the Beacon Lance charge meter (source for `ui/lance_art.png`) | AI-generated with OpenAI's image generation (via Codex) | This project | Own |
 | `ui-src/bolt_ink.png` | The hand-inked lightning bolt on the boss bar (source for `ui/bolt.png` and `ui/bolt_spent.png`) | AI-generated with OpenAI's image generation (via Codex), cropped and resized | This project | Own |
-| `videos/TempestTitan_intro.mp4`, `videos/TempestTitan_outro.mp4` | The intro and outro cinematics (5 s each), re-encoded to 1280x720 H.264 + AAC for streaming (the 1080p originals aren't shipped) | Made by the team | This project | Own |
+| `videos/TempestTitan_intro.mp4`, `videos/TempestTitan_outro.mp4` | The intro and outro cinematics (5 s each), re-encoded to 1280x720 H.264 + AAC for streaming (the 1080p originals aren't shipped) | Made by the team with an AI video model | This project | Own |
 | `fonts/Archivo-BlackItalic.ttf` | Archivo Black Italic | [Upstream static TTF](https://github.com/Omnibus-Type/Archivo/blob/master/fonts/ttf/Archivo-BlackItalic.ttf), [Google Fonts family](https://fonts.google.com/specimen/Archivo) | Omnibus-Type (The Archivo Project Authors) | SIL OFL 1.1 |
 | `fonts/Archivo-OFL.txt` | Archivo licence text | [Upstream OFL](https://github.com/Omnibus-Type/Archivo/blob/master/OFL.txt) | The Archivo Project Authors | SIL OFL 1.1 |
 | `fonts/Anton-Regular.ttf` | Anton | [google/fonts](https://github.com/google/fonts/blob/main/ofl/anton/Anton-Regular.ttf), [Google Fonts family](https://fonts.google.com/specimen/Anton) | Vernon Adams (The Anton Project Authors) | SIL OFL 1.1 |
@@ -55,4 +55,4 @@ The Storm Spire models in the generated block are recoloured, resized copies of 
 Quaternius (https://quaternius.com), downloaded from its poly.pizza mirror by
 `tools/make-models.mjs`.
 
-**Creator Hub assets (not in this repository).** The `models/fantasy/` and `textures/fantasy/` files come from the Decentraland Creator Hub's own asset packs (Fantasy pack, by the Decentraland Foundation). They are not committed: `tools/fetch-fantasy.mjs` (`npm run fantasy`, run automatically by `tools/sync-dcl.mjs` when they're missing) downloads them at build time from Decentraland's content server, and they ship only inside the Decentraland scene. They are not covered by this repository's MIT licence; see `LICENSE`. The `@dcl/asset-packs` package's ISC licence covers its code; the art has no separate licence file.
+**Creator Hub assets (not in this repository).** The `models/fantasy/` and `textures/fantasy/` files come from the Decentraland Creator Hub's own asset packs (Fantasy pack, by the Decentraland Foundation). They are not committed: `tools/fetch-fantasy.mjs` (`npm run fantasy`, run automatically by `tools/sync-dcl.mjs` when they're missing) downloads them at build time from Decentraland's content server, and they ship only inside the Decentraland scene. They are not covered by this repository's MIT licence; see [`NOTICE.md`](../NOTICE.md). The `@dcl/asset-packs` package's ISC licence covers its code; the art has no separate licence file.

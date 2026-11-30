@@ -94,7 +94,7 @@ function writeSceneJson() {
 }
 
 /**
- * The Creator Hub Fantasy models and ground texture are not in the repo (see LICENSE): tools/fetch-fantasy.mjs
+ * The Creator Hub Fantasy models and ground texture are not in the repo (see NOTICE.md): tools/fetch-fantasy.mjs
  * downloads them from Decentraland's content server into assets/models/fantasy and assets/textures/fantasy. Fetch
  * them now if any is missing (a fresh clone), so the scene never ships without them.
  */

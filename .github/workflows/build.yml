@@ -14,7 +14,7 @@ jobs:
           node-version: 22.18
       - name: Install
         run: npm ci && npm --prefix platforms/dcl ci && npm --prefix platforms/web ci
-      - name: Fetch the Creator Hub assets (not in the repo; see LICENSE)
+      - name: Fetch the Creator Hub assets (not in the repo; see NOTICE.md)
         run: npm run fantasy
       - name: Typecheck shared (no DOM / no Node)
         run: npx tsc -p shared

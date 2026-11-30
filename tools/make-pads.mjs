@@ -11,7 +11,7 @@
 // Each node's material is baked in: its colour, and for a textured surface the look's floor texture, EMBEDDED (the
 // Creator Hub editor can't load a model whose texture is a separate file). So the model looks right on its own, in the
 // editor too; the game only overrides it to tint a charging tier. Because it embeds a Creator Hub Fantasy texture, the
-// output is git-ignored like those (see LICENSE) and rebuilt by `npm run fantasy` and every tools/sync-dcl.mjs run.
+// output is git-ignored like those (see NOTICE.md) and rebuilt by `npm run fantasy` and every tools/sync-dcl.mjs run.
 //   band    the strip along the top of both walls (when the look has one)
 //   under<i> the stepped layers under the slab (look.under: each `inset` m in from both edges, `h` m tall; textured
 //           with the layer's `mesh` surface when it has one)

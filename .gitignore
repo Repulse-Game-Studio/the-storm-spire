@@ -11,7 +11,7 @@ platforms/dcl-fxlab/assets/shared/
 platforms/dcl/src/hud/art.generated.json
 platforms/dcl/src/preload.generated.json
 # The Decentraland Creator Hub Fantasy assets: downloaded at build time by tools/fetch-fantasy.mjs, never committed
-# (they belong to the Decentraland Foundation; see LICENSE)
+# (they belong to the Decentraland Foundation; see NOTICE.md)
 assets/models/fantasy/
 assets/textures/fantasy/
 # The meshed pads embed a Fantasy texture: built by tools/make-pads.mjs (npm run fantasy, and every sync)
