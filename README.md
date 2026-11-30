@@ -87,23 +87,6 @@ covers where code goes, coordinate systems, the assets pipeline and the commands
 
 Every shipped asset, with its source and licence, is in **[assets/CREDITS.md](assets/CREDITS.md)**.
 
-## AI use
-
-We used AI tools for this game, and we list where:
-
-- **Code:** written with AI coding assistants (mainly Claude Code), directed, reviewed and playtested by the
-  team.
-- **Cinematics:** the intro and outro videos were made with an AI video model. The itch.io cover, banner and
-  stills come from their frames.
-- **2D art:** the logo, the ability and talent icons, the rank letters and the ink strokes on the HUD were
-  generated with OpenAI's image model (via Codex), then cropped and resized. The concept sheets in
-  `docs/concepts/` are AI images, too.
-- **3D models:** the Titan, the Shardling, the wisps and the vent are built in Blender by Python scripts written
-  with AI assistance, from the AI concept sheets.
-
-The arena models, effect textures, music and fonts are human-made CC0 or OFL assets. The sound effects are
-synthesised by our own code. [assets/CREDITS.md](assets/CREDITS.md) marks each AI-made file.
-
 ## Licence
 
 The code and the team's own assets are under the [MIT licence](LICENSE). Third-party assets keep their own
