@@ -1,104 +1,111 @@
 # The Storm Spire
 
-Our entry for a **Decentraland game jam**: a boss fight in the Bowl, a ruined
-garden arena of stone stands stacked around an open sky. Climb its four tiers
-while your little sunfire wisp shoots the **Tempest Titan**, a storm giant
-hovering over the open centre, and the day turns to night as you rise. Turn its own attacks
-against it: parry its Storm Orb, stomp its runes, jump its Thunderclap rings
-on the way out and on the way back, step out of Skyfall's circles. Level up
-and pick talents during the run, and bring it down before the storm breaks
-at 0:00.
+A five-minute boss fight for Decentraland. Climb the Bowl, a ruined garden arena of stone stands around an open
+sky, while your sunfire wisp shoots the **Tempest Titan**, a storm giant hovering over the centre. Turn its own
+attacks against it, level up and pick talents as you go, and bring it down before the storm breaks at 0:00.
 
-## What's in the game
+Made by **Repulse Game Studio** for
+[Game Over 2026: The Final Boss Fight](https://itch.io/jam/game-over-2026), a game jam hosted by Decentraland
+Regenesis Labs.
 
-- **The wisp** does the shooting, on its own. At level 2 you choose its path
-  (Sunfire, Prism or Swarm); talents and levels make it strong.
-- **Three abilities from the start**: Grounding Ward (**F**, parries a Storm
-  Orb back), Gale Dash (**1**) and Beacon Lance (**2**, hold to charge,
-  release). At level 3 you choose the Lance's form (Stormpiercer, Fork Lance
-  or Quickdraw). **E** picks talents (tap: next card, hold: take it).
-- **Four phases, four tiers**: every move is announced on a cast bar. Between
-  phases the Titan Overloads and only rune stomps hurt it; then the fight
-  climbs a tier and the stone below charges.
-- **Attacks**: forked lightning, Storm Orbs that splash where they land,
-  Thunderclap rings that go out and come back, the Prism Sweep, Shardlings,
-  gusts and Skyfall.
-- **Intro and outro cinematics**, synth sound effects, fight-only music, and
-  an end screen with a style score and a rank from D to SSS.
+## Play it
 
-It ships as a **Decentraland World** (SDK7). A standalone **three.js web
-game** built from the same rules, layout and assets comes after the jam.
+- **Decentraland World:** `rgl3.dcl.eth`. In the [Decentraland client](https://decentraland.org/download/),
+  type `/goto rgl3.dcl.eth` in the chat.
+- You spawn in the camp south of the arena. **Walk through the Terrace gate** to start the fight and the
+  5:00 clock.
 
-**Jam:** [Game Over 2026: The Final Boss Fight](https://itch.io/jam/game-over-2026).
-**Deadline: 2026-11-30 23:59 UTC.** **World:** `rgl3.dcl.eth`.
+## How to play
 
-The design, every number, the art and the in-client checklist are in
-**[docs/GAME.md](docs/GAME.md)**.
+Your wisp attacks on its own. Your job is to move, dodge and turn the Titan's attacks back on it.
 
-## Quick start
+| Key | What it does |
+|---|---|
+| WASD, Space | Move, jump, double jump, glide (hold Space in the air): the normal Decentraland avatar |
+| **F** | **Grounding Ward**: raise it as a Storm Orb reaches you to parry the orb back at the Titan; other hits under it do half damage |
+| **1** | **Gale Dash**: a dash along the camera; you can't be hit while it lasts |
+| **2** (hold, release) | **Beacon Lance**: charge a beam, release it at the Titan's eye |
+| **E** | Talents: tap for the next card, hold to take it |
+
+The fight goes like this:
+
+- **Every attack is announced** on a cast bar: its name, what to do, and how long you have. Step off the red
+  discs, jump the Thunderclap rings (they go out and come back), leave Skyfall's circles, and ward the orbs.
+- **Four phases, four tiers.** Between phases the Titan Overloads: it is immune to everything except
+  **rune stomps** (jump and land on the glowing runes). Then it rises a tier, the updraft vents switch on, and
+  the stone below starts to charge, so climb with it.
+- **Level up during the run.** At level 2 your wisp takes a path (Sunfire, Prism or Swarm), and at level 3 the
+  Lance takes a form (Stormpiercer, Fork Lance or Quickdraw). Every level offers a talent.
+- At the end you get a style score and a rank, from D to SSS.
+
+The design, the numbers and every attack are in **[docs/GAME.md](docs/GAME.md)**.
+
+## Build it
 
 Requires **Node.js 22.18** or later.
 
 ```bash
-npm run setup     # install everything (once); also fetches the Creator Hub assets, which aren't in the repo (see LICENSE)
-npm run dcl       # play it: Decentraland preview (opens the desktop client)
-npm run web       # three.js build: walk the arena (the fight isn't ported yet)
+npm run setup     # once: installs everything and fetches the Creator Hub assets (not in the repo, see NOTICE.md)
+npm run dcl       # Decentraland preview; opens the desktop client
 npm test          # rules, layout, balance and art-placement tests, plus the model contract checks
-npm run typecheck # shared (no DOM/Node), web and Decentraland type checks
-npm run build     # build both
+npm run typecheck # type checks for shared (no DOM/Node), web and Decentraland
+npm run build     # builds both
 ```
 
-On Linux with the Windows Decentraland client under Proton, run
-`npm run dcl -- --no-client --port 8000` and then `npm run dcl:proton`. Set
-your paths in `.env.local` first, using `.env.example` as a template.
+On Linux, with the Windows Decentraland client running under Proton, run
+`npm run dcl -- --no-client --port 8000` and then `npm run dcl:proton`. Set your paths in `.env.local` first,
+using `.env.example` as a template.
 
-## One game, two builds
+## What's in the repo
 
 ```
-assets/      shared models, sounds, effect textures, HUD images, fonts and the two cinematics (CREDITS.md lists every source)
+assets/      models, sounds, effect textures, HUD images, fonts and the cinematics (CREDITS.md lists every source)
 shared/      engine-free code: the game's rules and data (src/spire/), world.json, the Platform interface
 platforms/
-  dcl/       Decentraland: the full Storm Spire runtime + HUD
-  dcl-fxlab/ a test scene (never shipped) that shows every particle effect
-  web/       three.js: adapter, third-person player, HUD (shows the arena so far)
+  dcl/       Decentraland SDK7 scene: the full fight and the HUD
+  dcl-fxlab/ a test scene, never shipped, that shows every particle effect
+  web/       three.js build: walks the arena (the fight isn't ported to it)
 tools/       model, sound, effect-texture and HUD builders, asset sync, previews, Proton launcher
-docs/        GAME.md (the game), UI-DESIGN.md (the HUD), research notes, and concepts/ (the Blender scripts that build the boss and the Shardling)
+docs/        GAME.md (design), UI-DESIGN.md (HUD), SOUND-SOURCES.md, and concepts/ (Blender scripts and concept art)
 ```
 
-Everything that doesn't need an engine is shared: the level layout, the rules
-(surfaces, line of sight, tier charging, targeting), every tuning number, the
-balance model, onboarding text, the style score, where each decoration goes,
-the boss model's clips and glow plan, and every model and sound. Both builds read the same files.
-
-The Decentraland build runs the fight directly on the ECS for now. It grew out
-of a Decentraland-only prototype, and the jam comes first. The web build
-already builds the same arena through the shared `Platform` interface. Porting
-the fight means moving one mechanic at a time into `shared/src/mechanics/`
-against `Platform`, so both builds run it:
-
-```ts
-// shared/src/game.ts: runs unchanged on both
-export function startGame(p: Platform) {
-  p.setEnvironment(World.environment)
-  buildLevel(p)               // the arena, from shared/src/spire/ data and assets/
-  p.addSystem((dt) => { /* ported mechanics */ })
-}
-```
-
-See **[AGENTS.md](AGENTS.md)** for the full guide: where code goes,
-coordinate systems, the assets pipeline, platform differences and commands.
+Everything that doesn't need an engine lives in `shared/`: the level layout, the rules, every tuning number, the
+balance model, onboarding text, the style score and where each decoration goes. Both builds read the same files.
+The Decentraland build runs the fight directly on the ECS. [AGENTS.md](AGENTS.md) is the contributor guide. It
+covers where code goes, coordinate systems, the assets pipeline and the commands.
 
 ## Credits
 
-The boss (the Tempest Titan) and the Shardling are our own models. The arena
-art is CC0 by [Quaternius](https://quaternius.com) (via poly.pizza), the
-effect textures are CC0 by [Kenney](https://kenney.nl), the music is *Final
-Stand* by iamoneabe (CC0, OpenGameArt), and the fonts are Archivo and Anton
-(SIL OFL 1.1). Every shipped asset, with its source and licence, is listed in
-**[assets/CREDITS.md](assets/CREDITS.md)**.
+- **Tempest Titan, Shardling, wisps and vent:** our own models, built in Blender from scripts in
+  `docs/concepts/`.
+- **Arena art:** CC0, by [Quaternius](https://quaternius.com) (via poly.pizza), plus Decentraland's Creator Hub
+  Fantasy pack, which is fetched at build time.
+- **Effect textures:** CC0, by [Kenney](https://kenney.nl).
+- **Music:** *Final Stand*, by iamoneabe (CC0, OpenGameArt).
+- **Sound effects:** synthesised by `tools/make-sfx.mjs`, with no samples.
+- **Fonts:** Archivo and Anton (SIL OFL 1.1).
+
+Every shipped asset, with its source and licence, is in **[assets/CREDITS.md](assets/CREDITS.md)**.
+
+## AI use
+
+We used AI tools for this game, and we list where:
+
+- **Code:** written with AI coding assistants (mainly Claude Code), directed, reviewed and playtested by the
+  team.
+- **Cinematics:** the intro and outro videos were made with an AI video model. The itch.io cover, banner and
+  stills come from their frames.
+- **2D art:** the logo, the ability and talent icons, the rank letters and the ink strokes on the HUD were
+  generated with OpenAI's image model (via Codex), then cropped and resized. The concept sheets in
+  `docs/concepts/` are AI images, too.
+- **3D models:** the Titan, the Shardling, the wisps and the vent are built in Blender by Python scripts written
+  with AI assistance, from the AI concept sheets.
+
+The arena models, effect textures, music and fonts are human-made CC0 or OFL assets. The sound effects are
+synthesised by our own code. [assets/CREDITS.md](assets/CREDITS.md) marks each AI-made file.
 
 ## Licence
 
-The code and the team's own assets are [MIT](LICENSE). Third-party assets keep
-their own licences (CC0, SIL OFL 1.1), listed in
-[assets/CREDITS.md](assets/CREDITS.md).
+The code and the team's own assets are under the [MIT licence](LICENSE). Third-party assets keep their own
+licences (CC0 and SIL OFL 1.1), and the Decentraland Creator Hub assets are not in the repo or covered by MIT.
+See [NOTICE.md](NOTICE.md).
