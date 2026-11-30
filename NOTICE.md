@@ -11,7 +11,6 @@ These keep their own licences (CC0 and SIL OFL 1.1). Every file is listed with i
 ## The team's own assets
 
 The MIT licence covers the team's own assets: models, animations, cinematics, HUD art and generated sounds.
-Some of them were made with AI tools; [`assets/CREDITS.md`](assets/CREDITS.md) marks which ones.
 
 ## Decentraland Creator Hub assets (not in this repository)
 
